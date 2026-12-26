@@ -1,0 +1,41 @@
+# Every Monday, and by hand (Actions → pruefung → Run workflow): compare the Python packages and the published image with the
+# public lists of known vulnerabilities. A red run means: update the package or the base image, then release a new version.
+# Needs no secrets; the image is public. Actions are pinned to a commit; the comment names the release the commit belongs to.
+name: pruefung
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Grype, one fixed version: Go checks the source of every module against its public checksum database (sum.golang.org)
+      - name: Install Grype
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOTOOLCHAIN: auto
+          CGO_ENABLED: "0"
+        run: |
+          go install github.com/anchore/grype/cmd/grype@v0.124.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Known vulnerabilities in the Python packages
+        run: |
+          mkdir -p "$RUNNER_TEMP/packages"
+          cp betrieb/requirements.txt "$RUNNER_TEMP/packages/"
+          grype "dir:$RUNNER_TEMP/packages" --name lotwise-packages --fail-on critical
+      # Debian lists many old entries without a fix; only what an update would really close turns the run red
+      - name: Known vulnerabilities in the published image
+        if: ${{ !cancelled() }}
+        run: |
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr 'A-Z' 'a-z'):latest"
+          grype "registry:$image" --only-fixed --fail-on high

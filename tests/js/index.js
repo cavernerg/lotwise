@@ -1,0 +1,20 @@
+// `node --test tests/js` (tools/pruefen.py) lädt diese Datei: Node löst den Ordner über index.js auf.
+import './engine.test.js';
+import './zahl.test.js';
+import './oberflaeche.test.js';
+import './ordner.test.js';
+import './verbergen.test.js';
+import './eingezahlt.test.js';
+import './index.test.js';
+import './kontofluss.test.js';
+import './ohne_kaufpreis.test.js';
+import './ertraege.test.js';
+import './hilfetexte.test.js';
+import './woerter.test.js';
+import './strich.test.js';
+import './rechnung.test.js';
+import './diagramme.test.js';
+import './bankkonto_monate.test.js';
+import './rendite_schnell.test.js';
+import './fragen.test.js';
+import './sortieren.test.js';

@@ -1,0 +1,39 @@
+[project]
+name = "lotwise"
+version = "0.2.0"
+description = "Rendite je Wertpapierkauf: selbst gehostete Depot-Verwaltung, die Bankbelege einliest"
+readme = "README.de.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE.md"]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "pymupdf",
+    "mcp>=2.4,<3",
+    "apprise>=2.4.0",
+    "cryptography>=51.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "hypothesis",
+    "httpx",
+    "playwright",
+    "fonttools",
+    "tzdata>=2026.6",
+    "pytest-xdist>=3.9.0",
+]
+
+[tool.uv]
+package = false
+# pymupdf ab 2.0 zieht eine KI-Seitenanalyse nach; unnoetig, gross und ohne Lizenzangabe. pymupdf laeuft ohne.
+exclude-dependencies = ["pymupdf-layout", "pymupdf4llm", "onnxruntime", "networkx", "numpy", "pyyaml", "psutil", "tabulate"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tools"]
+testpaths = ["tests"]
+# gilt nur mit -n: Verteilung und Reihenfolge legt tests/conftest.py fest
+addopts = "--dist loadgroup --no-loadscope-reorder"

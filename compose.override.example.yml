@@ -1,0 +1,27 @@
+# Example for the particulars of your setup; Lotwise runs without this file (compose.yml alone is enough).
+# Use it: copy it to compose.override.yml (next to compose.yml) and adapt it; `docker compose up -d` reads both files.
+# Your lines replace or extend those from compose.yml.
+#
+# services:
+#   lotwise:
+#     # Reverse proxy in the same Docker network: publish no port, only join the proxy's network.
+#     ports: !reset []
+#     networks: [proxy]
+#     environment:
+#       LOTWISE_BASIS_URL: https://lotwise.example.org     # public address, with https
+#       # Behind a proxy: its address, so that the brake against password guessing sees the caller's real address
+#       LOTWISE_PROXY: 172.18.0.0/16
+#       # Sign-in through SSO (OIDC), if you have a provider (docs/anmeldung.md):
+#       LOTWISE_OIDC_ANBIETER: https://sso.example.org
+#       LOTWISE_OIDC_CLIENT_ID: lotwise
+#       LOTWISE_OIDC_SECRET_DATEI: /run/secrets/lotwise_oidc
+#       LOTWISE_OIDC_NAME: SSO
+#     secrets: [lotwise_oidc]
+#
+# networks:
+#   proxy:
+#     external: true        # existing network of the proxy
+#
+# secrets:
+#   lotwise_oidc:
+#     file: ./secrets/oidc_secret.txt

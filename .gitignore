@@ -1,0 +1,17 @@
+# Keine Finanzdaten im Repo
+*.pdf
+*.sqlite*
+*.db
+l???muster*.json*
+/daten/
+/privat/
+.env
+/compose.override.yml
+/secrets/
+/eingang/
+*.tar.gz
+__pycache__/
+node_modules/
+.venv/
+.hypothesis/
+.pytest_cache/

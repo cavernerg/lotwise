@@ -1,0 +1,17 @@
+{
+  "name": "Lotwise",
+  "short_name": "Lotwise",
+  "description": "Jeder Kauf zählt",
+  "lang": "de",
+  "start_url": "./#/uebersicht",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "symbol-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "symbol-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "favicon.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "symbol.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ]
+}

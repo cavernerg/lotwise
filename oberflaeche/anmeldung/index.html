@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<title>Anmelden – Lotwise</title>
+<link rel="icon" href="symbol.svg" type="image/svg+xml">
+<link rel="stylesheet" href="anmeldung.css">
+<script type="module" src="anmeldung.js"></script>
+</head>
+<body data-seite="anmelden">
+<main class="huelle">
+  <header class="marke-feld">
+    <svg class="siegel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.8"/><path d="M8.6 12.3l2.3 2.3 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p class="marke">Lotwise</p>
+    <p class="unter">Lies deine Bank-PDFs ein und sieh, was dein Depot wirklich gebracht hat.</p>
+  </header>
+  <section class="tafel" aria-labelledby="titel">
+    <h1 id="titel">Anmelden</h1>
+    <p class="hinweis warn" id="ohne-https" hidden>Diese Verbindung ist nicht verschlüsselt. Name und Passwort gehen lesbar durchs Netz; nutze Lotwise nur im eigenen Netz oder hinter https.</p>
+    <p class="hinweis" id="einladung-text" hidden>Du bist eingeladen. Melde dich einmal mit SSO an, dann ist dein Konto damit verknüpft.</p>
+    <p class="meldung" id="meldung" role="alert" hidden></p>
+    <form id="lokal" class="formular" novalidate hidden>
+      <label class="feldzeile"><span>Name</span><input class="feld" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="feldzeile"><span>Passwort</span><input class="feld" name="passwort" type="password" autocomplete="current-password" required></label>
+      <button class="knopf haupt" type="submit">Anmelden</button>
+    </form>
+    <div id="sso-block" class="sso" hidden>
+      <p class="oder" id="oder"><span>oder</span></p>
+      <button class="knopf" type="button" id="sso">Mit SSO anmelden</button>
+    </div>
+    <p class="fuss klein" id="fuss">Passwort vergessen? Wer Lotwise verwaltet, kann es zurücksetzen.</p>
+    <p class="fuss klein" id="lizenz">Lotwise ist freie Software unter der <a href="/anmeldung/lizenz.txt">GNU AGPL 3.0</a>.</p>
+  </section>
+</main>
+</body>
+</html>

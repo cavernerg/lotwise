@@ -1,0 +1,54 @@
+{
+  "manifest_version": "0.3",
+  "name": "lotwise",
+  "display_name": "Lotwise",
+  "version": "0.0.0",
+  "description": "Dein Wertpapierdepot in Lotwise erklären lassen, Fragen klären und Belege einlesen",
+  "long_description": "Verbindet diese App mit deinem eigenen Lotwise-Server. Den Zugangsschlüssel legst du in Lotwise unter Einstellungen › MCP an. Dort stellst du auch ein, ob Beträge sichtbar sind, und kannst den Schlüssel widerrufen.",
+  "author": { "name": "Lotwise" },
+  "license": "AGPL-3.0-only",
+  "server": {
+    "type": "node",
+    "entry_point": "server/bruecke.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/bruecke.js"],
+      "env": {
+        "LOTWISE_ADRESSE": "${user_config.adresse}",
+        "LOTWISE_SCHLUESSEL": "${user_config.schluessel}",
+        "LOTWISE_ORDNER": "${user_config.ordner}",
+        "LOTWISE_ZERTIFIKAT": "${user_config.zertifikat}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=18.0.0" } },
+  "user_config": {
+    "adresse": {
+      "type": "string",
+      "title": "Adresse",
+      "description": "Adresse deines Lotwise-Servers mit /mcp am Ende. Sie ist schon eingetragen.",
+      "required": true
+    },
+    "schluessel": {
+      "type": "string",
+      "title": "Zugangsschlüssel",
+      "description": "Beginnt mit lw_. Du bekommst ihn in Lotwise unter Einstellungen › MCP.",
+      "sensitive": true,
+      "required": true
+    },
+    "ordner": {
+      "type": "directory",
+      "title": "Ordner mit Belegen (freiwillig)",
+      "description": "Nur aus diesem Ordner darf die App Belege (PDF, ZIP) und CSV-Dateien an Lotwise übertragen.",
+      "required": false
+    },
+    "zertifikat": {
+      "type": "file",
+      "title": "Zertifikat deiner eigenen Zertifizierungsstelle (freiwillig)",
+      "description": "Nur nötig, wenn dein Server ein selbst ausgestelltes Zertifikat hat und die Verbindung daran scheitert. Datei im Format PEM.",
+      "required": false
+    }
+  }
+}

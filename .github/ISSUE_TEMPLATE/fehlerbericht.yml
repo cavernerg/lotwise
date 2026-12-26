@@ -1,0 +1,38 @@
+name: Fehlerbericht
+description: Etwas in Lotwise funktioniert nicht oder rechnet falsch (English is fine)
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Keine echten Daten.** Dieses Issue kann jeder lesen. Hänge nie Belege, Datenbanken, Sicherungen oder Exporte an und
+        nenne keine Namen, Kontonummern oder Beträge aus deinem Depot, auch nicht auf Bildschirmfotos. Ersetze sie durch
+        erfundene Werte.
+
+        Eine Schwachstelle gehört nicht hierher, sondern in eine vertrauliche Meldung („Security“, „Report a vulnerability“).
+  - type: textarea
+    id: ablauf
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was hast du erwartet, was kam stattdessen?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht in Lotwise unter „Einstellungen“. Dazu, wenn es damit zu tun hat, Browser, Reverse Proxy oder SSO.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Zeilen aus dem Log
+      description: „docker compose logs lotwise“. Nur die Zeilen zum Fehler; lies sie vorher durch und entferne Persönliches.
+      render: text
+  - type: checkboxes
+    id: daten
+    attributes:
+      label: Daten
+      options:
+        - label: Mein Bericht enthält keine echten Belege, Namen, Kontonummern oder Beträge.
+          required: true

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e8eff6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2737" media="(prefers-color-scheme: dark)">
+<title>Lotwise</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="symbol-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="js/farben.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="modulepreload" href="js/api.js">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/daten.js">
+<link rel="modulepreload" href="js/dom.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/format.js">
+<link rel="modulepreload" href="js/laden.js">
+<link rel="modulepreload" href="js/rechnen.js">
+<link rel="modulepreload" href="js/texte.js">
+<link rel="modulepreload" href="js/thema.js">
+<link rel="modulepreload" href="js/ui/bausteine.js">
+<link rel="modulepreload" href="js/ui/breite.js">
+<link rel="modulepreload" href="js/ui/dateischutz.js">
+<link rel="modulepreload" href="js/ui/dialogschutz.js">
+<link rel="modulepreload" href="js/ui/erklaerung.js">
+<link rel="modulepreload" href="js/ui/fokus.js">
+<link rel="modulepreload" href="js/ui/leiste.js">
+<link rel="modulepreload" href="js/ui/meldung.js">
+<link rel="modulepreload" href="js/ui/rahmen.js">
+<link rel="modulepreload" href="js/ui/sperre.js">
+<link rel="modulepreload" href="js/ui/tooltip.js">
+<link rel="modulepreload" href="js/zustand.js">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="starthinweis" id="starthinweis" role="status">
+  <p><strong>Lotwise wird geladen …</strong></p>
+  <p>Bleibt die Seite so, lade sie neu. Ist deine Anmeldung abgelaufen, kommst du dabei zur Anmeldung.</p>
+  <p><a class="knopf haupt" href="/">Seite neu laden</a></p>
+</div>
+<svg class="sprite" aria-hidden="true">
+  <defs>
+    <symbol id="i-siegel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.8"/><path d="M8.6 12.3l2.3 2.3 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-belege" viewBox="0 0 20 20"><path d="M5 2.5h7l3 3v12H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 10.5l1.8 1.8 3.4-3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-auge" viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-auge-zu" viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 16.5l13-13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-hoch" viewBox="0 0 20 20"><path d="M10 16V4.5M5 9.2l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-glocke" viewBox="0 0 20 20"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 17.3a1.9 1.9 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-sonne" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="3.4"/><path d="M10 1.9v1.9M10 16.2v1.9M1.9 10h1.9M16.2 10h1.9M4.3 4.3l1.3 1.3M14.4 14.4l1.3 1.3M4.3 15.7l1.3-1.3M14.4 5.6l1.3-1.3"/></g></symbol>
+    <symbol id="i-mond" viewBox="0 0 20 20"><path d="M16.8 12.1A7.2 7.2 0 0 1 7.9 3.2a7.2 7.2 0 1 0 8.9 8.9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-person" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="6.6" r="3.4"/><path d="M3.6 17.2c.5-3.4 3-5.2 6.4-5.2s5.9 1.8 6.4 5.2"/></g></symbol>
+    <symbol id="i-filter" viewBox="0 0 20 20"><path d="M3 5h14M6 10h8M8.5 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<a class="sprung knopf haupt" id="sprung" href="#main"></a>
+<div class="app">
+  <nav class="rail">
+    <div class="marke"></div>
+    <button type="button" class="knopf haupt" id="einBtn" data-schreibt></button>
+    <div class="nav" id="nav"></div>
+    <div class="stand" id="stand"></div>
+    <div class="konto-ecke">
+      <div id="hellDunkel"></div>
+      <button type="button" class="knopf leise" id="verbergenBtn" aria-pressed="false" aria-keyshortcuts="V"></button>
+      <div class="konto-menue" id="kontoMenue" hidden><a id="glockeBtn" href="#/einstellungen/benachrichtigungen" hidden></a></div>
+      <a class="knopf leise" id="hilfeLink" href="#/hilfe"></a>
+      <button type="button" class="knopf leise" id="kontoBtn" aria-expanded="false" aria-controls="kontoMenue"></button>
+    </div>
+  </nav>
+  <main class="main" id="main" tabindex="-1">
+    <div class="mobilkopf">
+      <div class="marke"></div>
+      <div class="r">
+        <a class="knopf leise sym glocke" id="glockeBtn2" href="#/einstellungen/benachrichtigungen" hidden></a>
+        <button type="button" class="knopf leise sym" id="verbergenBtn2" aria-pressed="false"></button>
+        <button type="button" class="knopf haupt" id="einBtn2" data-schreibt></button>
+      </div>
+    </div>
+    <div id="baender" class="baender"></div>
+    <div id="seite"></div>
+  </main>
+  <button type="button" class="knopf nach-oben" id="nachOben" hidden></button>
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+<dialog class="formular" id="formular"></dialog>
+<dialog class="formular" id="nachfrage" aria-labelledby="h-nachfrage"></dialog>
+<div class="ttip" id="ttip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -1,0 +1,123 @@
+# Lotwise. Start it (this file alone is enough, the image comes from the GitHub registry):
+#   docker compose up -d
+# Update: docker compose pull, then docker compose up -d. To build the image yourself see compose.build.yml.
+# Then open http://localhost:8000. On the first start the log shows a one-time setup code (docker compose logs lotwise);
+# with it you create the first account on the page „Einrichten“. Nothing else is needed.
+#
+# All settings go into a file `.env` next to this file (one NAME=value per line; needs Docker Compose 2.24 or newer), then
+# `docker compose up -d` again. The most common ones, all with a default:
+#   LOTWISE_IMAGE        image to run (default below); ghcr.io/cavernerg/lotwise:0.2.0 pins a version
+#   LOTWISE_BASIS_URL    address you open in the browser (default http://localhost:8000). Behind a reverse proxy with https
+#                        the public address, for example https://lotwise.example.org
+#   LOTWISE_ZEITZONE     time zone for the nightly jobs (default Europe/Berlin)
+#   LOTWISE_PORT_AUSSEN  port on your computer (default 8000)
+#   LOTWISE_KI           aus = no access for AI programs on this server (default an; closed anyway until a user creates a key)
+#   LOTWISE_QUELLCODE_URL  where users of your Lotwise find its source code (AGPL section 13; shown in the app;
+#                        default: the repository of the project). Enter your own address if you run a modified version
+#   LOTWISE_UID, LOTWISE_GID  user inside the container (default 10001); only change it if you mount folders instead of the volume
+#
+# Databases and statements live in the volume „lotwise-daten“ (/daten in the container). Every night at 23:45 Lotwise copies
+# the databases to /daten/sicherung; back up the volume itself as described in the README.
+name: lotwise
+
+services:
+  lotwise:
+    image: ${LOTWISE_IMAGE:-ghcr.io/cavernerg/lotwise:latest}
+    restart: unless-stopped
+
+    # Hardened: no root, read-only file system (writes go only to /daten and /tmp), no extra capabilities.
+    user: "${LOTWISE_UID:-10001}:${LOTWISE_GID:-10001}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    ulimits:
+      nofile: {soft: 4096, hard: 4096}   # Lotwise uses at most half for connections, the rest stays for files
+
+    # The whole `.env` reaches the app, so every setting works there. More of them, with their defaults; copy a line into `.env`
+    # without the leading "# ":
+    #
+    # Times of the background jobs (local time):
+    # LOTWISE_ZEIT_KURSE=23:15                    # fetch prices
+    # LOTWISE_ZEIT_SICHERUNG=23:45                # back up the databases
+    # LOTWISE_ZEIT_NACHBEWERTUNG=03:30            # re-check the review list
+    # LOTWISE_ZEIT_MELDUNGEN_TERMINE=08:00        # daily check of notification dates, clean-up of the history
+    # LOTWISE_KURSE_WIEDERHOLUNG_SEKUNDEN=3600    # Yahoo refuses (too many requests): first wait before trying again
+    # LOTWISE_KURSE_NACHHOLEN_SEKUNDEN=600        # wait between runs that fetch prices of securities without any
+    # LOTWISE_EINGANG_SEKUNDEN=60                 # read the inbox folder
+    # LOTWISE_EINGANG_ORDNER=/eingang             # inbox per account here instead of under /daten (see volumes)
+    #
+    # Sessions and the address of a reverse proxy (docs/anmeldung.md):
+    # LOTWISE_SITZUNG_UNTAETIG_TAGE=7
+    # LOTWISE_SITZUNG_MAX_TAGE=30
+    # LOTWISE_PROXY=172.18.0.0/16                 # example, no default
+    # LOTWISE_HSTS=aus                            # with https, browsers are told to use only https for this host name (all its ports);
+    #                                             # "aus" switches that off, "unterdomains" includes subdomains
+    #
+    # Notifications through Pushover, ntfy, Gotify, Telegram, mail or Apprise; each account sets them up in the app
+    # (docs/meldungen.md). Own servers (ntfy, Gotify, mail, webhooks) only from this list or the administrator's list in the app:
+    # (each entry allows exactly one port, 443 if none is given; optionally only one service)
+    # LOTWISE_MELDUNG_SERVER="ntfy.example.org, nas.example.org:8080 gotify ohne-tls"
+    # Key for the stored access data of the channels; default /daten/geheim/meldewege.schluessel (inside the volume).
+    # Better outside the volume, e.g. a secret with 64 hex digits (openssl rand -hex 32):
+    # LOTWISE_MELDEWEGE_SCHLUESSEL_DATEI=/run/secrets/meldewege
+    # LOTWISE_MELDUNGEN_TROCKEN=1                 # trial: nothing is sent, the history shows what would have gone out
+    # LOTWISE_MELDUNGEN=aus                       # switch notifications off completely
+    #
+    # Delayed prices during trading hours for price rules (Deutsche Börse files). Nothing is requested until an administrator
+    # accepts the terms in the app and an account switches it on:
+    # LOTWISE_KURSE_TAG=aus                       # forbid it completely
+    # LOTWISE_KURSE_TAG_TAKT=600                  # seconds between two rounds, at least 300
+    #
+    # Heartbeat to an address of your choice (for example a push monitor of Uptime Kuma); the file contains only the address.
+    # LOTWISE_HERZSCHLAG_URL_DATEI=/run/secrets/herzschlag
+    # LOTWISE_HERZSCHLAG_SEKUNDEN=300             # how often
+    #
+    # Sign-in through Authelia, Keycloak, Authentik or another OIDC provider, in addition to passwords (docs/anmeldung.md):
+    # LOTWISE_OIDC_ANBIETER=https://sso.example.org
+    # LOTWISE_OIDC_CLIENT_ID=lotwise
+    # LOTWISE_OIDC_SECRET_DATEI=/run/secrets/oidc
+    # LOTWISE_OIDC_NAME=My SSO
+    #
+    # Settings ending in _DATEI name a file inside the container: mount it as a secret (example: compose.override.example.yml).
+    env_file:
+      - path: .env
+        required: false
+    environment:                 # takes precedence over .env
+      LOTWISE_BASIS_URL: ${LOTWISE_BASIS_URL:-http://localhost:8000}
+      LOTWISE_ZEITZONE: ${LOTWISE_ZEITZONE:-Europe/Berlin}
+      LOTWISE_QUELLCODE_URL: ${LOTWISE_QUELLCODE_URL:-https://github.com/cavernerg/lotwise}
+      LOTWISE_KI: ${LOTWISE_KI:-an}
+      TZ: ${LOTWISE_ZEITZONE:-Europe/Berlin}
+      LOTWISE_PFAD: /daten       # fixed parts of the image; LOTWISE_PORT_AUSSEN changes the port on your computer
+      LOTWISE_HOST: 0.0.0.0
+      LOTWISE_PORT: 8000
+
+    # Reachable only from this computer. For your network use "${LOTWISE_PORT_AUSSEN:-8000}:8000" instead (then mind https,
+    # see LOTWISE_BASIS_URL), or put a reverse proxy in front (example: compose.override.example.yml).
+    ports:
+      - "127.0.0.1:${LOTWISE_PORT_AUSSEN:-8000}:8000"
+
+    volumes:
+      - lotwise-daten:/daten
+      # Fill the inbox from outside: PDFs you put into ./eingang/<account number>/ are read every minute and then removed
+      # (account numbers: docker compose exec lotwise python -m lotwise konto liste). Enable the next line, create the folder
+      # with `mkdir eingang` and set LOTWISE_EINGANG_ORDNER in .env; the folder must belong to LOTWISE_UID
+      # (`sudo chown 10001:10001 eingang`, or set LOTWISE_UID/LOTWISE_GID to your own user).
+      # - ./eingang:/eingang
+      # Without it the inbox of an account is /daten/nutzer/<account number>/eingang; copy files there with
+      #   docker compose cp statement.pdf lotwise:/daten/nutzer/<account number>/eingang/
+      # A folder instead of the volume for the data (it must belong to LOTWISE_UID):
+      # - ./daten:/daten
+
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+volumes:
+  lotwise-daten:

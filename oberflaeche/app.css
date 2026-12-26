@@ -1,0 +1,1309 @@
+/* Lotwise. Jede Seite hat ihren Bereich; die Grenzzeilen dazwischen bleiben, wie sie sind. */
+/* ═════ GRUNDLAGE: Farben, Schriften, Rahmen, Bausteine ═════ */
+:root{
+  color-scheme:light;
+  --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a;
+  --rand:#7d8aa0; --fein:#cfd9e4; --kuli-f:#2f62c4; --rot-f:#c43a2b; --grau-f:#7d8aa0; --papier:#ffffff; --schleier:rgba(22,35,59,.45);
+  --z:"Bahnschrift","DIN Alternate","Roboto",system-ui,sans-serif;
+  --t:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Roboto",sans-serif;
+  --g1:52px; --g2:28px; --g3:20px; --g4:16px; --g5:14px; --g6:12.5px;
+  --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:36px; --a7:44px;
+  --schwebt:0 8px 24px rgba(0,0,0,.25); --fenster:0 18px 50px rgba(0,0,0,.3);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
+  --rand:#74829b; --fein:#323e53; --kuli-f:#6a99f2; --rot-f:#e8705f; --grau-f:#6b7993; --papier:#f1f3f6; --schleier:rgba(4,7,12,.62);
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
+    --rand:#74829b; --fein:#323e53; --kuli-f:#6a99f2; --rot-f:#e8705f; --grau-f:#6b7993; --papier:#f1f3f6; --schleier:rgba(4,7,12,.62);
+  }
+}
+@media (max-width:760px){:root{--g1:44px;--g5:15px}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--blatt);color:var(--tinte);font:var(--g5)/1.5 var(--t)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;font-family:var(--z);font-weight:600;line-height:1.2}
+h1{font-size:var(--g2)}
+h2{font-size:var(--g3)}
+h3{font-size:var(--g4)}
+p{margin:0 0 .6em}
+a{color:inherit;text-decoration-color:var(--kuli);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible,input[type=date]:focus-within{outline:3px solid var(--kuli);outline-offset:2px;border-radius:3px}
+main:focus,main:focus-visible{outline:none}   /* Inhalt bekommt beim Seitenwechsel den Fokus (Vorleser), aber keinen sichtbaren Rahmen */
+.vh,.nur-vorlesen{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num,.eur,.betrag{font-family:var(--z);font-variant-numeric:tabular-nums}
+.muted{color:var(--tinte-2)}
+.klein{font-size:var(--g6)}
+.pos{color:var(--kuli)} .neg{color:var(--rot)}
+[hidden]{display:none!important}
+.block{display:block}
+.nw{white-space:nowrap}
+.abstand{margin:12px 0 16px}
+.nur-schmal{display:none}
+.fehlertext{color:var(--rot)}
+.warn-t{color:var(--tinte);font-weight:600;display:block}
+h1,.umbruch td,.muted{overflow-wrap:anywhere}
+/* Textmarker: nur, wo etwas zu klären ist, immer mit Worten und einem Weg daneben */
+mark{background:var(--marker);color:var(--tinte);padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.zahl{display:inline-block;min-width:20px;padding:0 5px;border-radius:4px;background:var(--marker);color:var(--tinte);font:600 13px/20px var(--z);text-align:center}
+
+/* ---------- Rahmen: Leiste links, Kopf und Leiste am Handy ---------- */
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.app{--railw:196px;display:grid;grid-template-columns:var(--railw) minmax(0,1fr);min-height:100vh;background:linear-gradient(90deg,var(--durchschlag) var(--railw),transparent var(--railw))}
+.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:20px 0 14px 14px;gap:18px}
+.marke{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:30px;font:600 24px/1 var(--z)}
+.marke svg{flex:none}
+.marke>a{display:flex;align-items:center;gap:inherit;color:inherit;text-decoration:none}
+.beispiel{font:600 var(--g6)/20px var(--t);color:var(--tinte);background:var(--blatt);border-radius:4px;padding:0 6px}
+.rail .marke{padding-right:14px}
+.rail>.knopf{margin-right:14px;min-height:38px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 12px;border-radius:6px 0 0 6px;text-decoration:none;color:var(--tinte-2)}
+.nav a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
+.nav a[aria-current="page"]{background:var(--blatt);color:var(--tinte);font-weight:600}
+.nav a:focus-visible,.tabbar a:focus-visible{outline-offset:-3px}
+.stand{min-height:0;overflow:auto;margin-top:auto;padding:0 14px 0 12px;font-size:var(--g6);color:var(--tinte-2);display:flex;flex-direction:column;gap:4px}
+.konto-ecke{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding-right:14px}
+.konto-ecke>.knopf.leise{width:100%;justify-content:flex-start;text-decoration:none;padding-inline:12px;color:var(--tinte)}
+.konto-ecke>.knopf.leise:hover{text-decoration:underline}
+#hilfeLink[aria-current="page"]{font-weight:600}
+.konto-ecke>.knopf.leise{gap:8px}
+.konto-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.konto-ecke svg,.mit-symbol svg{flex:none}
+.mit-symbol{display:flex;align-items:center;gap:8px;min-width:0}
+.hell-dunkel{display:flex;gap:4px}
+.hell-dunkel button{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1.5px solid transparent;border-radius:6px;background:none;color:var(--tinte-2);cursor:pointer}
+.hell-dunkel button:hover{color:var(--tinte);border-color:var(--rand)}
+.hell-dunkel button[aria-pressed="true"]{background:var(--blatt);border-color:var(--tinte);color:var(--tinte)}
+.konto-menue{position:absolute;left:0;right:14px;bottom:calc(100% + 4px);min-width:210px;z-index:40;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;padding:4px;box-shadow:var(--schwebt)}
+.konto-menue a,.konto-menue button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;text-align:left;padding:7px 10px;border:0;border-radius:4px;background:none;color:var(--tinte);text-decoration:none;cursor:pointer}
+.konto-menue a:hover,.konto-menue button:hover{background:var(--durchschlag)}
+.konto-menue a[aria-current="page"]{font-weight:600}
+.anzahl{font:600 13px/20px var(--z)}
+.main{min-width:0;padding:28px 36px 84px;max-width:1252px}
+.seitenkopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:24px}
+.seitenkopf>div:first-child{min-width:0}
+.kopf-rechts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 16px;max-width:100%}
+.kopf-rechts .knopf.leise.melden{padding-inline:0;border-inline-width:0}
+.seitenkopf .unter,.zusatzzeile{color:var(--tinte-2);margin-top:4px;max-width:70ch}
+.zusatzzeile{margin-bottom:0}
+.seitenkopf .depotwahl{margin-top:8px}
+.depot-satz{margin-left:12px;color:var(--tinte-2)}
+.mobilkopf,.tabbar{display:none}
+/* Bänder über der Seite: eines sichtbar, weitere darin aufklappbar */
+.baender:not(:empty){margin:-28px -36px 24px;background:var(--tinte);color:var(--blatt);padding:12px 36px}
+.baender :is(.fehlerband,.hinweis){display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:0;padding:0;background:none;color:inherit;border-radius:0;font-size:var(--g5)}
+.baender :is(.fehlerband,.hinweis)>:is(div,span):not(.knopfreihe,.haken){flex:1 1 280px;max-width:70ch}
+.baender :is(.muted,.hilfe,.tafel-k,.begriff,.wort){color:inherit}
+.baender .haken{color:var(--blatt);background:none;box-shadow:none}
+.baender p{margin:0}
+.baender p+p{margin-top:4px}
+.baender .knopfreihe{margin:0}
+.baender .knopf{background:var(--blatt);color:var(--tinte);border-color:var(--blatt)}
+.baender .knopf.leise{background:none;color:inherit;border-color:transparent;text-decoration-color:currentColor}
+.baender :focus-visible{outline-color:var(--blatt)}
+.band-weitere{margin-top:8px}
+.band-weitere>:is(.fehlerband,.hinweis){margin-top:12px}
+.band-platz:empty{display:none}
+dialog .dlg-baender:not(:empty){margin:0;padding:12px 22px}
+body.nur-lesen [data-schreibt]{cursor:not-allowed;opacity:.4}
+.sprung{position:fixed;left:12px;top:-60px;z-index:100}
+.sprung:focus{top:12px}
+/* Knopf „Nach oben“ (app.js): schwebt rechts unten; weicht Fenstern, Meldungen und der Auswahlleiste */
+.nach-oben{position:fixed;right:24px;bottom:24px;z-index:20;width:44px;height:44px;padding:0;background:var(--blatt);justify-content:center;box-shadow:var(--schwebt)}
+.nach-oben[hidden],body:has(dialog[open],#toast:not([hidden]),.nachlauf) .nach-oben{display:none}
+body:has(.auswahl) .nach-oben{bottom:90px}
+
+/* ---------- Knöpfe, Felder, Reiter ---------- */
+.knopf{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:1px solid var(--rand);background:transparent;border-radius:6px;padding:6px 14px;cursor:pointer;line-height:20px;white-space:nowrap;text-decoration:none;color:var(--tinte)}
+.knopf{text-wrap-style:balance}   /* nicht „text-wrap“: das hebt „nowrap“ wieder auf */
+.knopf:hover{border-color:var(--tinte)}
+.knopf:disabled{opacity:.45;cursor:not-allowed}
+.knopf.haupt{background:var(--tinte);border-color:var(--tinte);color:var(--blatt);font-weight:600}
+.knopf.haupt:hover{opacity:.9}
+.knopf.haupt:disabled{opacity:.45}
+/* sendet gerade (ui/maske.js, warten): bleibt fokussierbar, und das Wort bleibt voll lesbar */
+.knopf[aria-busy=true]{cursor:progress;border-style:dashed}
+.knopf.leise{border-color:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rand);padding-inline:6px}
+.knopf.leise:hover{text-decoration-color:currentColor}
+.knopf.sym{width:36px;padding:0;flex:none;text-decoration:none}
+.knopf.klein,.knopf.mini{min-height:28px;padding:2px 10px;font-size:var(--g6)}
+.knopf.leise:is(.klein,.mini){padding-inline:6px}
+.knopf.gross{min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
+.knopf.glocke{position:relative}
+.knopfreihe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.knopfreihe>label:not(.knopf){display:inline-flex;align-items:center;gap:8px;color:var(--tinte-2)}
+.knopfreihe>label select{width:auto;min-width:0}
+.knopfreihe>label:not(.knopf){max-width:100%}
+/* Umschalter für wenige Werte */
+.segment,.pillen{display:inline-flex;align-self:flex-start;max-width:100%;border:1px solid var(--rand);border-radius:6px;overflow:hidden}
+.segment button,.pillen button,.segment select,.pillen select{border:0;border-radius:0;background:transparent;min-height:34px;padding:5px 12px;color:var(--tinte);cursor:pointer;white-space:nowrap}
+.segment :is(button,select):hover,.pillen :is(button,select):hover{text-decoration:underline;text-underline-offset:3px}
+.segment button[aria-pressed="true"],.pillen button[aria-pressed="true"],.segment select.an,.pillen select.an{background:var(--tinte);color:var(--blatt);font-weight:600}
+.segment option,.pillen option{background:var(--blatt);color:var(--tinte)}
+.segment :focus-visible,.pillen :focus-visible{outline-offset:-4px;box-shadow:inset 0 0 0 1px var(--blatt)}
+.feld{border:1px solid var(--rand);background:var(--blatt);border-radius:6px;padding:6px 10px;min-height:36px;line-height:20px;min-width:0;max-width:100%}
+.feld:focus{outline:3px solid var(--kuli);outline-offset:0}
+.feld.fehler{border:2px solid var(--rot-f)}
+textarea.feld{line-height:1.5}
+.schalter{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.schalter input{width:17px;height:17px;margin:0}
+/* Haken und Auswahlpunkte wie Textfelder: Fläche der Seite mit Rand, gewählt in Tinte; das Zeichen darin ist ausgeschnitten.
+   Ein Auswahlpunkt ist „:indeterminate“, solange in seiner Gruppe nichts gewählt ist: Dann bleibt er leer */
+input:is([type=checkbox],[type=radio]){appearance:none;display:inline-grid;place-content:center;flex:none;box-sizing:border-box;background:var(--blatt);border:1px solid var(--rand);border-radius:4px;cursor:pointer}
+input[type=radio]{border-radius:50%}
+input:is([type=checkbox],[type=radio]):checked,input[type=checkbox]:indeterminate{background:var(--tinte);border-color:var(--tinte)}
+input:is([type=checkbox],[type=radio])::before{content:none;width:11px;height:11px;background:var(--blatt)}
+input[type=checkbox]:is(:checked,:indeterminate)::before,input[type=radio]:checked::before{content:""}
+input[type=checkbox]:checked::before{clip-path:polygon(14% 47%,4% 58%,37% 90%,97% 21%,86% 11%,37% 67%)}
+input[type=checkbox]:indeterminate::before{clip-path:inset(40% 5%)}
+input[type=radio]::before{width:7px;height:7px;border-radius:50%}
+input:is([type=checkbox],[type=radio]):disabled{opacity:.5;cursor:default}
+/* Reiter: eine Zeile ohne Linie; am Handy seitlich verschiebbar */
+.reiter{display:flex;gap:2px;max-width:100%;margin-bottom:20px;padding-right:1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.reiter a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:8px 14px;border-radius:6px;text-decoration:none;color:var(--tinte-2);white-space:nowrap}
+.reiter a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
+.reiter a[aria-current="page"]{background:var(--durchschlag);color:var(--tinte);font-weight:600}
+.reiter .zahl{margin-left:6px}
+.reiter a:focus-visible{outline-offset:-3px}
+.reiter::-webkit-scrollbar{display:none}
+.reiter.rechts-mehr,.tab-scroll.rechts-mehr{mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent)}
+.reiter.links-mehr{mask-image:linear-gradient(to left,#000 calc(100% - 44px),transparent)}
+.reiter.links-mehr.rechts-mehr{mask-image:linear-gradient(to right,transparent,#000 44px calc(100% - 44px),transparent)}
+.suche{width:200px}
+.werkzeug{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:16px}
+.werkzeug .rechts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 16px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rand);border-radius:6px;padding:1px 4px 1px 10px;font-size:var(--g6)}
+.chip button{border:0;background:transparent;cursor:pointer;width:24px;height:24px;border-radius:4px;font-size:var(--g4);line-height:20px;color:var(--tinte-2)}
+.chip button:hover{color:var(--tinte)}
+.feldgruppe{border:0;padding:0;margin:0;min-width:0}
+.feldgruppe legend{margin-bottom:4px}
+.wahlen{display:flex;flex-wrap:wrap;gap:4px 16px}
+/* Zahlenfelder: Rückfrage bei 1.080 */
+.zahlfeld{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.rueckfrage{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--g6);margin-top:2px}
+.rueckfrage:empty{display:none}
+.feldfehler,.rueckfrage .feldfehler{color:var(--rot)}
+.felder-box{display:flex;flex-direction:column;gap:12px}
+.felder-box[hidden]{display:none}
+/* feste Punktreihe statt des Werts: auch die Zahl der Stellen bleibt verborgen */
+body.verborgen .feld.geheim{-webkit-text-security:disc;color:transparent;background:linear-gradient(var(--blatt),var(--blatt)) 45px 0 no-repeat content-box,radial-gradient(circle,var(--tinte-2) 2px,transparent 2.6px) 0 50%/9px 9px repeat-x content-box,var(--blatt)}
+body.verborgen .feld.geheim::selection{color:transparent;background:transparent}
+/* Depot- und Kontonummern: wie auf dem Beleg, Endziffern hervorgehoben; „Beträge verbergen“ kürzt auf die Endziffern */
+.nr{font-variant-numeric:tabular-nums;white-space:nowrap}
+.nr-ende{font-weight:700}
+body.verborgen .nr-vorne{display:none}
+body.verborgen .nr::before{content:"…"}
+
+/* ---------- Die Rechnung (ui/rechnung.js) ---------- */
+.re{width:100%;border-collapse:collapse}
+.re>tbody>tr{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(128px,max-content);gap:2px 12px;align-items:center;padding:7px 0}
+.re.ohne-balken>tbody>tr{grid-template-columns:minmax(0,1fr) minmax(128px,max-content)}
+.re>tbody>tr>:is(th,td){padding:0;font-weight:400;text-align:left;overflow-wrap:anywhere}
+.re>tbody>tr>td.n{text-align:right;white-space:nowrap;overflow-wrap:normal;font:400 var(--g4)/1.5 var(--z);font-variant-numeric:tabular-nums}
+.re .sub{display:block;font-weight:400;font-size:var(--g6);color:var(--tinte-2)}
+.re td.w svg{display:block;width:100%;height:14px}
+.re>tbody>tr.su{border-top:1.5px solid var(--tinte);margin-top:4px}
+.re>tbody>tr.su>:is(th,td.n){font-weight:600;font-size:var(--g4)}
+.re .leer-text{color:var(--tinte-2);font-family:var(--t);font-size:var(--g5)}
+.re .platz{display:inline-block;width:96px;height:1em;border-bottom:2px dashed var(--rand)}
+.betrag.offen{border-bottom:2px dashed var(--tinte)}
+.r.belegt{border-bottom:5px double var(--tinte);padding-bottom:3px}
+.r.belegt.wort{text-decoration:none}
+.r.offen{border-bottom:2px dashed var(--tinte);padding-bottom:3px}
+.re-satz{margin:8px 0 0;color:var(--tinte-2);max-width:70ch}
+.w-grund,.w-neutral{fill:var(--grau-f)} .w-plus{fill:var(--kuli-f)} .w-minus{fill:var(--rot-f)}
+.w-offen{fill:var(--marker);stroke:var(--tinte);stroke-width:1;vector-effect:non-scaling-stroke}
+
+/* ---------- Flächen, Tabellen, Listen ---------- */
+.tafel-k{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.tafel-k .muted{font-size:var(--g6)}
+/* Abschnitt einer Seite (abschnitt() in ui/bausteine.js): überall derselbe Abstand. In .es-inhalt setzt ihn das Raster. */
+section.abschnitt,details.abschnitt{margin-top:var(--a7);min-width:0}
+.es-inhalt>.abschnitt{margin-top:0}
+.abschnitt>h2{margin-bottom:var(--a2);overflow-wrap:anywhere}
+.abschnitt h2[tabindex]{scroll-margin-top:16px}
+.abschnitt h2[tabindex="-1"]:focus{outline:none}
+.tab-scroll{overflow-x:auto}
+.sub .kurs{white-space:nowrap}   /* Zahl und Währung bleiben zusammen */
+/* Bänder ordnen, Linien rechnen. Nur Kindselektoren: eine Rechnung in einer aufgeklappten Zeile bleibt unberührt */
+table.t{width:100%;border-collapse:collapse}
+.t>thead>tr>th{font-weight:400;color:var(--tinte-2);font-size:var(--g6);line-height:1.35;text-align:left;vertical-align:bottom;background:var(--blatt);position:sticky;top:0}
+.t>*>tr>:is(td,th){padding:9px 10px}
+.t>:is(tbody,tfoot)>tr>:is(td,th){vertical-align:top}
+.t>tbody>tr>th{font-weight:600;text-align:left}
+.t>tbody>tr:nth-child(odd)>:is(td,th){background:var(--durchschlag)}
+.t>*>tr>.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t>:is(tbody,tfoot)>tr>.n{font-family:var(--z)}
+.t>tbody>tr>.n .knopf{font-family:var(--t)}
+.t>thead button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0}
+.t>thead button:hover{color:var(--tinte)}
+.th-in{display:inline-flex;align-items:center;gap:3px}
+.th-in>button{white-space:normal;max-width:9.5em;text-align:inherit}   /* lange Spaltennamen brechen um, statt die Tabelle breiter als die Seite zu machen */
+th.n .th-in{justify-content:flex-end}
+@media(min-width:1200px){.pa-kopf>button{white-space:nowrap;max-width:none}}      /* zwei Zeilen: „Rendite im Jahr“ und der Zeitraum */
+.t>thead>tr>th[aria-sort]{color:var(--tinte);font-weight:600}
+.t>tbody>tr.klick{cursor:pointer}
+.t>tbody>tr.klick:hover{outline:1px solid var(--rand);outline-offset:-1px}
+.t>tbody>tr:is(.aktiv,.akt){outline:2px solid var(--tinte);outline-offset:-2px}
+.t>tbody>tr.auszug>td{background:var(--blatt);padding:20px 10px 28px}
+.t>tbody>tr.gruppe>td{font-weight:600}
+.t>tfoot>tr:first-child{border-top:1.5px solid var(--tinte)}
+.t>tfoot>tr>:is(td,th){font-weight:600;text-align:left}
+.t>tfoot>tr>.n{text-align:right}
+.t .sub{display:block;font:400 var(--g6)/1.5 var(--t);color:var(--tinte-2)}
+@media (min-width:761px){.t .sub.nur-schmal{display:none}}
+.t>*>tr>.rand{width:26px;padding-right:0;text-align:center}
+.t>*>tr>.wahl{width:30px;padding-right:0}
+.t .wahl input{width:17px;height:17px;margin:2px 0 0}
+.fuss-z{padding:8px 10px;margin:0}
+.umbruch td.n,.umbruch td.num{overflow-wrap:normal}
+.umbruch td.rand{width:auto;padding-right:0}
+.dl2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;margin:0}
+.dl2 dt{font-size:var(--g6);color:var(--tinte-2)}
+.dl2 dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.erledigt-l{list-style:none;padding:0;margin:0}
+.erledigt-l li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:9px 10px}
+.erledigt-l li:nth-child(odd){background:var(--durchschlag)}
+.verlauf{list-style:none;margin:0;padding:0}
+.verlauf li{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:7px 10px}
+.verlauf li:nth-child(odd){background:var(--durchschlag)}
+.verlauf li.zurueck span:last-child{color:var(--tinte-2);text-decoration:line-through}
+.zurueck{display:inline-flex;gap:6px;align-items:center;color:var(--tinte-2);margin-bottom:12px}
+.zurueck:hover{color:var(--tinte)}
+/* Zeichen neben Worten: Form und Fläche unterscheiden, nicht die Farbe allein */
+.haken{display:inline-flex;flex:none;width:18px;height:18px;align-items:center;justify-content:center;border-radius:4px;font-size:var(--g6);font-weight:700;line-height:1;color:var(--tinte)}
+.haken.ca,.haken.ha{box-shadow:inset 0 0 0 1px var(--rand)}
+.haken.of{color:var(--blatt);background:var(--tinte)}
+.haken.fe{color:var(--blatt);background:var(--rot)}
+.marke-s{display:inline-block;font-size:var(--g6);border-radius:4px;padding:0 6px;line-height:18px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--rand)}
+.marke-s.fe{color:var(--rot)}
+.marke-s.ne{color:var(--tinte-2);font-weight:400}
+.hinweis{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 10px;background:var(--durchschlag);padding:12px 16px}
+.hinweis .knopfreihe{grid-column:2}
+.hinweis.verwerfen{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.verwerfen .knopfreihe{margin:0}
+.hinweis ol.schritte{margin:6px 0 0;padding-left:20px}
+.fehlerband{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--durchschlag);padding:12px 16px}
+/* Leere Ansicht (leereAnsicht() in ui/bausteine.js): noch nichts da, nichts gefunden, Zeitraum leer, kleiner Teil leer */
+.leere-ansicht{margin:var(--a4) 0;color:var(--tinte-2);max-width:70ch}
+#seite .leere-ansicht>:is(h2,h3){color:var(--tinte);font-size:var(--g3);margin:0 0 var(--a2)}   /* mit #seite: gilt auch in .pfall */
+.leere-ansicht>p{margin:0}
+.leere-ansicht>.knopfreihe{margin-top:var(--a4)}
+.balken>.leere-ansicht{grid-column:1/-1}
+ul.merkmale{margin:6px 0 12px;padding-left:20px}
+/* Was fehlt, in Worten (ui/rahmen.js): als Satz oder als aufklappbare Liste */
+.ohne-preis{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;cursor:pointer}
+/* Laden: der Satz, darunter drei leere Bänder */
+.geruest p{margin:0 0 12px}
+.geruest-band{height:44px}
+.am-knopf{margin:8px 0 0;white-space:normal;text-align:left}
+.geruest-band:nth-of-type(odd){background:var(--durchschlag)}
+/* Hinweis aus index.html, bis app.js zeichnet; erst nach 2,5 s sichtbar (startet die Oberfläche, ist er vorher weg). Ohne
+   dieses Stylesheet steht er sofort und ungestaltet da. */
+.starthinweis{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:24px;text-align:center;background:var(--blatt);animation:starthinweis-ein 0s linear 2.5s both}
+.starthinweis p{margin:0;max-width:70ch}
+.starthinweis .knopf{margin-top:12px}
+@keyframes starthinweis-ein{from{visibility:hidden}to{visibility:visible}}
+
+/* ---------- Diagramme (ui/diagramme.js) ---------- */
+.diagramm{position:relative;width:100%}
+.diagramm svg{display:block;width:100%;overflow:visible}
+.diagramm text{font:400 var(--g6) var(--z);fill:var(--tinte-2);font-variant-numeric:tabular-nums}
+.diagramm text.saeule-zahl{fill:var(--blatt);font-weight:600}
+.diagramm text.ende{fill:var(--tinte);font-weight:600;paint-order:stroke;stroke:var(--blatt);stroke-width:4px;stroke-linejoin:round}
+.diagramm .gitter{stroke:var(--fein);stroke-width:1}
+.diagramm .achse{stroke:var(--rand);stroke-width:1}
+.diagramm .kreuz{stroke:var(--tinte);stroke-width:1}
+.diagramm:focus-visible{outline-offset:6px}
+.diagramm :is(.ln-s1,.ln-s2,.ln-neutral){fill:none;stroke-linejoin:round;stroke-linecap:round}
+.diagramm .ln-s1{stroke:var(--kuli-f)} .diagramm .ln-s2{stroke:var(--tinte)} .diagramm .ln-neutral{stroke:var(--grau-f)}
+.diagramm .fl-plus{fill:var(--kuli-f);opacity:.28} .diagramm .fl-minus{fill:var(--rot-f);opacity:.28}
+.diagramm .f-s1{fill:var(--kuli-f)} .diagramm .f-s2{fill:var(--tinte-2)}
+.diagramm .f-muster{stroke:var(--tinte);stroke-width:1} .muster-grund{fill:var(--blatt)} .muster-strich{stroke:var(--tinte);stroke-width:1.6}
+.diagramm .ziel.an{fill:var(--tinte);fill-opacity:.07}   /* Säule, auf der die Tastatur steht */
+.diagramm :is(.pt-s1,.pt-s2,.pt-neutral){stroke:var(--blatt);stroke-width:2}
+.diagramm .pt-s1{fill:var(--kuli-f)} .diagramm .pt-s2{fill:var(--tinte)} .diagramm .pt-neutral{fill:var(--grau-f)}
+.diagramm .marke-auf,.diagramm .marke-ab{fill:var(--tinte);stroke:var(--blatt);stroke-width:1.5}
+.diagramm .marke-hier{fill:var(--marker);stroke:var(--tinte);stroke-width:2}
+.diagramm .marke-punkt{fill:var(--tinte-2);stroke:var(--blatt);stroke-width:1}
+.b-s1{background:var(--kuli-f)} .b-s2{background:var(--tinte-2)}  .b-neutral{background:var(--grau-f)} .b-neg{background:var(--rot-f)}
+.b-muster{background:repeating-linear-gradient(45deg,var(--tinte) 0 1.6px,var(--blatt) 1.6px 5px);box-shadow:inset 0 0 0 1px var(--tinte)}
+.balken{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(110px,max-content);grid-auto-flow:row dense;gap:8px 16px;align-items:center}
+.balken .name{grid-column:1;overflow-wrap:anywhere}
+.balken .name a{text-decoration:none}
+.balken .name a:hover{text-decoration:underline}
+.balken .name .sub{display:block;font-size:var(--g6)}
+.balken .name .sub a{text-decoration:underline;text-decoration-color:var(--kuli)}
+.balken .spur{grid-column:2;position:relative;height:14px}
+.balken .spur i{position:absolute;top:1px;height:12px}
+.balken .wert{grid-column:3;text-align:right;font-family:var(--z);font-variant-numeric:tabular-nums;white-space:nowrap}
+.balken .null{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--rand)}
+.balken .abschnitt{grid-column:1/-1;font-size:var(--g6);color:var(--tinte-2);margin-top:6px}
+
+/* ---------- Erklärung am Wort (ui/erklaerung.js): gepunktet heißt immer „erklärt sich“ ---------- */
+.erkl-text{display:none}
+.wort,.wort-an,.begriff{text-decoration:underline dotted 1.5px;text-decoration-color:var(--tinte-2);text-underline-offset:4px;cursor:help;border-radius:3px}
+.wort-an{cursor:pointer}
+.knopf.wort-an{border-radius:6px}
+.knopf:not(.leise).wort-an,:is(.feld,.ums-art:not(.leise)).wort-an,.konto-ecke>.knopf.leise.wort-an{text-decoration:none}
+.knopf.leise.wort-an{text-decoration:underline var(--rand)}
+a.wort-an{text-decoration:underline;text-decoration-color:var(--kuli)}
+.t>thead button.wort-an:hover{color:var(--tinte)}
+:is(.wort,.begriff):is(:hover,[aria-expanded="true"]){text-decoration-color:currentColor}
+.erkl-blase{position:fixed;z-index:95;width:max-content;max-width:min(320px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:var(--tinte);color:var(--blatt);border-radius:6px;box-shadow:var(--schwebt);padding:12px;font:400 14px/1.45 var(--t);text-align:left;white-space:pre-line;overflow-wrap:break-word;cursor:auto;user-select:text}
+.erkl-blase[hidden]{display:none}
+.erkl-blase p{margin:0 0 6px}
+.erkl-blase p:last-child{margin:0}
+.erkl-blase :is(.muted,.sub,.erkl-jahre th span){color:inherit}
+
+/* ---------- Schwebendes: Tooltip, Meldung ---------- */
+.ttip{position:fixed;z-index:80;pointer-events:none;background:var(--tinte);color:var(--blatt);border-radius:6px;box-shadow:var(--schwebt);padding:8px 12px;font-size:var(--g6);min-width:170px}
+.ttip .tk{font-weight:600;margin-bottom:4px}
+.ttip .tr{display:flex;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.ttip .tr i{display:inline-block;width:9px;height:9px;margin-right:6px;box-shadow:0 0 0 1px var(--blatt)}
+.ttip :is(.muted,.pos,.neg,.sub){color:inherit}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;z-index:90;background:var(--tinte);color:var(--blatt);border-radius:6px;padding:10px 16px;box-shadow:var(--schwebt);display:flex;gap:16px;align-items:center;max-width:calc(100vw - 24px)}
+.toast button{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.toast :focus-visible{outline-color:var(--blatt)}
+
+/* ---------- Fenster ---------- */
+dialog{border:0;padding:0;color:var(--tinte);background:var(--blatt)}
+dialog::backdrop{background:var(--schleier)}
+dialog.formular{width:min(460px,calc(100vw - 24px));border-radius:12px;box-shadow:var(--fenster)}
+dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
+.formular form{padding:24px;display:flex;flex-direction:column;gap:12px}
+.formular label{display:flex;flex-direction:column;gap:4px;color:var(--tinte-2)}
+.formular label span{color:var(--tinte-2)}
+.formular label :is(input,select).feld{color:var(--tinte)}
+.formular .schalter{color:var(--tinte);flex-direction:row;overflow-wrap:anywhere}
+.formular .schalter input{flex:none}
+.feld-zeigen{align-self:start;margin-top:2px;font-size:var(--g6)}
+.formular .zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.formular .fuss{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px}
+/* Lange Fenster: der Fuß mit den Knöpfen bleibt unten stehen */
+.formular.fester-fuss form{padding-bottom:0}
+.formular.fester-fuss{scroll-padding-bottom:120px}   /* was den Fokus bekommt, liegt nie unter dem Fuß */
+.formular.fester-fuss .fuss{position:sticky;bottom:0;z-index:3;margin:8px -24px 0;padding:12px 24px;background:var(--blatt)}
+.formular .feldfehler{color:var(--rot);font-size:var(--g6)}
+.formular .band-platz:empty{display:none}
+.formular .mit-hilfe{display:grid;gap:4px}
+.formular .mit-hilfe .hilfe{margin:0}
+/* Eingabefenster und Rückfrage (ansichten/aktionen.js): Fuß links Abbrechen, rechts die Tat, darüber einmal, was fehlt */
+.formular.fester-fuss .fuss::before{content:"";position:absolute;inset:-20px 0 100%;background:linear-gradient(transparent,var(--blatt));pointer-events:none}   /* Text läuft unter dem Fuß aus, statt angeschnitten zu sein */
+.formular:is(.maske,.rueck,.hz-form,.filter) .fuss{align-items:center}
+.formular:is(.maske,.rueck,.hz-form,.filter) .fuss>.leise:first-of-type{margin-right:auto}
+#kbVerlauf{margin-bottom:24px}
+.formular .fuss .es-fehlt{flex-basis:100%;margin:0;font-size:var(--g6)}
+.formular .fuss .es-fehlt:empty{display:none}
+/* Am Handy stehen beide immer in einer Reihe; ein langer Knopf bricht in sich um, statt versetzt darunter zu rutschen */
+@media (max-width:760px){
+  .formular:is(.maske,.rueck,.hz-form,.filter,.sammel) .fuss{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .formular:is(.maske,.rueck,.hz-form,.filter,.sammel) .fuss>*{grid-column:1/-1}
+  .formular:is(.maske,.rueck,.hz-form,.filter,.sammel) .fuss>.leise{grid-column:1;justify-self:start}
+  .formular:is(.maske,.rueck,.hz-form,.filter,.sammel) .fuss>.haupt{grid-column:2;justify-self:end;white-space:normal;text-align:center}
+}
+.rf-text{display:grid;gap:12px}
+.rf-text p{margin:0;max-width:70ch}
+.rf-text .rf-gegenstand{font-weight:600;overflow-wrap:anywhere}
+.formular :is(p,span,div).hilfe{font-size:var(--g6);color:var(--tinte-2)}
+.formular :is(p,span,div).warn{font-size:var(--g6)}
+.formular ul{margin:0}
+.formular.eng{display:flex;flex-direction:column;gap:12px;max-width:560px;margin-bottom:12px}
+
+/* ---------- Handy und Finger ---------- */
+@media (max-width:1180px){
+  .main{padding-inline:24px}
+  .baender:not(:empty){margin-inline:-24px;padding-inline:24px}
+}
+@media (max-width:760px){
+  .app{display:block;background:none}
+  .rail{display:none}
+  .main{padding:0 16px 128px}
+  /* Was den Fokus bekommt, liegt nie unter Kopf oder Leiste. Nicht als scroll-padding: das verschöbe auch den Ankerpunkt beim Nachladen */
+  #seite :is(a,button,input,select,textarea,summary,[tabindex]),#seite :is(.wp-auszug,.pa-kaeufe>tbody>tr,.pa-frei,.pfall){scroll-margin:72px 0 calc(72px + env(safe-area-inset-bottom))}
+  .mobilkopf{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:30;background:var(--durchschlag);padding:8px 8px 8px 16px;margin:0 -16px}
+  .mobilkopf .marke{font-size:19px;gap:6px;min-width:0;flex-wrap:nowrap}
+  .mobilkopf .marke>a{min-height:44px}
+  .mobilkopf .r{margin-left:auto;display:flex;gap:4px}
+  .mobilkopf .knopf:not(.sym){padding-inline:12px}
+  .baender:not(:empty){margin:0 -16px;padding:12px 16px}
+  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--durchschlag);padding:0 0 env(safe-area-inset-bottom)}
+  .tabbar a{display:flex;align-items:center;justify-content:center;gap:4px;min-height:54px;font-size:var(--g6);color:var(--tinte-2);text-decoration:none}
+  .tabbar a[aria-current="page"]{background:var(--blatt);color:var(--tinte);font-weight:600;border-radius:0 0 6px 6px}
+  .seitenkopf{margin:16px 0}
+  .le-seite{padding-top:16px}
+  #seite>.zurueck{margin:16px 0 0}
+  .seitenkopf>div:first-child,.kopf-rechts{width:100%}
+  .kopf-rechts{justify-content:flex-start}
+  .seitenkopf:has(.hell-dunkel)>div{width:auto}
+  .kopf-rechts>.zeitraum{flex:1 1 100%}
+  .seitenkopf .segment{width:100%}
+  .segment>*{flex:1 1 auto;min-width:0}
+  .segment button,.segment select,.pillen button,.pillen select{min-height:42px;padding-inline:8px}
+  .segment select{text-overflow:ellipsis}
+  .pillen:not(.segment){overflow-x:auto;scrollbar-width:none}
+  .knopf,.feld{min-height:44px}
+  input.feld,select.feld,textarea.feld{font-size:16px}
+  .knopf.sym{width:44px}
+  .suche{width:100%}
+  .werkzeug>.suche{flex:1 1 200px;width:auto}
+  .ums-werkzeug>.suche{flex-basis:120px}
+  :is(.erkl>.wort,.r.wort){position:relative;display:inline-block}
+  :is(.erkl>.wort,.r.wort)::after{content:"";position:absolute;inset:-14px -4px}   /* Tippfläche 44 px, das Wort bleibt klein */
+  .r.wort::after{right:0}                                 /* Zahlen stehen am rechten Rand: 4 px mehr machten die Tabelle breiter als ihren Platz */
+  .ub-wert>.r.wort::after{content:none}                  /* die große Zahl ist selbst hoch genug und läge sonst über den Wörtern darüber */
+  /* Verweise, die allein stehen (eigene Zeile oder Zelle): Tippfläche 44 px, die Schrift bleibt, wie sie ist */
+  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a){position:relative;z-index:1;display:inline-block}
+  .pliste .fr-zuerst{min-height:44px;padding-top:12px}
+  #seite .re .sub a{position:relative;display:inline-block}
+  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a)::after{content:"";position:absolute;inset:-14px 0}
+  #seite .balken.balken .name.name .sub a{padding:13px 0}
+  #seite .wp-tabelle.wp-tabelle>tbody>tr>th .sub :is(a,.wort){padding:13px 0}
+  #seite .wp-tabelle.wp-tabelle>tbody>tr>th .sub :is(a,.wort)::after{inset:0}
+  #seite .wp-tabelle.wp-tabelle>tbody>tr>th a:has(+.sub :is(a,.wort))::after{inset:-22px 0 -6px}
+  #seite .balken.balken .name.name .sub a::after{inset:0}
+  #seite .balken.balken .name.name a:has(+.sub)::after{inset:-22px 0 0}   /* darunter steht gleich der nächste Verweis */
+  #seite :is(.stapeln,.fr-belege) td>a,#seite p>a.allein,#seite .blatt figcaption a{display:inline-block;padding:14px 0}
+  #seite .re .sub a::after{content:"";position:absolute;inset:-12px 0 -13px}
+  .reiter{gap:0}
+  .reiter a{padding-inline:8px;font-size:var(--g6)}   /* so passen bei 390 px alle Reiter ganz in die Zeile */
+  .werkzeug .rechts{margin-left:0;width:100%}
+  .dl2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .re>tbody>tr,.re.ohne-balken>tbody>tr{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;padding:8px 0}
+  .re>tbody>tr>td.w{grid-column:1/-1;grid-row:2}
+  .re>tbody>tr.su>td.w{display:none}
+  .re td.w svg{height:9px}
+  /* Tabelle als Zeilen (Klasse „schmal“): links Name und Zusatz, rechts höchstens zwei Zahlen; .nb nur am Rechner */
+  .t.schmal>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .t.schmal,.t.schmal>:is(tbody,tfoot){display:block}
+  .t.schmal>:is(tbody,tfoot)>tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 12px}
+  .t.schmal>tbody>tr:nth-child(odd){background:var(--durchschlag)}
+  .t.schmal>:is(tbody,tfoot)>tr>:is(td,th){padding:0;background:none}
+  .t.schmal>:is(tbody,tfoot)>tr>:is(td,th):first-child{grid-row:span 2}
+  .t.schmal>*>tr>.nb{display:none}
+  .t.schmal>*>tr>td[data-wort]::before{content:attr(data-wort) " ";font-size:var(--g6);font-weight:400;color:var(--tinte-2)}   /* sagt, was die Zahl ist: der Spaltenkopf fehlt */
+  .t.schmal>tbody>tr.auszug{display:block;padding:20px 0 28px;background:var(--blatt)}
+  .nur-breit{display:none!important}
+  .nur-schmal{display:revert}
+  .balken{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .balken .wert{grid-column:2}
+  .balken .spur{grid-column:1/-1;margin-bottom:8px}
+  .zahlfeld{align-items:stretch}
+  .formular form{padding:20px 16px}
+  .formular.fester-fuss .fuss{margin-inline:-16px;padding-inline:16px}
+  .toast{bottom:84px}
+  .nach-oben{right:16px;bottom:calc(74px + env(safe-area-inset-bottom))}
+  body:has(.auswahl) .nach-oben{display:none}
+  .stapeln>thead{display:none}
+  .stapeln>tbody>tr{display:block;padding:8px 10px}
+  .stapeln>tbody>tr:nth-child(odd){background:var(--durchschlag)}
+  .stapeln>tbody>tr>:is(td,td.n){display:block;padding:1px 0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .stapeln>tbody>tr>th{display:block;padding:1px 0}
+  .stapeln td[data-sp]::before{content:attr(data-sp) ": ";color:var(--tinte-2)}
+  .stapeln td .knopf.mini{margin:4px 6px 4px 0}
+  .stapeln td .knopf.leise.mini{padding-inline:0;border-inline-width:0;margin-right:16px}
+}
+@media (max-width:389px){
+  .mobilkopf .wort-lang{display:none}                     /* so passt „Beispiel“ neben den Namen; reicht es nicht, steht es darunter */
+  .mobilkopf .marke{flex-wrap:wrap;row-gap:0}
+}
+@media (max-width:359px){
+  .formular :is(.zwei,.hz-felder){grid-template-columns:minmax(0,1fr)}   /* zu zweit blieben Namen und Platzhalter abgeschnitten */
+  .segment :is(button,select){font-size:var(--g6);padding-inline:4px}
+  .tabbar{grid-template-columns:repeat(5,auto)}        /* gleich viel Luft um jedes Wort, nicht gleich breite Felder */
+  .tabbar a{position:relative;letter-spacing:-.2px}
+  .tabbar .zahl{position:absolute;top:2px;left:50%;margin-left:10px;min-width:16px;padding-inline:3px;line-height:16px}   /* über dem Wort: daneben stieße sie an */
+}
+@media (max-width:760px),(pointer:coarse){.knopf{white-space:normal}}
+@media (pointer:coarse){
+  .knopf,.knopf:is(.mini,.klein),.pillen button,.pillen select,.segment button,.segment select,.reiter a,.feld,.konto-menue a,.konto-menue button{min-height:44px}
+  .knopf.sym{width:44px}
+  .knopf:is(.mini,.klein):not(.sym){padding-inline:12px}
+  .chip{min-height:44px}
+  .chip button{width:44px;height:42px}
+  .formular .schalter{min-height:44px}
+}
+/* ═════ ENDE GRUNDLAGE ═════ */
+
+/* ═════ ÜBERSICHT, LEERES KONTO ═════ */
+/* Übersicht: der Wert und sein Strich */
+.ub-stand-wert{margin-bottom:24px}
+.ub-titel{margin:0;color:var(--tinte-2)}
+.ub-wert{margin:0;font:600 var(--g1)/1.1 var(--z);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ub-wert>.r{display:inline-block;padding-bottom:6px}
+.ub-wert small{font-size:var(--g2);font-weight:400;letter-spacing:0}
+.vorlaeufig .ub-wert{color:var(--tinte-2)}
+.ub-davon{margin:6px 0 0;color:var(--tinte-2)}
+.ub-satz{margin:10px 0 0;max-width:70ch}
+.ub-satz a{white-space:nowrap}
+/* Rechnung und Notizen daneben */
+.ub-rechnung{max-width:860px}
+.ub-rechnung h2{margin-bottom:10px}
+.ub-fuss,p.ub-fuss{margin:10px 0 0;color:var(--tinte-2);font-size:var(--g6);max-width:70ch}
+.ub-fuss p{margin:0 0 4px}
+.ub-fuss{overflow-wrap:anywhere}
+.ub-notizen{margin-bottom:var(--a7)}
+.ub-zahlen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 48px;align-items:start}
+.ub-notizen>*+*{margin-top:16px}
+.ub-notizen .auf p{color:var(--tinte-2)}
+.ub-notizen .auf p+p{margin-top:8px}
+.ub-notizen p{margin-bottom:0;max-width:70ch;overflow-wrap:anywhere}
+.ub-notiz .ohne-preis{display:inline;white-space:normal;overflow-wrap:anywhere}
+.ub-zahl{white-space:nowrap}
+.ub-zahl{font:600 var(--g3)/1.4 var(--z);font-variant-numeric:tabular-nums}
+.ub-notiz .erkl>.wort{font-weight:600}
+.ub-stand{color:var(--tinte-2)}
+.ub-link,.ub-notiz .ohne-preis{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;cursor:pointer}
+.ub-link:hover,.ub-notiz .ohne-preis:hover{text-decoration-thickness:2px}
+#index-wahl{display:block;margin-top:8px}
+/* Abschnitte darunter */
+.ub-kopf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.ub-paar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}
+.ub-paar .balken{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) max-content}
+.ub-fehlt{font-family:var(--t);color:var(--tinte-2)}
+.ub-betrag{display:block;font-size:var(--g6);color:var(--tinte-2)}
+.erkl-jahre{border-collapse:collapse;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.erkl-jahre th{font-weight:400;text-align:left;padding:1px 18px 1px 0}
+.erkl-jahre th span{opacity:.8}
+.erkl-jahre td{text-align:right;padding:1px 0}
+/* Leeres Konto */
+.le-seite{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start;min-height:70vh}
+.le-seite h1{margin-bottom:12px}
+.le-seite h2{font-size:var(--g4);margin:28px 0 4px}
+.le-seite>section h2{font-size:var(--g3);margin:4px 0 10px}
+.le-seite p{max-width:70ch;margin-bottom:0}
+.le-text{font-size:var(--g4);line-height:1.55}
+.le-fragen{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:24px}
+.le-fragen p{margin:0}
+@media (max-width:1180px){.ub-paar,.le-seite{grid-template-columns:minmax(0,1fr)}.le-seite{min-height:0}}
+@media (max-width:760px){
+  .ub-zahlen{grid-template-columns:minmax(0,1fr)}
+  .ub-notiz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start}
+  .ub-notiz>.ub-zahl{grid-column:2;grid-row:1;text-align:right}
+  .ub-notizen .auf p+p{margin-top:24px}
+  .ub-paar .balken{grid-template-columns:minmax(0,1fr) auto}
+}
+@media (pointer:coarse){   /* Verweise, die allein stehen, bekommen eine größere Tippfläche; mitten im Satz lägen sie übereinander */
+  .idx-wahl{min-height:44px}
+  :is(.ub-kopf>a,.ub-satz a){position:relative}
+  :is(.ub-kopf>a,.ub-satz a)::after{content:"";position:absolute;inset:-12px -4px}
+}
+/* ═════ ENDE ÜBERSICHT, LEERES KONTO ═════ */
+
+/* ═════ WERTPAPIERE, PAPIER, KAUF ═════ */
+/* Wertpapiere: Werkzeugzeile, Tabelle mit Stufen, Filter */
+.wp-werkzeug select.feld{width:auto}
+.wp-tabelle{min-width:940px}
+.wp-koepfe{gap:3px 12px;flex-wrap:wrap}
+.t .sub.wp-eng{white-space:normal;max-width:11em;margin-left:auto}   /* bricht um, damit die Spalte schmal bleibt: „davon im Gewinn gezählt 960,00 €“ */
+.wp-name{display:flex;gap:10px;align-items:flex-start}
+.wp-name>div{min-width:0}
+.wp-auf{flex:none;width:24px;height:24px;margin-top:-1px;padding:0;border:1px solid var(--rand);border-radius:4px;background:transparent;color:inherit;line-height:20px;cursor:pointer}
+.wp-auf:hover{border-color:var(--tinte)}
+.wp-tabelle>tbody>tr>th a.wp-haupt{text-decoration-color:var(--rand)}
+.wp-tabelle>tbody>tr>th a.wp-haupt:hover{text-decoration-color:var(--kuli)}
+.wp-tabelle>tbody>.wp-stufe-1>th{padding-left:44px}
+.wp-tabelle>tbody>.wp-stufe-2>th{padding-left:78px}
+.wp-tabelle>tbody>tr[class*="wp-stufe"]:not(.gruppe)>th>a{font-weight:400}
+.wp-platz{display:inline-block;width:72px;height:1em;border-bottom:2px dashed var(--rand)}
+.wp-auszug{margin:0 0 24px;padding:20px 0 24px;border-block:1.5px solid var(--tinte);scroll-margin-top:16px}
+.wp-auszug-kopf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.auswahl{position:sticky;bottom:16px;z-index:15;margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;background:var(--tinte);color:var(--blatt);border-radius:12px;padding:10px 12px 10px 18px;box-shadow:var(--schwebt)}
+.auswahl .knopf{background:transparent;color:var(--blatt);border-color:var(--blatt)}
+.auswahl .knopf.haupt{background:var(--blatt);color:var(--tinte)}
+.auswahl .r{margin-left:auto;display:flex;gap:8px}
+.auswahl b{font-variant-numeric:tabular-nums}
+.auswahl :focus-visible{outline-color:var(--blatt)}
+.wp-merkmale{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;align-items:start}
+.wp-merkmale legend{font-weight:600}
+.wp-filter .feldgruppe .schalter{display:flex;padding:3px 0}
+.wp-filter .feldgruppe .schalter span{color:inherit}
+
+/* Seite eines Papiers */
+.pa-knopf,.ka-link{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;cursor:pointer}
+:is(.pa-knopf,.ka-link):hover{text-decoration-thickness:2px}
+.fehlt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 24px}
+.fehlt p{margin:0;max-width:70ch}
+.ka-hinweise .fehlt{margin:0}
+.pa-stand{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px 60px;align-items:start}
+.pa-stand h2{margin-bottom:8px}
+.pa-notiz{padding-top:36px}
+.pa-notiz p,.ka-notiz p{margin:0 0 10px;max-width:70ch}
+.pa-notiz .sub{display:block;font-size:var(--g6);color:var(--tinte-2)}
+.pa-gross,.ka-gross{font:600 var(--g3)/1.3 var(--z);font-variant-numeric:tabular-nums}
+.pa-legende{margin:8px 0;font-size:var(--g6);color:var(--tinte-2)}
+.pa-kaeufe>tbody>tr{scroll-margin-top:16px}
+.pa-kauf{font-weight:600}
+.pa-kauf:focus-visible{outline-offset:0}
+:is(.wp-tabelle,.pa-kaeufe) mark{white-space:nowrap}
+.pa-kauf::before{content:"▸\00a0";display:inline-block}
+.pa-kauf[aria-expanded="true"]::before{content:"▾\00a0"}
+.pa-frei{margin:0 0 24px;padding:16px 0;border-block:1.5px solid var(--tinte);scroll-margin-top:16px}
+
+/* Ein Kauf als Auszug */
+.ka-spalten{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 48px;align-items:start}
+.ka-spalten h3{margin-bottom:6px}
+.ka-spalten>div>*+h3,.ka-bild{margin-top:20px}
+.ka-klapp[hidden]{display:none}
+.ka-spalten .re>tbody>tr{align-items:baseline}   /* der Betrag bleibt oben, auch wenn die Liste darunter aufklappt */
+.ka-zahlungen,.ka-hinweise,.ka-liste{list-style:none;margin:8px 0 0;padding:0}
+.ka-zahlungen{color:var(--tinte)}
+.ka-zahlungen li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:0 10px;padding:5px 8px}
+.ka-zahlungen li:nth-child(odd){background:var(--durchschlag)}
+.ka-hinweise{margin-top:16px}
+.ka-hinweise li{margin-bottom:12px;max-width:70ch}
+.ka-angaben{margin-top:16px}
+.ka-angaben dl{margin:8px 0 0}
+.ka-angaben dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 12px;padding:5px 8px}
+.ka-angaben dl>div:nth-child(odd){background:var(--durchschlag)}
+.ka-angaben dt{color:var(--tinte-2)}
+.ka-angaben dd{margin:0;font-variant-numeric:tabular-nums}
+.ka-handlungen{margin-top:20px}
+.ka-handlungen .knopfreihe{gap:4px 12px}
+.ka-handlungen .ka-klapp{margin-top:8px;max-width:70ch}
+@media (max-width:760px){
+  .wp-tabelle{min-width:0}
+  .wp-werkzeug{gap:8px}
+  .wp-werkzeug>select.feld{flex:1 1 auto;width:auto;max-width:100%}
+  .wp-werkzeug>.suche{flex-basis:165px}                    /* Ansicht und Suche bei 390 px in einer Zeile */
+  .auswahl{bottom:76px}
+  .wp-merkmale,.pa-stand,.ka-spalten{grid-template-columns:minmax(0,1fr)}
+  .wp-filter .feldgruppe .schalter{min-height:44px;padding:0}
+  .pa-notiz{padding-top:0}
+  .pa-kauf,.ka-link{position:relative}
+  :is(.pa-kauf,.ka-link)::after{content:"";position:absolute;inset:-12px -4px}   /* Tippfläche 44 px, die Schrift bleibt klein */
+}
+/* ═════ ENDE WERTPAPIERE, PAPIER, KAUF ═════ */
+
+/* ═════ BELEGE, FRAGEN, HINZUFÜGEN, VERGLEICH ═════ */
+/* --- Belege und Fragen --- */
+/* Belege hochladen (ui/ablage.js) */
+.ablage{margin:20px 0;padding:20px;border:2px dashed var(--rand);border-radius:6px}
+.ablage.drueber{border-color:var(--tinte);background:var(--durchschlag)}
+.ablage .knopfreihe{margin:0}
+.ablage p{margin:10px 0 0;color:var(--tinte-2)}
+.hz-fenster .ablage{margin:0}
+.hz-fenster .ablage p{margin-top:10px}
+.fr-seite .ablage+p{margin:0 0 24px}
+.fr-seite.drueber{outline:2px dashed var(--tinte);outline-offset:12px}
+.seitenkopf .fr-kopf{margin:0}
+/* Liste links, Frage rechts; am Handy zuerst die Frage */
+.fr-raster{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start}
+.fr-raster>.pfall:only-child{grid-column:1/-1}
+.pliste-box{min-width:0}
+.pbereich{margin-bottom:12px}
+.pliste{list-style:none;margin:0;padding:0}
+.pliste a{display:block;min-height:44px;padding:10px 12px;text-decoration:none}
+.pliste li:nth-child(odd) a{background:var(--durchschlag)}
+.pliste a:hover .t1{text-decoration:underline;text-decoration-color:var(--rand);text-underline-offset:3px}
+.pliste a[aria-current="true"]{outline:2px solid var(--tinte);outline-offset:-2px}
+.pliste a:focus-visible{outline:3px solid var(--kuli);outline-offset:-3px}
+.pliste .t1{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.4}
+.pliste .t2{display:block;font-size:var(--g6);color:var(--tinte-2);overflow-wrap:anywhere}
+.pliste .t2.wieder-offen{color:var(--tinte);font-weight:600}
+.pfilter{display:grid;gap:4px;margin:0 0 12px;font-size:var(--g6);color:var(--tinte-2)}
+.pfilter .feld{width:100%;color:var(--tinte)}
+.fr-auf{margin-top:12px}
+.fr-wartend>summary{color:var(--tinte-2)}
+.fr-wartend .muted{padding:0 12px}
+.fr-erledigt{margin-top:24px;display:flex;flex-wrap:wrap;gap:var(--a4) var(--a5)}
+.pliste .fr-zuerst{min-height:0;padding:0 12px 10px;font-size:var(--g6);text-decoration:underline;text-underline-offset:3px}
+.erledigt-l.fr-erledigt-l{max-width:820px;margin-top:12px}
+.erledigt-l.fr-erledigt-l li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.fr-seite h2+.chips{margin-top:12px}
+.fr-erledigt-l b{font-weight:600}
+.fr-erledigt-l .sub{display:block;font-size:var(--g6);color:var(--tinte-2);overflow-wrap:anywhere}
+.fr-erledigt-l li>.am-knopf{grid-column:1/-1;margin:0}
+@media (max-width:760px){.erledigt-l.fr-erledigt-l li{grid-template-columns:minmax(0,1fr);justify-items:start}}
+/* Eine Frage */
+.pfall h2{font-size:var(--g2);margin:0 0 8px;max-width:26em;overflow-wrap:anywhere}
+.pfall h2:focus{outline:none}
+.pfall-text{max-width:70ch;margin-bottom:8px}
+.pfall .fr-wozu,.pfall .fr-zurueck{margin:0 0 4px;font-size:var(--g6);color:var(--tinte-2);overflow-wrap:anywhere}
+.pfall .fr-wieder{max-width:70ch;margin-bottom:12px;line-height:1.7}
+.fr-fall{margin-top:20px}
+.fr-fall.fr-zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;align-items:start}
+.fr-links{min-width:0}
+.fr-fall:not(.fr-zwei)>.fr-links{max-width:640px}
+.fr-re .r.offen .platz{border:0}
+.fr-links>*+*,.fr-beide #probe>*+*{margin-top:16px}
+.fr-links p+p{margin-top:8px}
+.fr-links h3{margin-bottom:6px}
+.pfall .fr-antworten{display:grid;gap:12px;margin-top:20px}
+.pfall .knopfreihe.fr-antworten{display:flex}
+.pfall .fr-leise{margin-top:8px}
+.pfall .fr-leise .knopf.leise{text-decoration-color:currentColor}
+.fr-nr{margin:12px 0 4px;font-size:var(--g5);font-weight:600}
+.pfall .fr-leise>.knopf.leise,.knopf.leise.melden{padding-left:0;border-left:0}
+.pfall .knopfreihe .knopf{white-space:normal;text-align:center}
+.re.fr-re>tbody>tr.fr-zwischen{border-top:1px solid var(--rand)}
+.re.fr-re>tbody>tr>td.n .betrag{font-size:inherit}
+.fr-re .kurs{font-family:var(--z);font-variant-numeric:tabular-nums}
+.pfall #probe{padding:0;background:none}
+.pfall .feldgruppe{display:grid;gap:4px}
+.pfall .schalter{align-items:flex-start;overflow-wrap:anywhere}
+.pfall .schalter input{flex:none;margin-top:2px}
+.fr-wahl legend{font-weight:600}
+.fr-wahl mark{white-space:nowrap}
+.fr-zuordnen .fr-weg{margin-top:12px}
+.fr-weg{display:grid;gap:4px;justify-items:start}
+.fr-weg>.knopf{white-space:normal;text-align:center}
+.formular .fr-weg+.fr-weg{margin-top:12px}
+.fr-weg>:is(form,.formular){width:100%;max-width:560px;margin-bottom:4px}
+.fr-weg label,.fr-weg .feld{width:100%}
+.antwort-hilfe{margin:0;max-width:70ch}
+.antwort-hilfe dt{font-weight:600}
+.antwort-hilfe dd{margin:0 0 8px;color:var(--tinte-2)}
+.fr-kurs{margin-top:12px}
+.pfall .fr-stimmt{display:flex;gap:6px;align-items:center;margin:4px 0}
+.fr-weiter{margin-top:16px}
+/* Quelle und Eintrag nebeneinander, sobald beide Platz haben: so vergleicht man Zeile für Zeile, und die Antworten bleiben im Bild */
+.fr-beide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 36px;align-items:start;margin-top:20px}
+.t-abgl a[aria-current=true]{color:var(--tinte);font-weight:600}
+/* Klärungen außerhalb der Fragenliste: derselbe Aufbau, kleiner, weil sie in einer Seite oder einem Fenster stehen */
+.fr-klaerung{margin:20px 0;border-top:1px solid var(--rand);padding-top:16px}
+.fr-klaerung .fr-titel{font-size:var(--g4);margin:0;overflow-wrap:anywhere}
+.fr-klaerung .fr-beide{margin:12px 0}
+.fr-klaerung .fr-beide h3{font-size:var(--g5);margin-bottom:6px}
+.pfall .knopf[aria-pressed=true]{outline:2px solid var(--tinte);outline-offset:-2px;font-weight:600}
+.t tbody tr.vorschau-z>td{padding:0 0 16px}
+.tab-scroll:has(.vorschau-z){container-type:inline-size}   /* die Tabelle darf breiter sein als das Handy, die Klärung darin nicht */
+.tab-scroll.rechts-mehr:has(.vorschau-z:not([hidden])){mask-image:none}   /* sonst verblassen die Antworten am rechten Rand */
+.vorschau-z .fr-klaerung{position:sticky;left:0;box-sizing:border-box;width:min(900px,100cqi);margin:0;padding-inline:10px;border-top:0;white-space:normal}
+dialog .fr-klaerung{margin:0}
+.hz-doppelt.fr-klaerung{border-top:0}
+.fr-beide h3{margin-bottom:6px}
+.fr-beide>div>*+*{margin-top:16px}
+table.felder.fr-angaben{table-layout:fixed}
+table.felder.fr-angaben :is(th,td){padding-top:4px;padding-bottom:4px}
+.fr-angaben th{width:42%;color:var(--tinte-2)}
+.fr-angaben .sub{display:inline-block;margin-left:8px;white-space:nowrap;font-size:var(--g6)}
+.fr-angaben+.fr-angaben{margin-top:12px}
+.fr-belege-auf{display:flex;flex-wrap:wrap;gap:0 12px;margin:6px 0 0}
+details.fr-gleich{margin-top:12px}
+@media (max-width:760px){:is(.fr-belege-auf,.ergebnisse.kurz) a{display:inline-flex;align-items:center;min-height:44px}}
+/* Gelesene Werte, Gegenüberstellung */
+table.felder{width:100%;max-width:560px;border-collapse:collapse}
+table.felder tr:nth-child(odd){background:var(--durchschlag)}
+table.felder :is(th,td){padding:6px 8px;font-weight:400;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+table.felder td.n{text-align:right;font-family:var(--z);font-variant-numeric:tabular-nums}
+.felder input{width:110px;text-align:right}
+table.vergleich{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.vergleich tbody tr:nth-child(odd){background:var(--durchschlag)}
+table.vergleich :is(th,td){padding:7px 8px;text-align:left;vertical-align:top;font-weight:400;overflow-wrap:anywhere}
+table.vergleich thead :is(th,td){font-size:var(--g6);color:var(--tinte-2)}
+table.vergleich tbody th{overflow-wrap:normal}
+table.vergleich td.diff{font-weight:600}
+/* Beleg: auf Papier, die gelesenen Stellen gelb */
+.blatt{margin:0;padding:8px;align-self:start;background:var(--papier);color:#1b2230;border:1px solid var(--rand);font-size:var(--g6)}
+.blatt .leere-ansicht{color:inherit}
+.blatt figcaption{line-height:1.5;margin-top:8px}
+.blatt figcaption,.blatt figcaption .muted{color:#4b5568}
+.blatt figcaption a{color:#1b2230}
+.blatt .knopf{color:#1b2230;min-width:28px}
+.mark-rect{position:absolute;pointer-events:none;background:rgba(255,214,51,.42);mix-blend-mode:multiply}
+.blatt-bild{position:relative;line-height:0;overflow:hidden;background:#fff;cursor:zoom-in}
+.blatt-bild[aria-pressed="true"]{cursor:zoom-out}
+.blatt-bild img{display:block;width:100%;height:auto}
+.fassungen{margin-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+.fassungen h3{margin:0 0 4px}
+.fassungen .datei{overflow-wrap:anywhere}
+/* Vorschläge als Bänder */
+.vorschlag{padding:12px}
+.vorschlag:nth-of-type(odd){background:var(--durchschlag)}
+.vorschlaege>h3{margin:16px 0 6px;font-size:var(--g5)}
+.vorschlag h4{margin:0 0 4px;font:600 var(--g4)/1.35 var(--z);overflow-wrap:anywhere}
+.vorschlag p{margin:0 0 4px}
+.vorschlag .knopfreihe{align-items:center}
+.vorschlag .knopfreihe p{margin:0}
+/* Alle Belege: Aktionen je Zeile */
+.fr-zustand{width:auto}
+.fr-belege tbody th{max-width:360px;overflow-wrap:anywhere}
+.fr-belege tbody td:nth-child(3){overflow-wrap:anywhere}
+.fr-belege .fr-aktion{width:1%;white-space:nowrap;text-align:right}
+.fr-belege .am-knopf{min-width:32ch}
+/* Vergleich mit der Bank */
+.fr-abgl{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start}
+.berichte{list-style:none;margin:0;padding:0}
+.berichte li:nth-child(odd) a{background:var(--durchschlag)}
+.berichte a{display:block;min-height:44px;padding:10px 12px;text-decoration:none;font-weight:600}
+.berichte a:hover{text-decoration:underline;text-decoration-color:var(--rand)}
+.berichte a[aria-current="true"]{outline:2px solid var(--tinte);outline-offset:-2px}
+.berichte .t2{display:block;font-size:var(--g6);font-weight:400;color:var(--tinte-2)}
+.fr-abgl h2{font-size:var(--g2);margin-bottom:8px}
+.fr-abgl .t-abgl td a{white-space:nowrap}
+.fr-abgl .t-abgl tbody th{overflow-wrap:anywhere}
+/* Sammelfenster: Liste zum Ankreuzen, unten die Leiste mit Zahl und Knopf */
+dialog.formular.sammel{width:min(760px,calc(100vw - 24px))}
+dialog.formular.papiere-dlg{width:min(1180px,96vw);max-width:96vw}
+.formular.sammel .fuss{align-items:center}
+.formular.sammel .sammel-zahl{margin-right:auto;font-weight:600;color:var(--tinte)}
+.sammel p:empty{display:none}
+.sammel h2:focus{outline:none}
+.sammel-alle{width:fit-content;font-weight:600}
+.zuo-zeile{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-items:start;padding:12px}
+.zuo-zeile:nth-child(odd){background:var(--durchschlag)}
+.zuo-wahl{display:flex;flex-direction:column;gap:6px}
+.zuo-nr .sub{display:block}
+.zuo-nr.gross .nr{font-size:1.15em}
+.sicher-zeilen{list-style:none;margin:4px 0 0;padding:0}
+.sicher-zeilen li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:9px 10px}
+.sicher-zeilen li:nth-child(odd){background:var(--durchschlag)}
+.sicher-zeilen li>.sub{flex:0 0 100%;padding-left:26px}                /* eigene Zeile unter dem Namen: „Frage öffnen“ bleibt am Rand */
+@media (max-width:760px){.sicher-zeilen li>a{order:1;margin-left:26px} .sicher-zeilen li>:empty{order:2}}    /* bündig unter dem Text, nach dem Grund; der noch leere Zustand dahinter */
+.formular .sicher-zeilen label{flex:1 1 320px;flex-direction:row;align-items:flex-start;gap:10px;color:var(--tinte);cursor:pointer}
+.formular .sicher-zeilen label span{color:var(--tinte)}
+.formular .sicher-zeilen label .muted{color:var(--tinte-2)}
+.sicher-zeilen input,.sicher-gruppe summary input{flex:none;width:16px;height:16px;margin:2px 0 0}
+table.papiere .feld{min-width:9em}
+table.papiere .feld.p-name-feld{min-width:18em;width:100%}
+table.papiere .feld.kurz{min-width:5.5em;width:5.5em;text-transform:uppercase}
+.ablegen-bild{max-width:100%;max-height:70vh;display:block;border:1px solid var(--rand);margin:6px 0}
+.sammel table.ablegen>tbody>tr>td{background:none}
+.ablegen-weg .knopf.leise.mini{padding-inline:0;border-inline-width:0;margin-right:16px}                    /* bündig mit dem Text darüber */
+table.ablegen>tbody>tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--durchschlag)}
+@media (max-width:1180px){.fr-fall.fr-zwei{grid-template-columns:minmax(0,1fr);gap:24px}}
+@media (max-width:760px){
+  .fr-raster,.fr-abgl{grid-template-columns:minmax(0,1fr);gap:24px}
+  .fr-raster>.pfall{order:-1}
+  .fassungen,.zuo-zeile{grid-template-columns:minmax(0,1fr)}
+  .pfall h2,.fr-abgl h2{font-size:24px}
+  .fr-raster .fr-alle{margin-bottom:12px}
+  .seitenkopf .fr-kopf .knopf{flex:1}
+  .pfall .fr-antworten{margin-top:var(--a4)}
+  .fr-antworten .knopf,.pfall .vorschlag .knopf,.fr-weg .knopf{flex:1 1 100%;width:100%}
+  .pfall .fr-leise .knopf{justify-content:flex-start;text-align:left}
+  .berichte{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .berichte a{white-space:nowrap}
+  .fr-abgl .t-abgl.t.schmal>tbody>tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .fr-abgl .t-abgl.t.schmal>tbody>tr>th:first-child{grid-column:1/-1;grid-row:auto}
+  .fr-abgl .t-abgl.t.schmal>tbody>tr>td.n{text-align:left}
+  .fr-abgl .t-abgl.t.schmal>tbody>tr>td.n:last-child{text-align:right}
+  .fr-abgl .t-abgl .sub.nur-schmal{display:inline}
+  .fr-belege.t.schmal>tbody>tr{grid-template-columns:minmax(0,1fr) auto;position:relative}
+  .fr-belege.t.schmal>tbody>tr>td{grid-column:1;font-size:var(--g6);color:var(--tinte-2)}
+  .fr-belege.t.schmal>tbody>tr>th:first-child{grid-area:1/1/auto/-1}
+  .fr-belege.t.schmal>tbody>tr>td.fr-aktion{grid-column:2;grid-row:2/span 3;align-self:end;width:auto}
+  .fr-belege.t.schmal>tbody>tr>td.fr-aktion:has(.am-knopf){grid-column:1/-1;grid-row:auto}      /* die Meldung nimmt die ganze Breite, nicht die des Knopfs */
+  .fr-belege .am-knopf{min-width:0}
+  .fr-zustand{flex:1 1 140px}
+  .blatt-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* Belegausschnitt in lesbarer Größe, waagerecht verschiebbar */
+  .blatt-scroll .blatt-bild{width:660px;max-width:none}
+  table.papiere .feld.p-name-feld{min-width:0}
+  dialog.formular.sammel{width:100vw;max-width:100vw;height:100%;max-height:100%;margin:0;border-radius:0}
+  .sammel form{min-height:100%}
+  .formular.sammel .fuss{margin-top:auto}
+  table.papiere thead{display:none}
+  table.papiere,table.papiere tbody{display:block}      /* so breit wie das Fenster, nicht wie die längste Zelle: sonst schiebt sich alles unter den Rand */
+  table.papiere tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:8px 10px}
+  .t.papiere>tbody>tr:nth-child(odd){background:var(--durchschlag)}
+  .t.papiere>tbody>tr>td{background:none}
+  .t.papiere>tbody>tr>td{display:block;padding:0}
+  .t.papiere>tbody>tr>td.n{text-align:left;white-space:normal}
+  table.papiere td.wahl{grid-row:1/span 8}
+  .t.papiere>tbody>tr.abschnitt{display:block}      /* ein Satz über die ganze Breite, sonst schöbe er sich aus dem Fenster */
+  .t.papiere>tbody>tr>td:not(.wahl){grid-column:2}
+  .t.papiere>tbody>tr>td[data-sp]::before{content:attr(data-sp) ": ";color:var(--tinte-2)}
+  .t.papiere>tbody>tr>td[data-sp]:has(>.feld){padding:4px 0}
+  .t.papiere>tbody>tr>td[data-sp]:has(>.feld)::before{content:attr(data-sp);display:block;font-size:var(--g6)}
+  .t.papiere .sub{overflow-wrap:anywhere}
+}
+@media (max-width:389px){
+}
+/* --- Ende Belege und Fragen --- */
+
+/* --- Teile, die auch in Fenstern und auf anderen Seiten stehen --- */
+.auszuege{display:grid;gap:4px;margin:6px 0}
+.auszug-verglichen{display:flex;gap:7px;align-items:baseline;margin:0}
+.pfall{scroll-margin-top:16px}
+.schritt-satz{margin:0}
+/* Papier suchen: Liste unter dem Feld */
+.papierwahl{position:relative}
+.papierliste{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;box-shadow:var(--schwebt);max-height:320px;overflow:auto}
+.papierliste li{display:flex;justify-content:space-between;gap:10px;padding:8px;cursor:pointer;color:var(--tinte)}
+.papierliste li>*{min-width:0;overflow-wrap:anywhere}
+.papierliste li.kopf{cursor:default;color:var(--tinte-2);font-size:var(--g6)}
+.papierliste li[role=option]:hover,.papierliste li.akt{background:var(--durchschlag)}
+.papierliste li.akt{outline:2px solid var(--kuli);outline-offset:-2px}
+@media (max-width:760px){.papierliste li[role=option]{min-height:44px;align-items:center}}
+/* Aufklapper: eine Form für alle (.auf). Das Dreieck ist selbst gezeichnet, links; der Text ist nicht unterstrichen */
+.auf{--pad:4px}
+.auf>summary{position:relative;width:fit-content;max-width:100%;padding:var(--pad) 0 var(--pad) 15px;cursor:pointer;list-style:none}
+.auf>summary::-webkit-details-marker{display:none}
+.auf>summary::before{content:"";position:absolute;left:0;top:calc(var(--pad) + .5lh - 4px);border:solid transparent;border-width:4px 0 4px 7px;border-left-color:currentColor}
+.auf[open]>summary::before{transform:rotate(90deg)}
+.auf[open]>summary{margin-bottom:8px}
+.auf>summary>h2{display:inline;margin:0}
+.auf>summary:has(>h2)::before,.auf.gruppe>summary::before{top:calc(50% - 4px)}
+@media (max-width:760px),(pointer:coarse){.auf{--pad:11px}.auf>summary{min-height:44px}}
+details.gruppe{padding:6px 0}
+details.gruppe>summary{display:flex;gap:8px;align-items:center;width:auto}
+details.gruppe>summary>.haken{flex:none}
+.ergebnisse{list-style:none;margin:0;padding:0}
+.ergebnisse.kurz{margin-top:4px}
+.ergebnisse.kurz li{display:flex;gap:10px;align-items:baseline;min-width:0;padding:4px 0}
+.datei.ende{direction:rtl;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60ch;flex:1 1 auto}
+.datei.ende bdi{direction:ltr;unicode-bidi:isolate}
+.nachlauf{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:40;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;padding:6px 14px;box-shadow:var(--schwebt)}
+.ohne-papier td{overflow-wrap:anywhere}
+.ohne-papier-zeilen .knopfreihe{margin:6px 0}
+.fraglich-belege{margin:12px 0}
+@media (pointer:coarse){.fraglich-belege a{display:inline-block;padding:10px 0}}
+.alle-ignorieren{display:block;margin-top:4px;color:var(--tinte-2)}
+.vorschlaege .zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
+.vorschlaege .zwei label,.vorschlaege .depotfeld{display:flex;flex-direction:column;gap:4px;color:var(--tinte-2)}
+.vorschlaege .depotfeld{margin-bottom:10px}
+@media (min-width:761px){.vorschlaege .depotfeld{max-width:270px}}
+/* --- Hinzufügen und Hochladen --- */
+dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 24px))}
+.hz-fenster form{gap:24px}
+.hz-fenster section{display:grid;gap:12px}
+.hz-fenster h3{margin:0}
+.hz-fenster p{margin:0;max-width:70ch}
+.hz-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hz-kopf h2{margin:0}
+.hz-arten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hz-arten .knopf{min-height:44px;white-space:normal}
+.hz-liste{display:grid;gap:24px}
+.hz-liste ul{list-style:none;margin:0;padding:0}
+.hz-liste li:nth-child(odd){background:var(--durchschlag)}
+.hz-liste .knopf{width:100%;justify-content:flex-start;border-color:transparent;border-radius:0;white-space:normal;text-align:left;padding-inline:12px}
+/* Formulare */
+.hz-form form{gap:16px}
+.hz-form p{margin:0}
+.hz-form .papierwahl>label,.hz-neu label{min-width:0}
+.hz-felder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;align-items:start}
+.hz-felder>label{min-width:0}
+.hz-form .feld{width:100%}
+.hz-form details.weitere[open]{padding-bottom:4px}
+.hz-form details.weitere>.hilfe{margin-bottom:8px}
+.hz-form .rueckfrage{color:var(--tinte)}
+.hz-form .fuss{align-items:center;margin-top:0}
+.hz-form #esFehlt:empty,.hz-form .band-platz:empty,.hz-form #warnBox:empty,.hz-form #fifoBox:empty,.hz-form form>div:empty{display:none}
+.fifo table{width:100%;margin-top:8px}
+.hz-doppelt{display:grid;gap:12px;background:var(--durchschlag);padding:12px 16px}
+.hz-neu{display:grid;gap:12px;background:var(--durchschlag);padding:12px 16px;margin-top:8px}
+@media (max-width:760px){
+  dialog.formular:is(.hz-fenster,.hz-form,.maske){width:100vw;max-width:100vw;height:100%;max-height:100%;margin:0;border-radius:0}
+  .hz-fenster form>p>a{display:inline-block;padding:11px 0}
+}
+/* Hochladen: Lauf und Ergebnis über den Reitern */
+.er-lauf{display:grid;gap:12px;margin:0 0 36px}
+.er-lauf>*{min-width:0}
+.er-lauf :is(h2,p){margin:0}
+.er-lauf>p{max-width:70ch}
+.er-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
+.er-kopf .knopfreihe{margin:0;align-items:center}
+.er-balken{height:6px;background:var(--durchschlag)}
+.er-balken i{display:block;height:100%;background:var(--tinte)}
+.er-lauf .er-liste>li{display:flex;justify-content:space-between;align-items:center;gap:4px 16px;padding:9px 10px}
+.er-liste>li:nth-child(odd){background:var(--durchschlag)}
+.er-datei{min-width:0;display:grid;gap:2px}
+.er-name{display:flex;gap:8px;align-items:baseline;min-width:0;font-weight:600}
+.er-name .datei.ende{flex:0 1 auto;max-width:100%}
+.er-text{color:var(--tinte-2);font-size:var(--g6);overflow-wrap:anywhere}
+.er-liste>li>:is(a,.knopf){flex:none}
+.marke-s.er-nicht{background:none;color:var(--tinte);box-shadow:inset 0 0 0 1.5px var(--tinte)}
+.er-lauf details.gruppe{padding:0}
+.er-lauf .gruppen{display:flex;flex-direction:column;gap:8px;margin:4px 0 0}
+.er-lauf .gruppen .marke-s{flex:none}
+@media (max-width:760px){
+  .er-lauf .er-liste>li{flex-direction:column;align-items:flex-start}
+  .er-liste>li>:is(a,.knopf){min-height:44px;display:inline-flex;align-items:center;padding-inline:0}
+  .er-lauf details.gruppe>summary{flex-wrap:wrap}
+  .er-lauf .auszug-verglichen a{display:inline-block;padding:11px 0}
+}
+/* --- Ende Hinzufügen und Hochladen --- */
+/* ═════ ENDE BELEGE, FRAGEN, HINZUFÜGEN, VERGLEICH ═════ */
+
+/* ═════ BANKKONTO, DIVIDENDEN, EINSTELLUNGEN, HILFE, KONTO ═════ */
+/* Bankkonto und Dividenden */
+.dv-rechnung{max-width:640px}
+#ertrSach{margin-top:16px}
+.dv-legende{color:var(--tinte-2);margin:0 0 12px}
+.dv-zahlen{margin-top:12px}
+.dv-zahlen>.tab-scroll{margin-top:8px}
+#ertrPapiere{max-width:900px}
+#ertrAllePapiere,#ertrAeltere{margin-top:12px}
+.dv-tag{white-space:nowrap;font-variant-numeric:tabular-nums}
+.t.dv-zuletzt .dv-papier{font-weight:400;overflow-wrap:anywhere}
+#ertrSortieren{margin-bottom:12px}
+@media (max-width:760px){
+  .t.dv-zuletzt>tbody>tr>.dv-papier{grid-area:1/1}
+  .t.dv-zuletzt>tbody>tr>.dv-netto{grid-area:1/2/span 2}
+  .t.dv-zuletzt>tbody>tr>.dv-beleg{grid-area:2/1}
+}
+@media (pointer:coarse){.t.dv-zuletzt .dv-beleg a,#ertrPapiere .name a{display:inline-block;padding:11px 0}}
+.bk-luecken .bk-mehr{text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;white-space:nowrap}
+.bk-luecken li .knopf{margin-left:4px}
+#umsAbdeckung:not(:empty){margin-bottom:20px}
+.t.bk-monate .bk-balken{width:34%;vertical-align:middle}
+.bk-balken svg{display:block;width:100%;height:14px}
+.bk-mitte{fill:var(--tinte)}
+.bk-platz{display:block;height:14px;border:1.5px dashed var(--rand);border-radius:3px}
+.t.bk-monate b{font-weight:600}
+.bk-frueher{margin-top:12px}
+.t.bk-tab>tbody>tr>.bk-tag{font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bk-zusatz{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:2px;font-size:var(--g6);color:var(--tinte-2)}
+.bk-zusatz mark{font-size:var(--g5)}
+.t.ums-t>tbody>tr>.bk-betrag{font-weight:600}
+@media (max-width:760px){
+  .t.bk-monate>*>tr>.bk-netto{grid-area:1/2/span 2}
+  .t.bk-monate>tbody>tr>.bk-balken{width:auto;grid-area:3/1/auto/-1;padding-top:8px}
+  .t.schmal.bk-tab>tbody>tr>.bk-tag{grid-area:1/1}
+  .t.bk-tab>tbody>tr>.bk-betrag{grid-area:1/2}
+  .t.ums-t.bk-tab>tbody>tr>.bk-text{grid-area:2/1/auto/-1;max-width:none;padding-top:6px}
+}
+@media (pointer:coarse){
+  .t.bk-monate th a,.bk-zusatz>a,.bk-luecken li a{display:inline-block;padding:11px 0}
+}
+.formular .ums-vor label .num{color:var(--tinte)}
+#umsAbgleich.bk-vergleich{margin-top:44px}
+@media (max-width:760px){.stapeln>tbody>tr>.bk-nr{display:block;padding:1px 0}}
+/* Ende Bankkonto und Dividenden */
+
+/* Hilfe, Berechnung, Benachrichtigungen, Kontobewegungen: Teile je Seite */
+.hilfeseite ol.schritte{margin:0;padding-left:22px}
+.hilfeseite ol.schritte li+li{margin-top:12px}
+dl.wo{margin:0;display:grid;gap:10px}
+dl.wo>div{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:2px 16px}
+dl.wo dt{font-weight:600;overflow-wrap:anywhere}
+dl.wo dd{margin:0;color:var(--tinte-2)}
+.woerter dl.wo{margin-top:12px}
+@media (max-width:760px){.ums-werkzeug .feld{min-height:44px}}
+/* Verbrauchsfolge */
+/* Auswahl mit Erklärsatz (ui/felder.js) */
+.optionen{border:0;padding:0;margin:0 0 12px;min-width:0;display:grid;gap:12px}
+.optionen>legend{margin-bottom:8px;color:var(--tinte-2)}
+.option,.formular .option{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:start;cursor:pointer;color:var(--tinte);overflow-wrap:anywhere}
+.option input,.formular .option input{width:17px;height:17px;margin:2px 0 0}
+.formular .option span{color:inherit}
+.formular .option .es-zusatz{color:var(--tinte-2)}
+/* Konten */
+.t tr.leise-z td{color:var(--tinte-2)}
+.durch-verwalter{background:var(--durchschlag);border-radius:4px}
+.index-eigen{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin-top:10px}
+.index-eigen label{display:flex;flex-direction:column;gap:4px;font-size:var(--g6);color:var(--tinte-2)}
+.index-eigen .feldfehler{flex-basis:100%}
+.meldeweg-felder{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.meldeweg-felder label{display:flex;flex-direction:column;gap:4px;font-size:var(--g6);color:var(--tinte-2)}
+.weg-wahl{margin-left:24px}
+.weg-wahl[hidden]{display:none}
+.verlauf-e>span,.meldungen-band{overflow-wrap:anywhere}
+.ruhe .zwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;max-width:600px;align-items:end}
+.ruhe .zwei+.hilfe,.ruhe .hilfe+.zwei,.ruhe>.schalter,.meld-server label{margin-top:12px}
+.ruhe label:not(.schalter),.meld-server label{display:flex;flex-direction:column;gap:4px;font-size:var(--g5);color:var(--tinte-2)}
+.ruhe .hilfe,.meld-server .hilfe{font-size:var(--g6);color:var(--tinte-2);max-width:70ch}
+.meld-server textarea{width:100%;resize:vertical}
+.gewinn-felder{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (pointer:coarse){.verlauf-e a{display:inline-block;padding:11px 0}}
+.verlauf .verlauf-e{grid-template-columns:130px minmax(0,1fr)}
+.verlauf .verlauf-e.neu b{color:var(--tinte)}
+.verlauf-e .meldung-text{white-space:pre-line;margin:2px 0}
+.regel-felder{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0}
+.regel-felder .zwei{margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.regel-felder .zwei>*{min-width:0}
+.regel-felder .hilfe{margin:0}
+.vorschau{margin-top:10px}
+.vorschau-stufe{padding:6px 0}
+.vorschau-text{white-space:pre-line}
+.meldungen-band{margin-bottom:12px}
+@media (max-width:760px){.verlauf .verlauf-e{grid-template-columns:minmax(0,1fr)}}
+/* Seite „Umsätze“ (ansichten/umsaetze.js) */
+.ums-mehr .ums-werkzeug{margin-bottom:12px}
+.ums-mehr+.chips{margin-top:0}
+.ums-luecken-auf{margin-bottom:12px}
+.ums-luecken-auf .ums-abdeckung{margin-top:8px}
+.ums-wahl select{max-width:22em}
+@media (max-width:760px){.ums-wahl,.ums-wahl select{width:100%;max-width:none}}
+.ums-spanne{display:inline-flex;align-items:center;gap:6px;color:var(--tinte-2)}
+.ums-spanne .feld{width:9.5em}
+.ums-betrag{width:7em}
+.ums-abdeckung{list-style:none;margin:0 0 14px;padding:0;font-size:var(--g5);color:var(--tinte-2)}
+.ums-abdeckung>li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 6px;align-items:baseline;padding:3px 0}
+.ums-luecken{grid-column:2;margin:2px 0 0;padding:0 0 0 16px;font-size:var(--g5)}
+.ums-t td.ums-textzelle{max-width:34em}
+.ums-vorgang{font-weight:600}
+.ums-text summary{font-size:var(--g6);color:var(--tinte-2)}
+.ums-text:not([open]) .ums-weniger,.ums-text[open] .ums-anfang{display:none}
+.ums-text>span{font-size:var(--g6)}
+.ums-t td.ums-textzelle,.ums-vor-text{overflow-wrap:anywhere}
+.ums-vor-text .num{white-space:nowrap}
+.ums-spanne{flex-wrap:wrap}
+.ums-spanne .feldfehler:not(:empty){flex-basis:100%}
+@media (min-width:761px){.ums-werkzeug .suche{min-width:17em}}
+.ums-verborgen{font-style:italic}
+.ums-fuss{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 4px;font-size:var(--g5);color:var(--tinte-2)}
+.ums-fuss .ums-summe b{color:var(--tinte)}
+.ums-belegdlg .blatt{max-width:100%}
+/* Einordnen und Abgleich (ansichten/einordnen.js) */
+.bk-tab>tbody>:is(.bk-fehlt,.bk-still)>th{font-weight:400;color:var(--tinte-2)}
+@media (max-width:760px){.bk-tab.t.schmal>tbody>:is(.bk-fehlt,.bk-still)>th{grid-column:1/-1}}
+.ums-artzelle{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.ums-art{border:0;background:none;padding:3px 0;cursor:pointer;font:inherit;border-radius:4px}
+.ums-art:hover .marke-s{text-decoration:underline}
+@media (max-width:760px){   /* bündig am Rand der Zeile, auch nach einem Umbruch */
+  .ums-artzelle{column-gap:12px}
+  .bk-zusatz .knopf.leise,#seite :is(a[download],#csvBtn,#umsVonHand,.tafel-k>.knopf,.ka-handlungen .knopf,.chips>.knopf).knopf.leise{padding-inline:0;border-inline-width:0}
+}
+.ums-geheim:not(:focus){-webkit-text-security:disc}
+.ums-vor,.ums-regeln{list-style:none;padding:0}
+.ums-vor li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:9px 10px}
+.ums-vor li:nth-child(odd),.ums-regeln li:nth-child(odd){background:var(--durchschlag)}
+.ums-vor input{width:18px;height:18px;margin:2px 0 0}
+.formular .ums-vor label{display:block;font-size:var(--g5);color:var(--tinte);cursor:pointer}
+@media (pointer:coarse){
+  .ums-art,.formular .ums-vor select{min-height:44px}
+  #umsAbgleich li a,.ums-belegdlg p>a{display:inline-block;padding:11px 0}
+}
+.ums-vor .sub,.ums-regeln .sub{display:block}
+.ums-regeln li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px}
+.ums-regeln li>span{min-width:0;overflow-wrap:anywhere}
+#umsAbgleich ul{margin:4px 0 8px;padding-left:18px}
+.ums-ab-konto{padding:6px 0}
+@media (max-width:760px){
+  .ums-vor li{grid-template-columns:auto minmax(0,1fr)}
+  .ums-vor select{grid-column:2}
+}
+@media (max-width:760px){dl.wo>div{grid-template-columns:minmax(0,1fr)}}
+/* Einstellungen und Konto (ansichten/einstellungen.js, meldungen.js, kurse_tag.js, hilfe.js, konto.js) */
+.es-inhalt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--a7);max-width:820px;align-content:start}
+@media (max-width:760px){.abschnitt>h2:has(.wort),.ub-kopf:has(.wort){margin-bottom:20px;row-gap:22px} :is(.pa-notiz,.ka-notiz) p{margin-bottom:22px}}   /* die Tippfläche des Worts reicht 14 px nach unten */
+/* Ein Satz im Abschnitt, den man vor dem Bedienen wissen muss (satz() in ansichten/kurse_tag.js) */
+.satz{margin:0 0 var(--a3);color:var(--tinte-2);max-width:70ch}
+.satz:last-child{margin-bottom:0}
+:not(p,h2)+.satz{margin-top:var(--a3)}
+.es-zusatz{display:block;color:var(--tinte-2)}
+.es-inhalt .optionen+.schalter{margin-top:var(--a4)}
+.es-zwei{display:grid;grid-template-columns:230px minmax(0,1fr);gap:var(--a6);align-items:start}
+.es-reiter{position:sticky;top:var(--a5);display:flex;flex-direction:column;gap:2px}
+.es-reiter a{padding:9px 12px;border-radius:6px;text-decoration:none;color:var(--tinte-2);white-space:nowrap}
+.es-reiter a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
+.es-reiter a[aria-current="page"]{background:var(--durchschlag);color:var(--tinte);font-weight:600}
+@media (max-width:1180px){.es-zwei{grid-template-columns:180px minmax(0,1fr);gap:var(--a5)}}
+.es-liste{list-style:none;margin:0;padding:0}
+.es-liste li:nth-child(odd){background:var(--durchschlag)}
+.es-liste :is(a,button){display:flex;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;align-items:center;justify-content:space-between;gap:var(--a3);min-height:44px;padding:10px 12px;text-decoration:none}
+.es-stand li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 10px;padding:10px 12px}
+.es-stand a{display:inline;min-height:0;padding:0;text-decoration:underline;text-decoration-color:var(--kuli)}
+.es-stand .sub{display:block;margin-top:4px;font-size:var(--g6);color:var(--tinte-2)}
+.es-zurueck{min-height:44px;margin:var(--a2) 0 0}
+.es-zurueck+.seitenkopf{margin-top:var(--a2)}
+.es-depots>tbody>tr.es-gruppe>:is(th,td){background:var(--blatt);padding-top:var(--a4)}
+.es-depots>tbody>tr.es-gruppe>th{font-size:var(--g4)}
+.es-depots>tbody>tr:not(.es-gruppe)>th{font-weight:400}
+.es-inhalt .t .knopf.mini{margin:-4px 0}
+.es-inhalt .imp .imp-art .knopf.mini{margin:0;padding-inline:0;border-inline-width:0}                /* bündig mit dem Text darüber */
+.es-inhalt .t>tbody>tr>th{overflow-wrap:anywhere}
+@media (max-width:760px){
+  .option{align-items:center;min-height:44px}
+  .es-depots.t.schmal>tbody>tr.es-gruppe{background:var(--blatt)}
+  .es-depots.t.schmal>tbody>tr{grid-template-columns:minmax(min-content,1fr) auto}
+  .es-depots.t.schmal>tbody>tr:has(.knopf+.knopf){grid-template-columns:minmax(0,1fr)}
+  .es-inhalt .es-depots>tbody>tr>th{overflow-wrap:break-word}
+  .es-inhalt .t.schmal>tbody>tr>td{align-self:center}
+  .es-inhalt .t.schmal>tbody>tr>td:last-child:nth-child(n+4){grid-column:1/-1;text-align:right}
+  .es-inhalt .t.schmal>tbody>tr>td:empty{display:none}
+  .t[aria-labelledby=h-pap]>tbody>tr>td[data-wort]>.sub{max-width:9.5em;margin-left:auto;white-space:normal}   /* sonst nimmt „nicht im Bestand“ dem Namen den Platz */
+  /* Vorschau beim Einlesen: Haken, darüber das Ergebnis, links Art, Papier und Tag, rechts Betrag und Stück */
+  .es-inhalt .imp.t.schmal>tbody>tr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"w e z" "w a b" "w p s" "w t t"}
+  .es-inhalt .imp.t.schmal>tbody>tr>td{align-self:start;text-align:left}
+  .es-inhalt .imp.t.schmal .nichts{display:none}                   /* ohne Spaltenkopf sagt ein Strich nicht, was fehlt */
+  .es-inhalt .imp.t.schmal>tbody>tr>td.wahl{grid-area:w;width:auto}
+  .es-inhalt .imp.t.schmal>tbody>tr.vorschau-z{display:block;padding:0 0 16px}   /* die Klärung nimmt die ganze Breite, nicht eine Spalte der Zeile */
+  .imp .wahl label{display:grid;place-items:center;width:44px;height:44px;margin:-8px 0 0 -12px}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-erg{grid-area:e}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-nr{grid-area:z;text-align:right;color:var(--tinte-2)}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-art{grid-area:a}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-papier{grid-area:p;overflow-wrap:anywhere}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-tag{grid-area:t}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-stk{grid-area:s;text-align:right}
+  .es-inhalt .imp.t.schmal>tbody>tr>td.imp-betrag{grid-area:b;text-align:right}
+}
+.bn-liste,.es-inhalt .verlauf{list-style:none;margin:0 0 var(--a4);padding:0}
+.bn-liste li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a3);align-items:center;padding:10px 12px}
+.bn-liste li:nth-child(odd){background:var(--durchschlag)}
+.bn-liste .knopfreihe{margin:0}
+.bn-text{overflow-wrap:anywhere}
+.bn-mehr{position:relative;display:inline-block}
+.bn-menue{position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:190px;padding:4px;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;box-shadow:var(--schwebt)}
+.bn-menue :is(button,a){box-sizing:border-box;text-decoration:none;display:block;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:4px;background:none;color:var(--tinte);font:var(--g5)/1.5 var(--t);text-align:left;cursor:pointer}
+.bn-menue :is(button,a):hover{background:var(--durchschlag)}
+.bn-menue[hidden]{display:none}
+.bn-menue p{margin:0;padding:7px 10px;white-space:normal}
+.meldungen-band p{margin:0 0 var(--a2)}
+.es-inhalt .ruhe .zwei{margin:0}
+.es-inhalt .ruhe .knopfreihe{margin-top:var(--a4)}
+@media (pointer:coarse){.bn-menue :is(button,a){min-height:44px}}
+@media (max-width:760px){.bn-liste li.meldeweg{grid-template-columns:minmax(0,1fr)}.bn-liste li.meldeweg .knopfreihe{justify-content:space-between}}
+.hilfeseite{max-width:70ch}
+.hilfeseite p{margin:0}
+.hilfeseite .abschnitt>:is(p,details)+:is(p,details){margin-top:var(--a3)}
+.hilfeseite p.satz{margin-bottom:var(--a3)}
+.hilfeseite details>p{margin-top:var(--a2);color:var(--tinte-2)}
+.hf-beispiel{margin:0 0 var(--a5)}
+.hf-beispiel .re{max-width:380px}
+.hf-beispiel figcaption{margin-top:var(--a2);color:var(--tinte-2)}
+.hf-tasten{max-width:480px}
+.hf-tasten kbd{font:inherit;font-weight:600}
+.mk-angaben{margin:0;color:var(--tinte-2)}
+.es-inhalt .abschnitt>.knopfreihe:not(:last-child){margin-bottom:var(--a4)}
+.mk-angaben b{color:var(--tinte)}
+/* KI-Zugang (ansichten/ki.js) */
+.es-ki .schalter input{flex:none}
+.es-ki .hinweis{margin:0 0 var(--a3)}
+.es-inhalt .es-ki-t td>.knopf.mini{display:flex;width:fit-content;margin:-4px 0 -4px -6px}
+.es-ki-kopie{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a1) var(--a2);margin:var(--a3) 0}
+.es-ki-kopie label{grid-column:1/-1;color:var(--tinte-2)}
+.es-ki-punkte{margin:var(--a2) 0;padding-left:22px;max-width:70ch}
+.es-ki-punkte li{margin:var(--a1) 0;overflow-wrap:anywhere}
+#kiProgramme summary{width:fit-content;font-weight:600}
+#kiNeu:focus{outline:none}
+#kiGeheim{display:block;width:100%;margin:var(--a1) 0 var(--a2)}
+.t .sub.es-ki-ziele{display:flex;flex-wrap:wrap;gap:0 var(--a3)}
+@media (max-width:760px){
+  .es-inhalt .schalter{min-height:44px}
+  .es-ki-t.t.schmal>tbody>tr>td{text-align:right}
+  .es-inhalt .es-ki-t td>.knopf.mini{margin:0 -12px 0 auto}
+  .es-ki-laden a,.es-ki-ziele>*{display:inline-block;padding:14px 0}
+}
+/* schmales Fenster am Rechner: neben den Reitern ist kein Platz für fünf Spalten, die Angaben stehen wie am Handy unter dem Namen */
+@media (min-width:761px) and (max-width:1180px){
+  .es-ki-t.t.schmal>*>tr>.nb{display:none}
+  .es-ki-t.t .sub.nur-schmal{display:block}
+}
+/* Ende Einstellungen und Konto */
+/* ═════ ENDE BANKKONTO, DIVIDENDEN, EINSTELLUNGEN, HILFE, KONTO ═════ */
+
+/* ═════ DRUCK, KONTRAST, BEWEGUNG ═════ */
+@media (prefers-reduced-motion:no-preference){
+  .erkl-blase:not([hidden]){animation:erkl-ein .08s ease-out}
+  .knopf{transition:border-color .12s}
+}
+@keyframes erkl-ein{from{opacity:0}to{opacity:1}}
+@media (forced-colors:active){
+  input:is([type=checkbox],[type=radio]){appearance:auto}
+  input:is([type=checkbox],[type=radio])::before{content:none!important}
+  .haken,.marke-s,.zahl,mark{border:1px solid CanvasText}
+  .r,.betrag,.re>tbody>tr,.t>tfoot>tr{border-color:CanvasText}
+  .re rect{fill:CanvasText}
+  .balken .spur i{forced-color-adjust:none}
+  :is(.nav,.tabbar,.reiter,.es-reiter) a[aria-current="page"],.segment [aria-pressed="true"],.pillen [aria-pressed="true"],.hell-dunkel [aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+}
+@media print{
+  :root,:root[data-theme="dark"]{color-scheme:light;--blatt:#ffffff;--durchschlag:#e8eff6;--tinte:#16233b;--tinte-2:#4a5872;--kuli:#1c4fae;--rot:#b42318;--marker:#ffe26a;--rand:#7d8aa0;--fein:#cfd9e4;--kuli-f:#2f62c4;--rot-f:#c43a2b;--grau-f:#7d8aa0}
+  .rail,.tabbar,.mobilkopf,.werkzeug,.auswahl,.nach-oben,.baender,.erkl-blase{display:none!important}
+  .app{display:block;background:none}
+  .main{padding:0;max-width:none}
+  .t>tbody>tr>*,.re rect,.balken .spur i,mark,.zahl,.diagramm path{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+/* ═════ ENDE DRUCK, KONTRAST, BEWEGUNG ═════ */

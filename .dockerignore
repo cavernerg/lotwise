@@ -1,0 +1,9 @@
+# Der Build-Kontext ist die Wurzel des Repos; hinein kommt nur, was das Image braucht.
+*
+!lotwise
+!oberflaeche
+!betrieb/requirements.txt
+!LICENSE
+!NOTICE.md
+**/__pycache__
+**/*.pyc

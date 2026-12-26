@@ -1,0 +1,74 @@
+/* Anmelden und Einrichten. Diese Seiten laden app.css nicht. Die Farben und Schriften sind von dort kopiert (oberflaeche/app.css, :root ganz
+   oben, nur die hier benutzten): Ändert sich dort ein Wert, hier mitziehen; tests/oberflaeche/test_anmeldeseite.py vergleicht beide. */
+:root{
+  color-scheme:light;
+  --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a; --rand:#7d8aa0;
+  --z:"Bahnschrift","DIN Alternate","Roboto",system-ui,sans-serif;
+  --t:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Roboto",sans-serif;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--blatt);color:var(--tinte);font:14px/1.5 var(--t)}
+button,input{font:inherit;color:inherit}
+h1{margin:0 0 20px;font-family:var(--z);font-weight:600;font-size:28px;line-height:1.2}
+p{margin:0}
+code{font-size:13px;background:var(--durchschlag);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--kuli);outline-offset:2px;border-radius:3px}
+[hidden]{display:none!important}
+.klein{font-size:12.5px}
+
+/* Gerüst: links der Streifen der App mit Siegel und Wortmarke, rechts das Formular, linksbündig */
+.huelle{min-height:100vh;display:grid;grid-template-columns:196px minmax(0,1fr)}
+.marke-feld{background:var(--durchschlag);padding:20px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 10px;align-items:center;align-content:start}
+.siegel{width:24px;height:24px}
+.marke{font-family:var(--z);font-weight:600;font-size:24px;line-height:1.2}
+.unter{grid-column:1/-1;color:var(--tinte-2)}
+.tafel{width:100%;max-width:432px;padding:72px 36px 48px}
+.text{color:var(--tinte-2);margin-bottom:20px}
+
+.formular{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.feldzeile{display:flex;flex-direction:column;gap:4px;width:100%;color:var(--tinte-2)}
+.feld{border:1px solid var(--rand);background:var(--blatt);border-radius:6px;padding:8px 10px;min-height:40px;color:var(--tinte);width:100%}
+.feld.code{font-family:var(--z);letter-spacing:.06em}
+.hilfe{color:var(--tinte-2);margin-top:-10px}
+.feldfehler{color:var(--rot);font-size:12.5px}
+.feld[aria-invalid=true]{border-color:var(--rot)}
+.knopf{border:1px solid var(--rand);background:var(--blatt);border-radius:6px;padding:9px 16px;min-height:40px;cursor:pointer;color:var(--tinte)}
+.knopf:hover{background:var(--durchschlag)}
+.knopf.haupt{background:var(--tinte);border-color:var(--tinte);color:var(--blatt);font-weight:600}
+.knopf.haupt:hover{text-decoration:underline}
+.knopf[aria-disabled=true]{opacity:.7;cursor:progress}
+.oder{color:var(--tinte-2);margin:16px 0 8px}
+
+.hinweis{margin-bottom:16px}
+.hinweis.warn{background:var(--marker);padding:6px 10px}
+.meldung{margin-bottom:16px;color:var(--rot);font-weight:600}
+.wort{text-decoration:underline dotted 2px;text-underline-offset:4px;cursor:help}
+.blase{position:absolute;z-index:1;margin:6px 16px 0 0;max-width:320px;background:var(--tinte);color:var(--blatt);border-radius:6px;padding:12px;font:400 14px/1.45 var(--t)}
+.fuss{margin-top:20px;color:var(--tinte-2)}
+.fuss+.fuss{margin-top:8px}
+.fuss p{margin-top:8px}
+.fuss summary{cursor:pointer}
+a{color:inherit;text-decoration-color:var(--kuli);text-underline-offset:3px}
+
+@media (max-width:760px){
+  body{font-size:15px}
+  .huelle{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .marke-feld{padding:14px 16px;gap:4px 10px}
+  .tafel{padding:28px 16px 40px;max-width:none}
+  .feld{min-height:44px;font-size:16px}
+  .knopf{min-height:44px}
+  .fuss summary{padding:10px 0}
+  .fuss a{display:inline-block;padding:10px 0}
+}
+@media (forced-colors:active){.hinweis.warn{border:1px solid CanvasText}}

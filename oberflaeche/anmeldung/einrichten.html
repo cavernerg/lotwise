@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<title>Einrichten – Lotwise</title>
+<link rel="icon" href="symbol.svg" type="image/svg+xml">
+<link rel="stylesheet" href="anmeldung.css">
+<script type="module" src="anmeldung.js"></script>
+</head>
+<body data-seite="einrichten">
+<main class="huelle">
+  <header class="marke-feld">
+    <svg class="siegel" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 1.8"/><path d="M8.6 12.3l2.3 2.3 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p class="marke">Lotwise</p>
+    <p class="unter">Lies deine Bank-PDFs ein und sieh, was dein Depot wirklich gebracht hat.</p>
+  </header>
+  <section class="tafel" aria-labelledby="titel">
+    <h1 id="titel">Lotwise einrichten</h1>
+    <p class="text">Lege das erste Konto an. Es verwaltet später die anderen Konten. Es sieht ihre Depots nicht, kann aber ein Passwort zurücksetzen und sich damit anmelden; das steht dann im Verlauf des betroffenen Kontos.</p>
+    <p class="hinweis warn" id="ohne-https" hidden>Diese Verbindung ist nicht verschlüsselt. Name und Passwort gehen lesbar durchs Netz; nutze Lotwise nur im eigenen Netz oder hinter https.</p>
+    <p class="meldung" id="meldung" role="alert" hidden></p>
+    <form id="einrichten" class="formular" novalidate>
+      <label class="feldzeile"><span>Einrichtungscode</span><input class="feld code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" data-hilfe="hilfe-code" aria-describedby="hilfe-code" required></label>
+      <p class="hilfe klein" id="hilfe-code">Den Code bekommst du von der Person, die Lotwise installiert hat. Er gilt bis zum nächsten Neustart.</p>
+      <label class="feldzeile"><span>Name</span><input class="feld" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label>
+      <label class="feldzeile"><span>Passwort</span><input class="feld" name="passwort" type="password" autocomplete="new-password" minlength="12" data-hilfe="hilfe-passwort" aria-describedby="hilfe-passwort" required></label>
+      <p class="hilfe klein" id="hilfe-passwort">Mindestens 12 Zeichen. Ein Satz aus mehreren Wörtern ist leicht zu merken und schwer zu erraten.</p>
+      <label class="feldzeile"><span>Passwort wiederholen</span><input class="feld" name="wiederholt" type="password" autocomplete="new-password" minlength="12" required></label>
+      <button class="knopf haupt" type="submit">Konto anlegen</button>
+    </form>
+    <details class="fuss klein"><summary>Für Verwalter</summary>
+      <p>Der Code steht im Log des Containers in der Zeile mit „einrichtung code=“.</p>
+      <p>Kein Zugriff aufs Log? Im Container geht es auch so: <code>python -m lotwise konto anlegen &lt;name&gt;</code></p>
+    </details>
+    <p class="fuss klein" id="lizenz">Lotwise ist freie Software unter der <a href="/anmeldung/lizenz.txt">GNU AGPL 3.0</a>.</p>
+  </section>
+</main>
+</body>
+</html>

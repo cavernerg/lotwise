@@ -1,0 +1,101 @@
+"""Stammdaten-Vorschlag für ein neues Papier und feste Auswahllisten. Nach außen nur die ISIN und Symbole."""
+import json
+import urllib.parse
+
+from lotwise.kurse import quellen, stammdaten
+from tests.test_kurse_quellen import chart
+
+
+def suche_antwort(*quotes):
+    """Antwort von /v1/finance/search wie aufgezeichnet (gekürzt auf die Felder, die Yahoo immer liefert; Werte erfunden)."""
+    return json.dumps({"explains": [], "count": len(quotes), "quotes": [
+        {"exchange": b, "shortname": n.upper(), "quoteType": q, "symbol": s, "index": "quotes", "score": 20000.0, "typeDisp": q.title(),
+         "longname": n, "exchDisp": b, "isYahooFinance": True, **({"sector": sektor, "industry": "Muster"} if sektor else {})}
+        for s, b, q, n, sektor in quotes], "news": [], "nav": [], "lists": [], "researchReports": [], "totalTime": 12}).encode()
+
+
+class Netz:
+    def __init__(self, suche, charts):
+        self.suche, self.charts, self.adressen = suche, charts, []
+
+    def __call__(self, url):
+        self.adressen.append(url)
+        if "/v1/finance/search" in url:
+            return self.suche
+        s = urllib.parse.unquote(url.split("/chart/")[1].split("?")[0])
+        if s not in self.charts:
+            raise quellen.Abruffehler(404)
+        return self.charts[s]
+
+
+def test_vorschlag_aktie_mit_rangfolge_eur_vor_london():
+    netz = Netz(suche_antwort(("ALP.L", "LSE", "EQUITY", "Alpenglas Holding AG", "Industrials"),
+                              ("ALP.DE", "GER", "EQUITY", "Alpenglas Holding AG", "Industrials"),
+                              ("ALP.SW", "EBS", "EQUITY", "Alpenglas Holding AG", "Industrials")),
+                {"ALP.L": chart("ALP.L", [("2026-12-14", 9000.0)], waehrung="GBp"),
+                 "ALP.DE": chart("ALP.DE", [("2026-12-11", 100.0), ("2026-12-14", 101.0)]),
+                 "ALP.SW": chart("ALP.SW", [("2026-12-14", 95.0)], waehrung="CHF")})
+    v = stammdaten.vorschlag("ZZ00ALPG0003", netz, schlafen=lambda s: None)
+    assert [k["symbol"] for k in v["kandidaten"]] == ["ALP.DE", "ALP.SW", "ALP.L"]
+    assert v["kandidaten"][0] == {"symbol": "ALP.DE", "boerse": "GER", "typ": "EQUITY", "name": "Alpenglas Holding AG",
+                                  "waehrung": "EUR", "kurse": 2, "letzter": "2026-12-14"}
+    assert {k: v[k] for k in ("isin", "name", "art", "land", "branche", "anlageklasse", "waehrung", "kursquelle", "symbol")} == {
+        "isin": "ZZ00ALPG0003", "name": "Alpenglas Holding AG", "art": "Aktie", "land": None, "branche": "Industrie",
+        "anlageklasse": "Aktien", "waehrung": "EUR", "kursquelle": "yahoo", "symbol": "ALP.DE"}
+    assert all("ZZ00" not in u for u in netz.adressen if "/chart/" in u)
+    assert sum("/v1/finance/search" in u for u in netz.adressen) == 1 and len(netz.adressen) <= 1 + stammdaten.MAX_CHARTS
+
+
+def test_land_aus_isin_bei_aktien():
+    netz = Netz(suche_antwort(("X.DE", "GER", "EQUITY", "Muster AG", None)), {"X.DE": chart("X.DE", [("2026-12-14", 1.0)])})
+    assert stammdaten.vorschlag("DE000MUSTER1", netz, schlafen=lambda s: None)["land"] == "Deutschland"
+
+
+def test_etf_land_und_klasse_aus_namen():
+    netz = Netz(suche_antwort(("WB.DE", "GER", "ETF", "Muster MSCI World Corporate Bond UCITS ETF", None)),
+                {"WB.DE": chart("WB.DE", [("2026-12-14", 5.0)])})
+    v = stammdaten.vorschlag("ZZ00WBND0001", netz, schlafen=lambda s: None)
+    assert (v["art"], v["land"], v["anlageklasse"], v["branche"]) == ("ETF", "Welt", "Anleihen", "Unternehmensanleihen")
+
+
+def test_ohne_treffer_bankkurs_und_art_aus_bankname():
+    v = stammdaten.vorschlag("ZZ00TURB0001", Netz(suche_antwort(), {}), bankname="Turbo Long Muster 12,34 (Muster-Bank)",
+                             schlafen=lambda s: None)
+    assert (v["kandidaten"], v["kursquelle"], v["symbol"], v["art"], v["anlageklasse"]) == ([], "bank", None, "Hebelprodukt", "Derivate")
+
+
+def test_netzfehler_gibt_leeren_vorschlag():
+    def netz(url):
+        raise quellen.Abruffehler(None)
+    v = stammdaten.vorschlag("ZZ00NETZ0001", netz, schlafen=lambda s: None)
+    assert v["kandidaten"] == [] and v["kursquelle"] == "bank"
+
+
+def test_auswahllisten_pruefen():
+    assert stammdaten.pruefe({"art": "Aktie", "anlageklasse": "Aktien", "branche": "Industrie", "land": "Schweiz"}) == {}
+    assert stammdaten.pruefe({"branche": "Breit gestreut", "land": "Welt"}) == {}
+    assert stammdaten.pruefe({"art": "Aktien", "branche": "Irgendwas", "land": "Atlantis", "anlageklasse": None}) == {
+        "art": "nicht in der Auswahlliste", "branche": "nicht in der Auswahlliste", "land": "nicht in der Auswahlliste"}
+    assert stammdaten.pruefe({"name": "frei"}) == {}
+
+
+def test_laenderliste_ist_vollstaendig_und_kennt_die_bisherigen_namen():
+    codes = stammdaten.ISIN_LAND
+    assert len(codes) == 249 == len(set(codes.values())) and all(len(c) == 2 and c.isupper() for c in codes)      # ISO 3166-1
+    bisher = {"DE": "Deutschland", "AT": "Österreich", "GB": "Großbritannien", "US": "USA", "KR": "Südkorea", "TW": "Taiwan", "CN": "China"}
+    assert {c: codes[c] for c in bisher} == bisher
+    assert stammdaten.LAENDER[:3] == ("Afghanistan", "Ägypten", "Ålandinseln") and stammdaten.LAENDER[-5:] == stammdaten.REGIONEN
+
+
+def test_anzeige_vorhandener_papiere_haengt_nicht_an_der_laenderliste(tmp_path, monkeypatch):
+    """Gezeigt wird das Land, das beim Papier gespeichert ist, auch wenn die Kennung ein anderes nahelegt."""
+    from lotwise.ausgabe import depot_json
+    from tests.muster.depot import leere_db, papier
+    con = leere_db(tmp_path / "l.sqlite")
+    papier(con, "HK0000MUST01", land="China")
+    papier(con, "US0000MUST02", land="Welt")
+    zeige = lambda: {i: p["land"] for i, p in depot_json.daten(con, "x", "2024-12-30")["papiere"].items()}      # noqa: E731
+    mit = zeige()
+    monkeypatch.setattr(stammdaten, "ISIN_LAND", {})
+    assert mit == zeige() == {"HK0000MUST01": "China", "US0000MUST02": "Welt"}
+    con.close()
