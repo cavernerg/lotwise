@@ -13,7 +13,7 @@ SEITEN = ["#/uebersicht", "#/kaeufe?g=kauf", "#/kaeufe", "#/kaeufe?k=3", "#/papi
 DIAGRAMME = ["#cVerlauf svg", "#cErtrag svg", "#cErtrag2 svg", "#cKurs svg", "#cKauf svg"]
 
 # Alles Sichtbare und Versteckte der Seite (ohne Kurse je Stück), dazu title/aria-label/alt; Spalten mit „Stück“ im Kopf
-SAMMELN = """() => {
+SAMMELN = r"""() => {
   const k = document.body.cloneNode(true);
   for (const n of k.querySelectorAll('.kurs, svg.sprite, script')) n.remove();
   const attr = [...k.querySelectorAll('[title],[aria-label],[alt]')].flatMap(n => ['title', 'aria-label', 'alt'].map(a => n.getAttribute(a)).filter(Boolean));

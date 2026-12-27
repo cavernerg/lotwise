@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.oberflaeche.belege_muster import datei, kauf_welt
+from tests.oberflaeche.conftest import unterwegs
 
 WELT = "ZZ00WELT0001"
 BREITEN = pytest.mark.parametrize("breite", [1440, 390])
@@ -73,6 +74,7 @@ def test_mit_der_tastatur(seite):
     p.keyboard.press("Tab")
     assert p.evaluate("!!document.activeElement.closest('#kaufAuszug')")
     p.keyboard.press("Escape")                                                 # eine Erklärung am Wort schließt zuerst nur sich
+    s.ruhig()
     if offen(p).count():
         p.keyboard.press("Escape")
     expect(offen(p)).to_have_count(0)
@@ -80,22 +82,31 @@ def test_mit_der_tastatur(seite):
     s.sauber()
 
 
-def test_fokus_bleibt_auch_wenn_der_auszug_erst_laedt(seite):
-    """Aufklappen, solange Lotwise die übrigen Seiten noch vorauslädt (hier hängt die Hilfe): Kurz steht das Gerüst da, der Auszug kommt,
-    und die Tastatur behält ihre Stelle."""
+@pytest.mark.parametrize("haengt", ["meldungen", "einstellungen", "hilfe"])
+def test_fokus_bleibt_auch_wenn_der_auszug_erst_laedt(seite, haengt):
+    """Aufklappen, solange Lotwise die übrigen Seiten noch vorauslädt. Das geschieht in Paketen nacheinander; es hängt am Anfang, in der
+    Mitte oder am Ende. Der Teil für den Kauf ist dann noch nicht da: Kurz steht das Gerüst da, der Auszug kommt, und die Tastatur behält
+    ihre Stelle, auch wenn danach der Rest geladen wird."""
     s = seite()
-    p, wartend = s.page, []
-    p.route("**/js/ansichten/hilfe.js*", wartend.append)
+    p, wartend, datei_ = s.page, [], f"**/js/ansichten/{haengt}.js*"
+    da = lambda name: p.evaluate("async n => !!(await import('/js/laden.js')).geladen(n)", name)
+    p.route(datei_, wartend.append)
     p.goto(f"{s.basis}/#/papier/{WELT}")                                       # s.oeffne wartete, bis alles nachgeladen ist
     k = p.locator("#seite tr.klick button[data-k]").nth(1)
     k.focus()
+    unterwegs(p, wartend)                                                      # die Seite steht oft, bevor das Paket an der Reihe ist
+    assert not da("kauf")
     p.keyboard.press("Enter")
     expect(offen(p)).to_be_visible()
     expect(k).to_be_focused()
-    assert wartend                                                             # es hing wirklich noch
-    p.unroute("**/js/ansichten/hilfe.js*")
+    assert da("kauf") and not da(haengt)                                       # aufgeklappt, während das Vorausladen hängt
+    p.unroute(datei_)
     for r in wartend:
         r.continue_()
+    p.evaluate("""async () => { const { geladen } = await import('/js/laden.js');
+      while (!geladen('durchsicht')) await new Promise(r => setTimeout(r, 20)); }""")      # der letzte Teil
+    expect(offen(p)).to_be_visible()
+    expect(k).to_be_focused()
     s.sauber()
 
 
@@ -153,7 +164,7 @@ def test_zahlungen_angaben_und_aenderungen_klappen_auf(seite):
     kauf(p, "20.11.2018").click()
     a = offen(p)
     a.get_by_role("button", name="Alle zeigen").first.click()
-    assert a.locator(".ka-zahlungen li").count() > 1
+    expect(a.locator(".ka-zahlungen li").nth(1)).to_be_visible()
     a.locator("details.ka-angaben summary").click()
     for wort in ("Haltedauer", "Gebühren", "Steuern", "Kaufkurs"):
         expect(a.locator("details.ka-angaben")).to_contain_text(wort)
@@ -246,15 +257,3 @@ def test_anleihe_in_prozent_und_spalte_nennt_den_stichtag(seite):
     p = s.oeffne("#/kaeufe?zr=j2017&g=papier")
     expect(p.locator("#seite thead")).to_contain_text("Wert am 31.12.2017")
     s.sauber()
-
-
-def test_fokus_bleibt_wenn_der_kauf_erst_geladen_wird(seite):
-    """Beim ersten Aufklappen fehlt der Teil für den Kauf noch: Währenddessen steht das Gerüst da, danach der Fokus wieder auf der Zeile."""
-    s = seite()
-    s.page.route(re.compile(r".*/ansichten/kauf\.js"), lambda r: (s.page.wait_for_timeout(1500), r.continue_()))
-    p = s.oeffne(f"#/papier/{WELT}")
-    k = p.locator("#seite tr.klick button[data-k]").first
-    k.focus()
-    p.keyboard.press("Enter")
-    expect(offen(p)).to_be_visible()
-    expect(k).to_be_focused()

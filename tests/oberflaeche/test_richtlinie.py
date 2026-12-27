@@ -202,13 +202,13 @@ def test_bild_mit_tastatur_und_als_tabelle(seite, adresse, bild):
     expect(p.locator("#ttip")).to_be_visible()
     vorher = p.locator("#ttip").inner_text()
     p.keyboard.press("Home")
-    assert p.locator("#ttip").inner_text() != vorher
+    expect(p.locator("#ttip")).not_to_have_text(vorher)
     p.keyboard.press("Escape")
     expect(p.locator("#ttip")).to_be_hidden()
     if bild != "#cVerlauf":
         zahlen = p.locator("section", has=k).locator("details")
         zahlen.locator("summary").click()
-        assert zahlen.locator("tbody tr").count() > 1
+        expect(zahlen.locator("tbody tr").nth(1)).to_be_visible()
     s.sauber()
 
 

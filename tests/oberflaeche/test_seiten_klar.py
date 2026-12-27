@@ -148,9 +148,10 @@ def test_benachrichtigen_steht_am_handy_unter_den_zahlen(seite, breite, adresse)
 
 # --- Rahmen am Handy ------------------------------------------------------------------------------------------------
 LEISTE = r"""() => { const w = innerWidth, felder = [...document.querySelectorAll('#tabbar a')].map(a => { const r = a.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(a);
-    const b = [...t.getClientRects()].filter(x => x.width); return { l: r.left, r: r.right, h: r.height, tl: Math.min(...b.map(x => x.left)), tr: Math.max(...b.map(x => x.right)), name: a.textContent }; });
+    const b = [...t.getClientRects()].filter(x => x.width); return { l: r.left, r: r.right, h: r.height, tl: Math.min(...b.map(x => x.left)), tr: Math.max(...b.map(x => x.right)), name: a.textContent, voll: a.scrollWidth <= a.clientWidth && r.width - (Math.max(...b.map(x => x.right)) - Math.min(...b.map(x => x.left))) < 6 }; });
   const aus = []; const b = felder.map(f => f.r - f.l);
-  if (felder.length !== 5 || w >= 360 && Math.max(...b) - Math.min(...b) > 1) aus.push('ungleich breit: ' + b.map(Math.round));
+  const gleich = b.filter((x, i) => !felder[i].voll);                      // breiter als die anderen ist ein Feld nur, wenn sein Wort es ganz füllt
+  if (felder.length !== 5 || w >= 360 && (Math.max(...gleich) - Math.min(...gleich) > 1 || Math.max(...b) - Math.max(...gleich) > 12)) aus.push('ungleich breit: ' + b.map(Math.round));
   felder.forEach((f, i) => { if (f.h < 44) aus.push('niedrig ' + f.name); if (f.tl < 2 || f.tr > w - 2) aus.push('am Rand ' + f.name + ' ' + f.tl + ' ' + f.tr);
     if (i && f.tl - felder[i - 1].tr < 4) aus.push('stößt an ' + felder[i - 1].name + '|' + f.name + ' ' + (f.tl - felder[i - 1].tr)); });
   return aus; }"""

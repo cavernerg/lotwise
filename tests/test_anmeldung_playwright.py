@@ -8,6 +8,7 @@ import pytest
 
 import muster_server as ms
 from lotwise import konten
+from tests import chrome
 from tests.oberflaeche.conftest import konsolenfehler
 from tests.oidc_anbieter import Anbieter
 
@@ -22,7 +23,7 @@ def browser():
     with sp.sync_playwright() as p:
         for kanal in ("chrome", "msedge", None):
             try:
-                b = p.chromium.launch(channel=kanal) if kanal else p.chromium.launch()
+                b = chrome.starten(p, **({"channel": kanal} if kanal else {}))
                 break
             except Exception:
                 continue
@@ -54,7 +55,7 @@ def server(tmp_path, monkeypatch, browser):
 
 
 def _seite(browser, basis, anbieter, farbe="light", groesse="1440"):
-    kontext = browser.new_context(viewport=dict(zip(("width", "height"), GROESSEN[groesse])), color_scheme=farbe,
+    kontext = browser.new_context(viewport=dict(zip(("width", "height"), GROESSEN[groesse])), color_scheme=farbe, locale=chrome.SPRACHE,
                                   ignore_https_errors=True)   # nur für den Testanbieter; der Server prüft dessen Zertifikat selbst
     seite = kontext.new_page()
     seite.fehler, seite.fremd = [], []

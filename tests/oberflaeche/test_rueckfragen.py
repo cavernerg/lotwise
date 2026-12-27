@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import unterwegs
 from tests.oberflaeche.fenster import EINGABEN, RUECKFRAGEN, lage
 
 JS = Path(__file__).parents[2] / "oberflaeche" / "js"
@@ -125,8 +126,9 @@ def test_rueckfrage_nach_vorlage(browser, tmp_path, r):
             expect(tat).to_have_text(r.wartet)
             expect(tat).to_have_attribute("aria-disabled", "true")
             expect(tat).to_be_focused()
-            p.wait_for_function("() => document.documentElement.dataset.anfragen")
+            unterwegs(p, gesendet)
             p.keyboard.press("Enter")
+            p.wait_for_timeout(100)                                            # käme eine zweite, wäre sie jetzt da
             assert len(gesendet) == 1
         else:
             with p.expect_download():

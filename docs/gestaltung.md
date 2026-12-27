@@ -80,7 +80,9 @@ Fragezeichen-Kreise, Info-Symbole und eigene Blasen gibt es nicht.
 - **Aussehen:** Erklärtes ist gepunktet unterstrichen. Ein Link hat einen durchgezogenen blauen Unterstrich. Andere Zeichen gibt es nicht.
 - **Blase** (`.erkl-blase`): dunkel auf hell, im Dunkeln umgekehrt; höchstens 320 px breit, 14 px Schrift, 12 px Innenabstand.
 - **Maus:** Sie öffnet nach 120 ms und schließt 200 ms nach dem Verlassen. Ein Klick hält sie fest.
+  Sie öffnet nur, wenn sich die Maus bewegt: Schiebt eine neue Seite ein Wort unter die ruhende Maus, bleibt die Blase zu.
 - **Tastatur:** Der Fokus öffnet, Enter oder Leertaste hält fest, Esc schließt nur die Blase und nicht das Fenster darunter.
+  Danach bleibt sie zu, auch wenn sich die Seite neu aufbaut und der Fokus auf das Wort zurückkommt.
 - **Finger:** Antippen öffnet, daneben tippen schließt. Bei `erklAn` löst Antippen die Handlung aus und zeigt keine Erklärung. Dort darf darum nichts stehen, was man wissen muss.
 - **Text:** Der erste Satz sagt, was es ist. Richtwert sind drei Sätze und 45 Wörter. Knöpfe und Links gehören nicht hinein.
 - **Dieselbe Sache hat denselben Text.** Er steht einmal in `T.erkl` oder `T.woerter`, nie in der Ansicht.
@@ -454,11 +456,14 @@ Zwei Familien vom Gerät: `--z` für Überschriften und Zahlen, `--t` für Text.
 | Name | Rechner | Handy | Wofür |
 |---|---|---|---|
 | `--g1` | 52 | 44 | die eine große Zahl der Übersicht |
-| `--g2` | 28 | 28 | `h1` |
+| `--g2` | 28 | 28 | `h1`; unter 360 px Breite 24 |
 | `--g3` | 20 | 20 | `h2`, Nebenzahlen |
 | `--g4` | 16 | 16 | `h3`, Betrag der Summe |
 | `--g5` | 14 | 15 | Text, Tabellen, Knöpfe |
 | `--g6` | 12,5 | 12,5 | Zusätze und Tabellenköpfe; kleiner geht nichts |
+
+Die Schrift ist auf jedem Gerät eine andere, und manche läuft ein Fünftel breiter als die von Windows. Darum hängt nichts davon ab, dass ein Text gerade noch
+in seine Zeile passt: Er darf umbrechen, ohne dass etwas darüberliegt oder ein Wort abgeschnitten ist. `test_schmal.py` prüft jede Seite auch mit breiter Schrift.
 
 Der Titel einer Frage auf „Belege“ hat 24 px. Weitere Größen kommen nicht dazu. Kursive Schrift, Großbuchstaben als Schmuck und unterstrichene Überschriften gibt es nicht.
 
@@ -655,6 +660,8 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 | Rechnungen gehen auf | `tests/js/rechnung.test.js`, `tests/oberflaeche/test_zahlen_gehen_auf.py` |
 | Leiste, Handyleiste, Bänder, „Hinzufügen“ | `tests/oberflaeche/test_rahmen.py` |
 | Seitliches Rollen | `tests/oberflaeche/test_breite.py` |
+| Gleiche Zahlen und Tage in jeder Browsersprache | `tests/oberflaeche/test_browsersprache.py`, `tests/js/sprache.test.js` |
+| Abgeschnittene und getrennte Wörter am Handy, auch in breiter Schrift | `tests/oberflaeche/test_schmal.py` |
 | Tippflächen und Bedienung am Handy | `tests/oberflaeche/test_handy_bedienung.py`, `tests/oberflaeche/test_handy_links.py` |
 | Fokus und Tasten | `tests/oberflaeche/test_tastatur_fokus.py`, `tests/oberflaeche/test_tastatur_und_tempo.py` |
 | Verborgene Beträge | `tests/js/verbergen.test.js`, `tests/oberflaeche/test_verbergen.py`, `tests/oberflaeche/test_verbergen_luecken.py` |

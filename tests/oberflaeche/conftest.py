@@ -6,12 +6,14 @@ import faulthandler
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
 
 import muster_server as ms
 from lotwise.lesen import kind
+from tests import chrome
 from tests.oberflaeche import seiten
 from tests.oberflaeche.ersatz import Ersatz, am_server
 
@@ -19,6 +21,10 @@ FOTOS = Path(os.environ.get("LOTWISE_FOTOS", Path(__file__).parent / "fotos"))
 GROESSEN = {1440: (1440, 900), 390: (390, 844)}
 
 playwright = pytest.importorskip("playwright.sync_api")
+
+if hasattr(time, "tzset"):          # Server und Browser (timezone_id) in derselben Zeitzone, wie im Container: Sonst hätten sie um Mitternacht verschiedene Tage
+    os.environ["TZ"] = "Europe/Berlin"
+    time.tzset()
 
 # Obergrenzen, damit ein Hänger endet; gewartet wird immer auf einen Zustand, nie auf die Zeit. Sie sind weit, weil ein
 # ausgelasteter Rechner alles um ein Vielfaches verlangsamt: eine knappe Grenze prüft dann nur die Last.
@@ -69,7 +75,7 @@ def browser():
         _browser_schliessen()
     if not _BROWSER:
         _BROWSER["p"] = playwright.sync_playwright().start()
-        _BROWSER["b"] = _BROWSER["p"].chromium.launch(channel="chrome")
+        _BROWSER["b"] = chrome.starten(_BROWSER["p"], channel="chrome")
     return _BROWSER["b"]
 
 
@@ -103,12 +109,52 @@ def konsolenfehler(m, basis):
     return f"{m.text} [{ort}]" if ort else m.text
 
 
+def unterwegs(p, liste):
+    """Wartet, bis in der Liste steht, was der Test dort sammelt, meist eine Anfrage, die er anhält. Dass ein Knopf schon „Wird gespeichert …“
+    sagt oder eine Seite schon steht, heißt noch nicht, dass die Anfrage beim Test ist: Auf einem langsamen Rechner kommt sie später."""
+    ende = time.monotonic() + WARTEN / 1000
+    while not liste and time.monotonic() < ende:
+        p.wait_for_timeout(20)
+    assert liste, "Die erwartete Anfrage oder Meldung kam nicht: Der Test hätte nichts geprüft."
+
+
+# Zwei Bildaufbauten abwarten: Danach ist geschehen, was die Seite schon vor sich hatte und was keine Anfrage ist. Ein Klick, der die Adresse
+# ändert, zeichnet erst mit dem Ereignis danach; Rollen und Aufklappen melden sich ebenfalls erst mit dem nächsten Bild.
+RUHE_JS = """async () => {
+  for (let i = 0; i < 2; i++) await new Promise(f => requestAnimationFrame(() => setTimeout(f)));
+  return !document.documentElement.hasAttribute('data-anfragen') && !document.body.hasAttribute('data-upload'); }"""
+
+
+def ruhe(p, timeout=WARTEN):
+    """Siehe Seite.ruhig."""
+    ende = time.monotonic() + timeout / 1000
+    while True:
+        p.locator("html:not([data-anfragen]) body:not([data-upload])").wait_for(state="attached", timeout=max(1, (ende - time.monotonic()) * 1000))
+        try:
+            if p.evaluate(RUHE_JS):
+                return
+        except playwright.Error as f:                                      # inzwischen eine andere Seite geladen: dort weiter warten
+            if "Execution context was destroyed" not in str(f):
+                raise
+
+
+def groesse(p, breite, hoehe):
+    """Fenster ziehen und warten, bis Lotwise für die neue Breite neu gezeichnet hat (app.js: 150 ms danach), sonst liest der Test
+    mitten hinein."""
+    marken = "() => performance.getEntriesByName('lotwise:gezeichnet').length"
+    war, neu = p.evaluate(marken), p.viewport_size["width"] != breite
+    p.set_viewport_size({"width": breite, "height": hoehe})
+    if war and neu:
+        p.wait_for_function("war => performance.getEntriesByName('lotwise:gezeichnet').length > war", arg=war)
+    ruhe(p)
+
+
 class Seite:
     """Eine Seite mit Protokoll: Konsolenfehler, Seitenfehler, fremde Anfragen."""
     def __init__(self, browser, basis, breite=1440, schema="light", ersatz=True, auch=(), **kontext):
         w, h = GROESSEN.get(breite, (breite, 900))
-        self.ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=schema, accept_downloads=True, locale="de-DE",
-                                       timezone_id="Europe/Berlin", is_mobile=breite < 500, has_touch=breite < 500, **kontext)
+        self.ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=schema, accept_downloads=True, timezone_id="Europe/Berlin",
+                                       is_mobile=breite < 500, has_touch=breite < 500, **{"locale": chrome.SPRACHE, **kontext})
         self.ctx.set_default_timeout(WARTEN)
         self.page = self.ctx.new_page()
         self.basis, self.breite, self.schema = basis, breite, schema
@@ -125,7 +171,9 @@ class Seite:
         am_server.fuer[basis] = self.ersatz if ersatz else None
 
     def oeffne(self, adresse="#/uebersicht"):
-        """Frisch laden (ein reiner Wechsel der Sprungmarke lädt die Seite nicht neu)."""
+        """Frisch laden (ein reiner Wechsel der Sprungmarke lädt die Seite nicht neu). Vorher sind die Belegbilder der alten Seite da: Verlässt
+        man sie mitten im Zeichnen, zeichnet der Server sie zu Ende und weist auf einem langsamen Rechner die der neuen Seite ab (429)."""
+        self.page.wait_for_function("() => [...document.images].every(b => !b.src || b.complete)")
         self.page.goto("about:blank")
         self.page.goto(self.basis + "/" + adresse)
         self.page.locator("#seite :is(h1, h3)").first.wait_for()
@@ -164,11 +212,12 @@ class Seite:
                 continue
             if not d.evaluate("d => d.open"):
                 d.locator("summary").first.click()
+                self.page.evaluate(RUHE_JS)                                    # manche Teile füllen sich erst mit dem Ereignis nach dem Aufklappen
 
     def ruhig(self, timeout=30000):
-        """Wartet, bis keine Anfrage der App mehr läuft und ihre Antworten verarbeitet sind (<html data-anfragen>) und kein
-        Upload mehr läuft (<body data-upload>)."""
-        self.page.locator("html:not([data-anfragen]) body:not([data-upload])").wait_for(state="attached", timeout=timeout)
+        """Wartet, bis keine Anfrage der App mehr läuft und ihre Antworten verarbeitet sind (<html data-anfragen>), kein Upload mehr
+        läuft (<body data-upload>) und die Seite fertig gezeichnet hat, was schon angestoßen war (RUHE_JS)."""
+        ruhe(self.page, timeout)
 
     def sauber(self, erlaubt=()):
         """Keine Konsolenfehler (außer erwarteten), keine fremden Anfragen, kein waagerechtes Scrollen."""

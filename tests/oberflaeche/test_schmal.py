@@ -1,16 +1,24 @@
-"""Schmale Handys: Bei 320 und 390 px ragt nichts über den Rand, kein Wort ist abgeschnitten oder mitten im Wort getrennt."""
+"""Schmale Handys: Bei 320 und 390 px ragt nichts über den Rand, kein Wort ist abgeschnitten oder mitten im Wort getrennt.
+Die Schrift kommt vom Gerät; DejaVu Sans, auf Linux verbreitet, läuft ein Fünftel breiter als die Schrift von Windows, und ihre Zeichen sind höher.
+„breit“ stellt das auf jedem Rechner nach: gesperrt bis zu dieser Breite, die große Zahl in knapper Zeile."""
 import pytest
 
 from tests.oberflaeche.seiten import SEITEN
 
 BREITEN = pytest.mark.parametrize("breite", [320, 390])
+SCHRIFTEN = pytest.mark.parametrize("schrift", ["gewohnt", "breit"])
+BREIT_EM = 0.53    # mittlere Breite eines Zeichens in DejaVu Sans, gemessen an MESSTEXT
+MESSTEXT = "Dieses Jahr, Schlusskurse vom 15.12.2026"
+SPERREN = """([text, ziel]) => { const c = document.createElement('canvas').getContext('2d'), b = document.styleSheets[0]; c.font = '100px ' + getComputedStyle(document.body).fontFamily;
+  const mehr = Math.max(0, ziel - c.measureText(text).width / 100 / text.length);
+  for (const r of [`*{letter-spacing:${mehr}em!important}`, '.ub-wert{line-height:.8!important}']) b.insertRule(r, b.cssRules.length); }"""
 # Was über den Rand der Seite ragt; Tabellen und Reiter mit eigenem Rollrahmen und Belegbilder dürfen es
 RAGT = """breite => [...document.querySelectorAll('#seite :is(a,button,input,select,textarea,p,h1,h2,h3,label), dialog[open] :is(a,button,input,select,textarea,p,h2,label)')]
   .filter(e => e.checkVisibility() && !e.closest('.tab-scroll:not(.sammel *),.reiter,.vh,.blatt-bild'))
   .filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > breite - 8 || r.left < 0); })
   .map(e => e.tagName + ' ' + (e.id || e.name || e.className) + ' ' + Math.round(e.getBoundingClientRect().right))"""
 # Text, der in Knöpfen, Auswahlfeldern und leeren Suchfeldern keinen Platz hat; Pfeil und Löschkreuz brauchen rechts 16 px
-ENG = """() => { const c = document.createElement('canvas').getContext('2d'), breit = (e, t) => { const s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return c.measureText(t).width; };
+ENG = """() => { const c = document.createElement('canvas').getContext('2d'), breit = (e, t) => { const s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; c.letterSpacing = s.letterSpacing; return c.measureText(t).width; };
   const wort = e => e.matches('select') ? (e.selectedOptions[0] || {}).textContent || '' : e.matches('input') ? e.placeholder : e.textContent;
   return [...document.querySelectorAll('#seite :is(select,.segment button,input[type=search]), dialog[open] select')].filter(e => e.checkVisibility() && !e.closest('.vh')).filter(e => {
     const s = getComputedStyle(e), rechts = parseFloat(s.paddingRight), t = wort(e),
@@ -28,13 +36,21 @@ ROLLT = """() => [...document.querySelectorAll('.tab-scroll')].filter(t => t.che
   .filter(([mehr, blende]) => mehr > 0 && (mehr < 20 || !blende))"""
 
 
+def _oeffne(s, adresse, schrift):
+    p = s.oeffne(adresse)
+    s.ruhig()
+    if schrift == "breit":
+        p.evaluate(SPERREN, [MESSTEXT, BREIT_EM])
+    return p
+
+
 @pytest.mark.frist(600)
 @BREITEN
-def test_nichts_ragt_hinaus_und_kein_wort_ist_abgeschnitten(seite_konto, breite):
+@SCHRIFTEN
+def test_nichts_ragt_hinaus_und_kein_wort_ist_abgeschnitten(seite_konto, breite, schrift):
     s, maengel = seite_konto(breite), []
     for name, adresse in SEITEN.items():
-        p = s.oeffne(adresse)
-        s.ruhig()
+        p = _oeffne(s, adresse, schrift)
         if (b := p.evaluate("document.documentElement.scrollWidth")) > breite:
             maengel.append(f"{name}: Seite {b} px breit")
         for was, js in {"ragt hinaus": RAGT, "abgeschnitten": ENG, "getrennt": GETRENNT, "Tabelle": ROLLT}.items():
@@ -45,12 +61,27 @@ def test_nichts_ragt_hinaus_und_kein_wort_ist_abgeschnitten(seite_konto, breite)
 
 
 @BREITEN
-def test_leiste_unten_hat_luft_zwischen_den_woertern(seite, breite):
+@SCHRIFTEN
+def test_woerter_im_kopf_verdecken_einander_nicht(seite, breite, schrift):
+    """Weder die Tippfläche eines Worts noch die große Zahl liegt über dem erklärten Wort darüber; und „Beispiel“ steht nicht unter dem Auge."""
+    p = _oeffne(seite(breite), "#/uebersicht", schrift)
+    p.locator("#depotwert .r").evaluate("r => r.classList.add('wort')")          # wie bei einer belegten Zahl: Auch sie trägt eine Erklärung
+    verdeckt = p.evaluate("""() => [...document.querySelectorAll('.ub-titel .wort')].filter(w => { const r = w.getBoundingClientRect();
+      return [2, r.height / 2, r.height - 2].some(y => !w.contains(document.elementFromPoint(r.x + r.width / 2, r.y + y))); }).map(w => w.textContent)""")
+    assert verdeckt == []
+    kopf = p.evaluate("""() => { const k = document.querySelector('.mobilkopf'), r = document.createRange(), b = [...k.querySelectorAll('.marke *')].filter(e => e.checkVisibility())
+        .map(e => { r.selectNodeContents(e); return r.getBoundingClientRect().right; });
+      return [Math.max(...b), Math.min(...[...k.querySelectorAll('button')].filter(e => e.checkVisibility() && !e.closest('.marke')).map(e => e.getBoundingClientRect().left))]; }""")
+    assert kopf[0] <= kopf[1], kopf
+
+
+@BREITEN
+@SCHRIFTEN
+def test_leiste_unten_hat_luft_zwischen_den_woertern(seite, breite, schrift):
     """Auch mit zweistelliger Zahl an den Belegen stoßen die Wörter nicht aneinander, egal welcher Punkt gewählt ist."""
     s = seite(breite)
     for adresse in ("#/uebersicht", "#/kaeufe", "#/ertraege", "#/belege", "#/mehr"):
-        p = s.oeffne(adresse)
-        s.ruhig()
+        p = _oeffne(s, adresse, schrift)
         p.locator("#tabbar .zahl").first.evaluate("e => { e.textContent = '12'; }")
         r = p.evaluate("""() => [...document.querySelectorAll('#tabbar a')].map(a => { const r = document.createRange(); r.selectNodeContents(a);
           const b = r.getBoundingClientRect(); return [b.left, b.right]; })""")

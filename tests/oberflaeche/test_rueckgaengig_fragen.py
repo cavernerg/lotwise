@@ -42,7 +42,7 @@ def _hin_und_zurueck(s, p, klick):
     klick(seite)
     meldung = seite.locator("#toast", has_text="Erledigt")
     try:
-        meldung.wait_for(timeout=20000)
+        meldung.wait_for()
     except Exception:
         raise AssertionError((p["art"], p["unterart"], seite.locator("#pfall").inner_text(), seite.locator("#toast").inner_text())) from None
     s.ruhig()

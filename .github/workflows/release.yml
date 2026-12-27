@@ -1,5 +1,6 @@
-# On a version tag (v0.2.0, …): run all tests and check the packages for known critical vulnerabilities, then build the image, check it the same way, and push it for amd64 and arm64 to the GitHub registry as
-# ghcr.io/<owner>/<repository>. Needs no stored secrets: GitHub gives the run a token of its own (packages: write).
+# On a version tag (v and three numbers): check that the tag fits, run all tests (tests.yml), then build and check the image and push it for amd64 and
+# arm64 to the GitHub registry as ghcr.io/<owner>/<repository> (image.yml). Needs no stored secrets.
+# probe.yml runs the same without publishing: let it turn green before you set the tag.
 # Actions are pinned to a commit; the comment names the release the commit belongs to.
 name: release
 
@@ -15,9 +16,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  tag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,85 +27,16 @@ jobs:
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' lotwise/__init__.py)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, version $version"; exit 1; }
-      - name: compose.yml names the image of this repository
-        run: |
-          image=$(sed -n 's/^ *image: ${LOTWISE_IMAGE:-\(.*\)}$/\1/p' compose.yml)
-          own="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr 'A-Z' 'a-z')"
-          test "${image%:*}" = "$own" || { echo "compose.yml names '$image', this repository publishes $own"; exit 1; }
-      # Grype, one fixed version: Go checks the source of every module against its public checksum database (sum.golang.org)
-      - name: Install Grype
-        env:
-          GOPROXY: https://proxy.golang.org
-          GOTOOLCHAIN: auto
-          CGO_ENABLED: "0"
-        run: |
-          go install github.com/anchore/grype/cmd/grype@v0.124.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Known vulnerabilities in the Python packages
-        run: |
-          mkdir -p "$RUNNER_TEMP/packages"
-          cp betrieb/requirements.txt "$RUNNER_TEMP/packages/"
-          grype "dir:$RUNNER_TEMP/packages" --name lotwise-packages --fail-on critical
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: uv sync --frozen
-      - run: uv run playwright install --with-deps chrome
-      - run: uv run python tools/pruefen.py
+
+  tests:
+    needs: tag
+    uses: ./.github/workflows/tests.yml
 
   image:
-    needs: test
+    needs: tests
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # Before anything is published: build for amd64 and look for known vulnerabilities. Only findings that
-      # an update can fix stop the release (new base image digest in betrieb/Dockerfile or new package in uv.lock).
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: betrieb/Dockerfile
-          load: true
-          tags: lotwise:scan
-      # Grype, one fixed version: Go checks the source of every module against its public checksum database (sum.golang.org)
-      - name: Install Grype
-        env:
-          GOPROXY: https://proxy.golang.org
-          GOTOOLCHAIN: auto
-          CGO_ENABLED: "0"
-        run: |
-          go install github.com/anchore/grype/cmd/grype@v0.124.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Known vulnerabilities in the image
-        run: grype docker:lotwise:scan --only-fixed --fail-on high
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: betrieb/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          provenance: true
-          sbom: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+    uses: ./.github/workflows/image.yml
+    with:
+      publish: true

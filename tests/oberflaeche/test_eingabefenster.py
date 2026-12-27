@@ -7,6 +7,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import groesse, unterwegs
 from tests.oberflaeche.fenster import EINGABEN, RUECKFRAGEN, lage
 from tests.oberflaeche.test_einstellungen_klar import DOPPELT
 from tests.oberflaeche.test_kaufliste_klar import OHNE_WORT
@@ -58,12 +59,12 @@ def test_eingabefenster_nach_vorlage(browser, tmp_path, e):
             assert dlg.locator("input, select, textarea").last.get_attribute("name") == "grund"
             assert bool(grund.input_value()) == grund.evaluate("n => !!n.closest('details:not([open])')")
         # am Handy füllt es den Schirm, die Knöpfe stehen unten im Bild
-        p.set_viewport_size({"width": 390, "height": 844})
+        groesse(p, 390, 844)
         k = dlg.bounding_box()
         assert (round(k["x"]), round(k["y"]), round(k["width"]), round(k["height"])) == (0, 0, 390, 844)
         expect(senden).to_be_in_viewport(ratio=1)
         assert senden.evaluate("n => getComputedStyle(n).flexGrow") == "0"               # überall gleich breit wie sein Text
-        p.set_viewport_size({"width": 1440, "height": 900})
+        groesse(p, 1440, 900)
         expect(senden).to_be_in_viewport(ratio=1)
         assert all(h < 60 for h in dlg.locator(".wahlen label").evaluate_all("l => l.map(n => n.offsetHeight)"))      # Antworten stehen in Zeilen
         gesendet = []
@@ -99,7 +100,7 @@ def test_am_handy_stehen_die_knoepfe_in_einer_reihe(browser, tmp_path, e):
         if getattr(e, "vorher", None):
             e.vorher(s.page)
         for breite in (390, 320):
-            s.page.set_viewport_size({"width": breite, "height": 844})
+            groesse(s.page, breite, 844)
             a, b = (k.bounding_box() for k in dlg.locator(".fuss button:visible").all())
             assert abs(a["y"] + a["height"] / 2 - b["y"] - b["height"] / 2) < 2 and a["x"] + a["width"] <= b["x"], (breite, a, b)
             assert a["x"] >= 0 and b["x"] + b["width"] <= breite, (breite, b)
@@ -184,8 +185,8 @@ def test_abgelehnt_steht_am_feld(browser, tmp_path, e):
             expect(senden).to_have_text(re.compile("^(Wird|Werden) .* …$"))              # sagt, was geschieht, und bleibt fokussiert
             expect(senden).to_be_focused()
             p.keyboard.press("Enter")                                                  # ein zweites Mal sendet nicht noch einmal
-            p.wait_for_function("() => document.documentElement.dataset.anfragen")
-            p.evaluate("() => new Promise(r => setTimeout(r, 100))")
+            unterwegs(p, wartend)
+            p.wait_for_timeout(100)                                                    # käme eine zweite, wäre sie jetzt da
             assert len(wartend) == 1
             wartend.pop().fulfill(status=status, content_type="application/json", body=json.dumps(inhalt))
             expect(senden).not_to_have_attribute("aria-disabled", "true")
@@ -222,7 +223,7 @@ def text_maengel(p):
     p.evaluate("() => document.querySelectorAll('dialog[open] details').forEach(d => { d.open = true; })")
     im_fenster = lambda js: p.evaluate(js.replace("'#seite'", "'dialog[open]'").replace("#seite", "dialog[open]"))        # noqa: E731
     aus = [f"zu lang: {x}" for x in lange_saetze(im_fenster(SAETZE))] + [f"Überschrift wie Knopf: {x}" for x in im_fenster(DOPPELT) if x not in fenstertitel(p)]
-    p.set_viewport_size({"width": 390, "height": 844})
+    groesse(p, 390, 844)
     return aus + [f"ohne Wort: {x}" for x in im_fenster(OHNE_WORT)]
 
 

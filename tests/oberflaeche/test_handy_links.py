@@ -12,7 +12,8 @@ def server(server_mit_konto):
     return server_mit_konto
 
 
-# Alles Anklickbare mit eigener Zeile oder Zelle (nicht mitten in einem Satz), das auf weniger als 44 px Höhe einen Tipp annimmt.
+# Alles Anklickbare, das auf zu wenig Höhe einen Tipp annimmt: 44 px, wenn es allein steht, 24 px mitten in einem Satz. Zum Satz gehört es auch dann,
+# wenn die Zeile gerade vor ihm umbricht; das hängt nur von der Schrift ab.
 ZU_KLEIN = """() => {
   const sicht = k => { const r = k.getBoundingClientRect(), s = getComputedStyle(k); return k.checkVisibility() && r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.clipPath === 'none' && !k.closest('.vh,.nur-vorlesen,[hidden],.t.schmal > thead'); };
   const imSatz = k => { for (let e = k.parentElement, i = 0; e && i < 3; e = e.parentElement, i++) { if (/^(P|LI|DD|SPAN|DIV|TD|TH)$/.test(e.tagName)) {
@@ -20,13 +21,16 @@ ZU_KLEIN = """() => {
       while ((n = w.nextNode())) { const v = n.parentElement; if (k.contains(n) || v.closest('.vh,.erkl-text,.sub,[hidden]')) continue; const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(), a = k.getBoundingClientRect();
         if (b.height && b.bottom > a.top - 4 && b.top < a.bottom + 4) rest += n.textContent.trim(); }
       if (rest.length > 12) return true; } } return false; };
+  const satzteil = k => { const p = k.closest('p,li,dd,.sub,.unter,.block'), w = p && document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let rest = '', n;
+    while (p && (n = w.nextNode())) { const v = n.parentElement; if (!v.closest('a,button,.vh,.erkl-text,[hidden]') && v.closest('p,li,dd,.sub,.unter,.block') === p) rest += n.textContent.trim(); }
+    return rest.length > 6; };
   const aus = [];
   for (const k of document.querySelectorAll('#seite a[href], #seite button, #seite summary, #seite .erkl > .wort')) {
-    if (!sicht(k) || k.disabled || imSatz(k)) continue;
+    if (!sicht(k) || k.disabled) continue;
     k.scrollIntoView({ block: 'center' });
     const r = k.getClientRects()[0], x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2; let h = 0;
     for (let d = -34; d <= 34; d++) { const e = document.elementFromPoint(x, y + d); if (e && (e === k || k.contains(e))) h++; }
-    if (h < 43) aus.push([k.textContent.trim().slice(0, 40), k.className, h]);
+    if (h < (imSatz(k) || satzteil(k) ? 24 : 43)) aus.push([k.textContent.trim().slice(0, 40), k.className, h]);
   }
   return aus; }"""
 

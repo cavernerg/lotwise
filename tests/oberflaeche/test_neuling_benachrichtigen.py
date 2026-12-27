@@ -2,12 +2,11 @@
 wenn es noch keinen Empfänger gibt, ein Schritt „Wohin soll Lotwise schreiben?“ mit den Diensten als Auswahl; technische Felder
 erscheinen erst nach der Wahl und sind erklärt. Alles erfunden, kein Netz."""
 import re
-import time
 
 import pytest
 from playwright.sync_api import expect
 
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 from tests.oberflaeche.neuling import funde
 from tests.oberflaeche.test_meldungen_seite import TOKEN, lage, meldeserver  # noqa: F401
 from tests.oberflaeche.test_meldungen_zusammenhang import WELT, _regeln, _wege
@@ -111,9 +110,14 @@ def test_sofort_weiter_wartet_auf_die_vorgaben(lage):  # noqa: F811
     s, app, bote, n, _ = lage
     _wege(app, n, "prozente")
     p = s.oeffne(f"#/papier/{WELT}")
-    s.page.route("**/api/meldungen/vorschau", lambda r: (time.sleep(1), r.continue_()))
+    halten = []
+    p.route("**/api/meldungen/vorschau", halten.append)
     p.locator("#meldenBei").click()
+    unterwegs(p, halten)
     p.locator("#formular button[type=submit]").click()
+    p.unroute("**/api/meldungen/vorschau")
+    for r in halten:
+        r.continue_()
     expect(p.locator("#formular")).not_to_be_visible(timeout=15000)
     assert [r["art"] for r in _regeln(n)] == ["kurs_marke"]
     s.sauber()

@@ -35,6 +35,7 @@ def test_tastatur_zeigt_und_esc_schliesst(seite):
     p.keyboard.press("Escape")
     expect(p.locator(BLASE)).to_be_hidden()
     p.keyboard.press("Enter")
+    expect(p.locator(BLASE)).to_be_visible()
     expect(p.locator(BLASE)).to_contain_text("Einstandswert")
 
 

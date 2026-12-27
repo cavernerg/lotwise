@@ -8,7 +8,7 @@ from playwright.sync_api import expect
 
 from lotwise.ki import zugang
 from tests import ki_hilfe as h
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 from tests.oberflaeche.test_auswahl_schalter import AUSWAHL
 from tests.oberflaeche.test_hinweise import FORM
 
@@ -363,6 +363,7 @@ def test_angaben_speichern_sagt_was_es_tut_und_behaelt_die_eingabe(echt):
     p.keyboard.press("Enter")
     expect(knopf).to_have_attribute("aria-busy", "true")
     p.keyboard.press("Enter")
+    unterwegs(p, halten)
     p.wait_for_timeout(200)
     assert len(halten) == 1
     halten[0].fulfill(status=503, json={"fehler": {"code": "belegt", "text": "Gerade belegt."}})

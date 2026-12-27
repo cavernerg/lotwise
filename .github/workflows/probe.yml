@@ -1,0 +1,25 @@
+# Trial run, on every push to main and by hand (Actions → probe → Run workflow): the same tests and the same image build as release.yml,
+# but nothing is published. Set a version tag only after this run is green for the same commit.
+name: probe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  image:
+    needs: tests
+    uses: ./.github/workflows/image.yml
+    with:
+      publish: false

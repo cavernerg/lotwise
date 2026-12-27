@@ -8,7 +8,7 @@ import { T } from './texte.js';
 import { geraetDunkel, themaSetzen, verbergenSetzen } from './thema.js';
 import { VERBORGEN } from './format.js';
 import { BAND, KONTO, SEITEN, baender, hellDunkel, indexName, kontoInhalt, kontoLabel, kontoPunkte, kopf, navigation, standListe } from './ui/rahmen.js';
-import { begriffeBeobachten, erkl, erklAn, erklWeg } from './ui/erklaerung.js';
+import { begriffeBeobachten, erkl, erklAn, erklMerken, erklWeg } from './ui/erklaerung.js';
 import { nurLesen } from './ui/sperre.js';
 import { ttWeg } from './ui/tooltip.js';
 import { abschnitt, fehlerBand, haken, knopf } from './ui/bausteine.js';
@@ -131,8 +131,8 @@ function zeichne() {
     return;
   }
   gezeichnetMit = D;
+  const neueSeite = letzteSeite !== seite + '/' + R.arg, scroll = scrollY, erklaerung = neueSeite ? null : erklMerken();
   erklWeg();
-  const neueSeite = letzteSeite !== seite + '/' + R.arg, scroll = scrollY;
   const fokus = neueSeite ? null : fokusMerken() || (fokusVerloren() ? fokusVorGeruest : null);
   fokusVorGeruest = null;
   if (!neueSeite) { box.style.minHeight = box.offsetHeight + 'px'; clearTimeout(halten); halten = setTimeout(() => box.style.removeProperty('min-height'), 3000); }
@@ -151,6 +151,7 @@ function zeichne() {
   if (zuKauf && !neueSeite) fokusZurueck(() => kaufElement(zuKauf)); else if (fokus) fokusZurueck(fokus);
   breiteTabellen();
   toastAnheften();
+  if (erklaerung) erklaerung();
   performance.mark('lotwise:gezeichnet', { detail: seite });   // je Zeichnen eine Marke: Tests zählen, wie oft gerechnet und gebaut wird
 }
 beimWechsel(zeichne);

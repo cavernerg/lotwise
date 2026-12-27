@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 import muster_server as ms
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 from tests.oberflaeche.test_ablaeufe import LOTWISE_CSV, datei
 from tests.oberflaeche.test_umsaetze import _server
 
@@ -60,13 +60,15 @@ def neu(browser, tmp_path):
 class Halt:
     """Hält die eine schreibende Anfrage an, bis der Test sie beantwortet."""
     def __init__(self, p, methode, muster):
-        self.liste = []
+        self.p, self.liste = p, []
         p.route(re.compile(".*" + muster), lambda r: self.liste.append(r) if r.request.method == methode else r.fallback())
 
     def scheitern(self):
+        unterwegs(self.p, self.liste)
         self.liste.pop().fulfill(status=409, content_type="application/json", body=json.dumps({"fehler": {"code": "konflikt", "grund": "probe", "text": "Das ging nicht."}}))
 
     def gelingen(self):
+        unterwegs(self.p, self.liste)
         self.liste.pop().fallback()
 
 
@@ -98,6 +100,7 @@ def test_sendet_einmal_und_behaelt_den_fokus(neu, fall, tastatur, breite):
     expect(k).to_have_attribute("aria-disabled", "true")
     expect(k).to_contain_text(wort)
     expect(k).to_be_focused()
+    unterwegs(p, halt.liste)
     p.wait_for_timeout(200)
     assert len(halt.liste) == 1, "doppelt gesendet"
     halt.scheitern()
@@ -109,9 +112,11 @@ def test_sendet_einmal_und_behaelt_den_fokus(neu, fall, tastatur, breite):
     expect(k).to_be_focused()
     assert k.get_attribute("aria-disabled") is None
     a, b = k.bounding_box(), band.bounding_box()
-    assert 0 <= b["y"] - (a["y"] + a["height"]) < 60, "der Fehler steht nicht beim Knopf"
+    unten = k.evaluate("k => Math.max(...[...(k.closest('td,th,li,dd') || k.parentElement).querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => b.getBoundingClientRect().bottom))")   # stehen neben ihm noch Knöpfe, auch in zweiter Reihe
+    assert a["y"] + a["height"] <= b["y"] and b["y"] - max(unten, a["y"] + a["height"]) < 60, "der Fehler steht nicht beim Knopf"
 
     zweimal(p, k, tastatur)
+    unterwegs(p, halt.liste)
     p.wait_for_timeout(200)
     assert len(halt.liste) == 1
     expect(band).to_have_count(0)

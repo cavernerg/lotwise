@@ -100,7 +100,7 @@ def test_fehler_stellt_die_wahl_zurueck_und_sagt_den_grund_daneben(seite, name):
     p = s.oeffne(adresse)
     war = p.locator(ziel).evaluate("n => n.closest('fieldset').querySelector('input:checked').id")
     p.route(re.compile(pfad), lambda r: r.fulfill(status=503, json={"fehler": {"code": "belegt", "text": "Gerade belegt."}}) if r.request.method == "PUT" else r.fallback())
-    p.locator(ziel).check(force=True)
+    p.locator(ziel).click(force=True)                            # nicht check(): Das sähe nach, ob die Wahl steht, und sie springt gleich zurück
     grund = p.locator("#seite fieldset.optionen + .fehlerband")
     expect(grund).to_be_visible()
     s.ruhig()

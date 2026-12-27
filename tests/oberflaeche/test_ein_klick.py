@@ -6,6 +6,7 @@ import re
 
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import unterwegs
 from tests.oberflaeche.fenster import KONTEN, lage
 from tests.oberflaeche.test_meldungen_seite import _menue
 
@@ -155,8 +156,8 @@ def test_ein_fehler_steht_beim_knopf(seite):
     knopf = p.locator("#kaufAuszug button", has_text=re.compile("Buchung zurücknehmen|Wird zurückgenommen"))
     knopf.click()
     knopf.click(force=True)
-    p.wait_for_function("() => document.documentElement.dataset.anfragen")
-    p.evaluate("() => new Promise(r => setTimeout(r, 100))")
+    unterwegs(p, wartend)
+    p.wait_for_timeout(100)                                                    # käme eine zweite, wäre sie jetzt da
     assert len(wartend) == 1
     wartend[0].fulfill(status=500, content_type="application/json", body='{"fehler": {"code": "intern", "text": "Interner Fehler."}}')
     expect(p.locator("#kaufAuszug .fehlerband.am-knopf")).to_contain_text("Interner Fehler.")

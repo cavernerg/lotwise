@@ -1,9 +1,11 @@
 """Jede Frageart von „Belege“ einmal, mit erfundenen Daten: Beleg, Kontoauszug oder Depotauszug, die Buchung dazu und die Frage
 mit dem kleinsten Datenumfang, den eine gespeicherte Frage haben kann. Eine Quelle für den Server-Test (Quelle und Eintrag beim Lesen), den
 Test über alle Fragearten in der Oberfläche und die Bilder. Neue Frageart: hier einen Eintrag in FAELLE ergänzen."""
+import contextlib
 import hashlib
 import json
 import sqlite3
+import time
 from pathlib import Path
 
 from tests.muster import pdf as M
@@ -561,6 +563,16 @@ def in_datei(pfad, nur=None, bilder=False) -> dict:
         con.close()
 
 
+def _nachlauf_abwarten(pfad, hoechstens=10):
+    """Nach einer Antwort entscheidet der Server die wartenden Belege im Hintergrund; er soll damit nicht in den nächsten Fall schreiben."""
+    ende = time.monotonic() + hoechstens
+    while time.monotonic() < ende:
+        with contextlib.closing(sqlite3.connect(pfad)) as con:
+            if not con.execute("SELECT 1 FROM einstellung WHERE schluessel = 'wartende_bis'").fetchone():
+                return
+        time.sleep(0.05)
+
+
 def je_fall(pfad, nur=None, bilder=True):
     """Fall für Fall (Name, ID der Frage) im Bestand eines Musterservers; vor jedem steht wieder der Ausgangsstand, damit sich die
     Buchungen der Fälle nicht gegenseitig als „schon eingetragen“ finden."""
@@ -574,7 +586,9 @@ def je_fall(pfad, nur=None, bilder=True):
             anfang.backup(con)
             con.close()
             yield name, in_datei(pfad, [name], bilder)[name]
+            _nachlauf_abwarten(pfad)
     finally:
+        _nachlauf_abwarten(pfad)
         con = sqlite3.connect(pfad)
         anfang.backup(con)
         con.close()

@@ -16,7 +16,7 @@ from lotwise.einlesen import datei_gemeinsam as g
 from lotwise.kern import regeln
 from tests import fragen_muster as F
 from tests.oberflaeche.belege_muster import bestandsbericht, datei
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, groesse
 from tests.oberflaeche.sichtbar import abgeschnitten
 from tests.oberflaeche.test_ablaeufe import eingabe_oeffnen, hochladen, papier_waehlen
 from tests.oberflaeche.test_einstellungen_klar import DOPPELT
@@ -113,14 +113,18 @@ def test_jede_frage_hat_den_vollen_aufbau(browser, muster, teil):
             p = s.oeffne(f"#/belege?t=pruefen&p={pid}")
             p.locator("#pfall #einzelheiten").wait_for(state="attached")
             s.ruhig()
-            if p.locator("#trotzdem-jetzt").count():                                    # was von selbst weitergeht, verlangt nichts
+            wartet = p.locator("#trotzdem-jetzt").count()                               # was von selbst weitergeht, verlangt nichts
+            if wartet:
                 assert p.locator("#pfall :is([data-antwort],[data-vorschlag]):visible").count() == 0, name
-                s.aufklappen("#trotzdem-jetzt")
-            p.set_viewport_size({"width": 390, "height": 844})                          # am Handy liegt die erste Antwort höchstens zwei Bildschirme tief
+            groesse(p, 390, 844)                          # am Handy liegt die erste Antwort höchstens zwei Bildschirme tief
+            if wartet:
+                s.aufklappen("#trotzdem-jetzt")          # mit der neuen Breite zeichnet die Seite neu, und der Kasten ist wieder zu
             tief = p.locator("#pfall :is([data-antwort],[data-vorschlag],.fr-leise .knopf):visible").first.evaluate("n => n.getBoundingClientRect().top + scrollY")
             if tief > 2 * 844:
                 maengel.append(f"{name}: erste Antwort am Handy erst bei {tief:.0f} px")
-            p.set_viewport_size({"width": 1440, "height": 900})
+            groesse(p, 1440, 900)
+            if wartet:
+                s.aufklappen("#trotzdem-jetzt")
             if p.locator("#pfall .andere-angaben").count():
                 s.aufklappen("#pfall .andere-angaben")
             for wahl in p.locator("#pfall input[name=was-war-es]").all()[:1]:
@@ -294,6 +298,7 @@ def test_zuordnen_ist_eine_auswahl_mit_allem_was_die_buchungen_unterscheidet(bro
         expect(fall.locator(".knopf.haupt")).to_have_text(["Ja, Beleg hochladen"])
         s.foto("frage-zuordnen")
         zeilen.first.click()
+        expect(zeilen.first.locator("input")).to_be_checked()
         assert zeilen.first.locator("input").evaluate(flaeche) != leer == zeilen.nth(1).locator("input").evaluate(flaeche)
         expect(zu).to_be_enabled()
         expect(zu).to_have_text(re.compile(r"^Dem Kauf vom 10\.03\.2026 zuordnen, 134,50\s€ bleiben$"))
@@ -681,7 +686,7 @@ def test_der_betrag_auf_einem_knopf_gilt_nach_dem_klick(browser, muster, teil):
                 soll = [int(re.sub(r"\D", "", b)) for b in BETRAG.findall(texte[mit[nr]])]
                 ziel = kn.nth(mit[nr])
                 try:
-                    with p.expect_response(lambda r: re.search(r"/api/pruefliste/\d+$", r.url) and r.request.method == "POST", timeout=8000) as a:
+                    with p.expect_response(lambda r: re.search(r"/api/pruefliste/\d+$", r.url) and r.request.method == "POST") as a:
                         ziel.click()
                 except TimeoutError:                                                           # öffnet erst ein Fenster oder Feld: dann endet er auf „…“
                     falsch.append(f"{name}: „{texte[mit[nr]]}“ sendet nichts")

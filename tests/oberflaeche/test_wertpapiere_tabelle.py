@@ -5,6 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import groesse
 from tests.oberflaeche.test_kauf_im_blatt import cent
 
 WELT = "ZZ00WELT0001"
@@ -17,7 +18,7 @@ def zeile(p, name):
 def test_spalten_und_zeile_je_papier(seite):
     s = seite()
     p = s.oeffne("#/kaeufe")
-    p.set_viewport_size({"width": 1280, "height": 800})
+    groesse(p, 1280, 800)
     kopf = [t.strip() for t in p.locator("#seite thead th").all_inner_texts()]
     assert len(kopf) == 7 and "Papier" in kopf[0], kopf
     for i, name in enumerate(("Kaufpreis", "Erhalten und gezahlt", "Wert heute", "Gewinn", "Rendite im", "Gegenüber Index"), 1):

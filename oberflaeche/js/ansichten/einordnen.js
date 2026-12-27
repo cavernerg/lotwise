@@ -18,7 +18,7 @@ import { sendeKnopf } from '../ui/senden.js';
 import { beanstanden, fuss, oeffnen, vomServer, warten, zusammenfassung } from '../ui/maske.js';
 import { felderText, fehlerText, toast } from '../ui/meldung.js';
 import { formDialog, neuLaden, rueckfrage } from './aktionen.js';
-import { geldEl, kontoText, langText, mitPartei, textSichtbar, trancheVon, vorgangText } from './umsaetze.js';
+import { geldEl, kontoText, langText, mitPartei, mitUmbruch, textSichtbar, trancheVon, vorgangText } from './umsaetze.js';
 
 const ARTEN = Object.entries(T.umsaetze.art);
 const artName = a => T.umsaetze.art[a] || a;
@@ -141,7 +141,7 @@ async function vorschlaegeDialog(k) {
   ersetze(liste, zeilen.map(z => {
     z.an.onchange = zaehle;
     const b = z.b, text = b.text !== b.vorgang ? b.text : null, offen = textSichtbar(b);
-    return el('li', { 'data-id': String(b.id) }, z.an, el('div', { class: 'ums-vor-text' }, el('label', { for: z.an.id }, el('b', null, vorgangText(b)), ' ', geldEl(b.betrag, b.waehrung),
+    return el('li', { 'data-id': String(b.id) }, z.an, el('div', { class: 'ums-vor-text' }, el('label', { for: z.an.id }, el('b', null, mitUmbruch(vorgangText(b))), ' ', geldEl(b.betrag, b.waehrung),
       el('span', { class: 'sub' }, datum(b.buchungstag), offen ? b.gegenpartei && !mitPartei(b) ? ', ' + b.gegenpartei : '' : b.gegenpartei || text ? ', ' + T.umsaetze.textVerborgen : '')),
       offen && text ? langText(text) : null,
       b.bestaetigt_als ? el('span', { class: 'sub' }, T.einordnen.frueher(artName(b.bestaetigt_als))) : null), z.art);

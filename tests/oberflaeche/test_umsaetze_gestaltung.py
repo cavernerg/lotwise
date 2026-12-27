@@ -77,7 +77,12 @@ def test_lange_texte_bleiben_in_ihrer_zeile(neu, breite, schema):
     s.foto("ums-lang")
     _vorschlaege(p)
     assert p.evaluate(SCHIEF, "#formular") == []
-    assert max(b.bounding_box()["height"] for b in p.locator("#formular .ums-vor li").all()) < 260    # lange Texte eingeklappt
+    lange = p.locator("#formular .ums-vor li:has(details)")
+    zu = [z.bounding_box()["height"] for z in lange.all()]
+    p.locator("#formular .ums-vor details").evaluate_all("l => l.forEach(d => { d.open = true; })")
+    offen = [z.bounding_box()["height"] for z in lange.all()]
+    p.locator("#formular .ums-vor details").evaluate_all("l => l.forEach(d => { d.open = false; })")
+    assert zu and all(a < b for a, b in zip(zu, offen)), (zu, offen)                                  # lange Texte eingeklappt
     s.foto("ums-lang-sammel", ganz=False)
     p.keyboard.press("Escape")
     p = s.oeffne("#/umsaetze?uf=a%3Dkonten")
@@ -167,10 +172,10 @@ def test_filter_nehmen_nur_lesbares(neu):
     p = _umsaetze(s)
     s.aufklappen("#umsMehr")
     p.locator("#umsVon").focus()                                             # Datum tippen: das halbe Jahr „0002“ lädt nichts neu
-    p.keyboard.type("01032026", delay=60)
-    expect(p.locator("#umsVon")).to_have_value("2026-03-01")
+    p.keyboard.type("01012026", delay=60)                                    # Tag und Monat gleich: Ob ein Browser zuerst den Tag erwartet, ist hier egal
+    expect(p.locator("#umsVon")).to_have_value("2026-01-01")
     s.ruhig()
-    assert "2026-03-01" in p.url
+    assert "2026-01-01" in p.url
     p = s.oeffne("#/umsaetze?uf=von%3D2026-04-01%26bis%3D2025-04-01")
     expect(p.locator("#umsInhalt")).to_contain_text("Der Anfang liegt nach dem Ende")
     p.locator("#umsInhalt").get_by_role("button", name="Filter zurücksetzen").click()

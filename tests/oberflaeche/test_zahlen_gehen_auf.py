@@ -103,10 +103,12 @@ def test_kaeufe_eines_papiers_nach_jeder_spalte(seite, breite):
             werte = betraege(p, "table.pa-kaeufe > tbody", sp)
             assert werte == sorted(werte, reverse=richtung == "descending"), (name, werte)
     kopf.get_by_role("button", name=re.compile("^Rendite gesamt")).click()
+    expect(kopf.locator("th[aria-sort=descending]")).to_contain_text("Rendite gesamt")
     zahl = lambda t: float(re.search(r"([+−]?)([\d.]+(,\d)?)", t)[0].replace(".", "").replace(",", ".").replace("−", "-"))
     werte = [zahl(t) for t in tab.locator("tbody [data-sp=gewinn] .sub").all_inner_texts()]
     assert werte == sorted(werte, reverse=True)
     kopf.get_by_role("button", name=re.compile("^Gegenüber Index")).click()
+    expect(kopf.locator("th[aria-sort=descending]")).to_contain_text("Gegenüber Index")
     werte = [zahl(t) * (-1 if "weniger" in t else 1) for t in tab.locator("tbody [data-sp=idx]").all_inner_texts() if "€" in t]
     assert len(werte) >= 5 and werte == sorted(werte, reverse=True)
     expect(tab.locator("tfoot [data-sp=idx]")).to_contain_text("€")
@@ -127,6 +129,7 @@ def test_wertpapiere_nach_rendite_gesamt(seite):
     expect(p.locator("#seite th[aria-sort=descending]")).to_contain_text("Rendite gesamt")
     p.locator("#seite tbody input[type=checkbox]").first.check()
     p.locator("#seite tbody input[type=checkbox]").nth(1).check()
+    s.ruhig()
     preise = betraege(p, "#seite table.wp-tabelle > tbody", "einsatz")[:2]
     leiste = p.locator(".auswahl").inner_text()
     euro = int(re.search(r"Kaufpreis ([\d.]+) €", leiste)[1].replace(".", ""))

@@ -54,7 +54,7 @@ async function laden(box) {
       el('div', { class: 'knopfreihe' }, knopf(konto.lokal ? T.konto.pwAendern : T.konto.pwSetzenEigen, { onclick: () => passwortDialog(konto.lokal), 'data-schreibt': '' }),
         !verkn.length && sso ? erklAn(knopf(T.konto.ssoVerknuepfen(sso.name), { 'data-schreibt': '', onclick: () => verbindenDialog(sso.name, konto.lokal) }), T.konto.ssoMoeglich(sso.name)) : null,
         erklAn(sendeKnopf(T.konto.abmelden, T.wartet.abmelden, abmelden, { 'data-schreibt': null }), T.konto.abmeldenText))),
-    abschnitt('h-geraete', T.konto.sitzungen, null, el('table', { class: 't schmal', 'aria-labelledby': 'h-geraete' },
+    abschnitt('h-geraete', T.konto.sitzungen, null, el('table', { class: 't schmal geraete', 'aria-labelledby': 'h-geraete' },
       el('thead', null, el('tr', null, el('th', { scope: 'col' }, T.konto.geraetSp), el('th', { scope: 'col', class: 'nb' }, T.konto.anmeldung), el('th', { scope: 'col' }, T.konto.sp.zuletzt), el('th', { scope: 'col' }, el('span', { class: 'vh' }, T.konto.sp.aktion)))),
       el('tbody', null, sitzungen.map(s => el('tr', null, el('th', { scope: 'row' }, geraet(s.geraet), s.aktuell ? el('span', { class: 'sub' }, T.konto.dieses) : null),
         el('td', { class: 'nb' }, T.konto.art[s.art] || s.art, el('span', { class: 'sub' }, T.konto.seit(zeitpunkt(s.angelegt)))), el('td', null, schmal() ? T.konto.zuletztAm(zeitpunkt(s.zuletzt)) : zeitpunkt(s.zuletzt)),

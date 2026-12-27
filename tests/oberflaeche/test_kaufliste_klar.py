@@ -47,6 +47,7 @@ def test_erste_spalte_hat_einen_namen(seite, adresse):
     expect(p.locator("#seite table:has([data-sp=gewinn]) thead th[scope=col]:not(.wahl):not(.n) button")).to_have_count(1)
     if adresse.endswith("kauf"):          # nach dem Tag sortieren geht weiter, über die Leiste
         p.get_by_label("Sortieren", exact=True).select_option(label="Nach Kaufdatum")
+        s.ruhig()                         # die neue Reihenfolge steht erst nach dem Wechsel der Adresse da
         tage = [re.search(r"(\d\d)\.(\d\d)\.(\d{4})", t).group(3, 2, 1) for t in p.locator("#seite tbody tr:not(.offen-z) th .sub").all_inner_texts()]
         assert tage == sorted(tage, reverse=True) and len(tage) > 20
     s.sauber()

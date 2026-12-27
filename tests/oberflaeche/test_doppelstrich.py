@@ -149,6 +149,7 @@ def _erklaert(p, x, satz):
     blase = p.locator("#erkl-blase")
     for auf in (x.hover, x.focus, x.tap if p.viewport_size["width"] < 500 else x.click):
         auf()
+        expect(blase).to_be_visible()                                            # verborgen trägt sie noch den Satz vom vorigen Wort
         expect(blase).to_have_text(satz)
         p.keyboard.press("Escape")
         expect(blase).to_be_hidden()

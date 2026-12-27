@@ -268,11 +268,13 @@ async function belegZeigen(b) {
 
 // Notiz des Nutzers: bei „verbergen“ wie ein privater Text
 const notizEl = b => b.notiz ? el('span', { class: 'sub ums-notiz' }, VERBORGEN.an ? T.umsaetze.notizVerborgen : T.einordnen.notizZeile(b.notiz)) : null;
+// Text der Bank mit Schrägstrichen („ZINSEN/DIVIDENDEN“): Hinter jedem darf die Zeile umbrechen, sonst bricht am Handy ein Wort mittendrin
+export const mitUmbruch = t => String(t).split(/(?<=\/)/).flatMap((x, i) => i ? [el('wbr'), x] : [x]);
 // Langer Text: der Anfang, aufklappbar und wieder zuklappbar
-export const langText = t => t.length > 80 ? el('details', { class: 'auf ums-text' }, el('summary', null, el('span', { class: 'ums-anfang' }, t.slice(0, 78) + '…'), el('span', { class: 'ums-weniger' }, T.zeigen.weniger)), el('span', null, t))
-  : el('span', { class: 'sub' }, t);
+export const langText = t => t.length > 80 ? el('details', { class: 'auf ums-text' }, el('summary', null, el('span', { class: 'ums-anfang' }, mitUmbruch(t.slice(0, 78) + '…')), el('span', { class: 'ums-weniger' }, T.zeigen.weniger)), el('span', null, mitUmbruch(t)))
+  : el('span', { class: 'sub' }, mitUmbruch(t));
 function textZelle(b) {
-  const teile = [el('b', { class: 'ums-vorgang' }, vorgangText(b))];
+  const teile = [el('b', { class: 'ums-vorgang' }, mitUmbruch(vorgangText(b)))];
   if (!textSichtbar(b)) { if (b.text || b.gegenpartei) teile.push(el('span', { class: 'sub ums-verborgen' }, T.umsaetze.textVerborgen)); return teile; }
   if (b.gegenpartei && !mitPartei(b)) teile.push(el('span', { class: 'sub' }, T.umsaetze.gegenpartei(b.gegenpartei)));
   if (b.text && b.text !== b.vorgang) {

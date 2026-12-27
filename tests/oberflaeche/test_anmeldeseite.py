@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 from tests.oberflaeche.test_konto_echt import PW, echter_server  # noqa: F401
 
 OBERFLAECHE = Path(__file__).parents[2] / "oberflaeche"
@@ -111,6 +111,8 @@ def test_was_fehlt_steht_am_feld(echter_server, browser):  # noqa: F811
         expect(k).to_be_focused()
         assert k.is_enabled() is False and k.get_attribute("disabled") is None      # nur aria-disabled
         k.click(force=True)
+        unterwegs(p, halt)
+        p.wait_for_timeout(100)                                                    # käme eine zweite, wäre sie jetzt da
         assert len(halt) == 1
         halt[0].continue_()
         p.wait_for_url(basis + "/")

@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 import muster_server as ms
 from tests.muster import pdf as M
 from tests.oberflaeche.belege_muster import datei
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, groesse
 from tests.oberflaeche import zwei_depots as Z
 from tests.oberflaeche.sichtbar import abgeschnitten
 from tests.oberflaeche.test_selbst_gebucht import SPITZE
@@ -110,12 +110,12 @@ def test_alle_arten_stehen_gleich_da(browser, tmp_path, breite, schema):
         p.locator(".fr-erledigt-l").scroll_into_view_if_needed()
         s.foto("von-selbst-liste", ganz=False)
         if breite == 390:
-            p.set_viewport_size({"width": 320, "height": 700})
+            groesse(p, 320, 700)
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             s.breite = 320
             s.foto("von-selbst-liste", ganz=False)
             s.breite = 390
-            p.set_viewport_size({"width": 390, "height": 844})
+            groesse(p, 390, 844)
         # mit der Tastatur: vom Wort zum Knopf, das Fenster auf und wieder zu
         papier = zeilen.filter(has_text=TITEL["papier"])
         papier.locator(".wort").focus()

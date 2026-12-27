@@ -6,6 +6,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import groesse, unterwegs
 from tests.oberflaeche.test_eingabefenster import text_maengel
 from tests.oberflaeche.test_einordnen import neu  # noqa: F401  (Fixture: Bankkonto mit Vorschlägen)
 
@@ -117,6 +118,7 @@ def test_schliessen_waehrend_des_laufs(seite):
     dlg.get_by_role("button", name="Abbrechen", exact=True).click()
     dlg.get_by_role("button", name="Anhalten und schließen").click()
     expect(dlg).to_contain_text("Hält nach dem laufenden Paket an")
+    unterwegs(p, halten)
     halten[0].fulfill(json={"ergebnisse": [{"id": 20 + i, "ok": True} for i in range(3)]})
     expect(p.locator("#formular[open]")).to_have_count(0)
     s.sauber()
@@ -139,7 +141,7 @@ def test_jedes_sammelfenster_ist_kurz_und_beschriftet(seite):
     s = seite()
     maengel = {}
     for name in FENSTER:
-        s.page.set_viewport_size({"width": 1440, "height": 900})
+        groesse(s.page, 1440, 900)
         p, dlg, *_ = _oeffnen(s, name)
         dlg.get_by_role("checkbox", name="Alle auswählen", exact=True).wait_for()
         s.ruhig()
@@ -161,7 +163,7 @@ def test_am_handy_hat_jeder_wert_sein_wort(seite, breite):
         for feld in dlg.locator("table.papiere tbody .feld").all()[:4]:
             assert feld.evaluate("n => /^\"/.test(getComputedStyle(n.closest('td'), '::before').content)"), name
         a, b = (dlg.locator(".fuss button:visible").nth(i).bounding_box() for i in (0, 1))
-        assert abs(a["y"] - b["y"]) < 2 or (a["x"] == b["x"] and a["width"] == b["width"]), (name, a, b)
+        assert abs(a["y"] + a["height"] / 2 - b["y"] - b["height"] / 2) < 2 or (a["x"] == b["x"] and a["width"] == b["width"]), (name, a, b)
         assert dlg.evaluate("d => d.scrollWidth <= d.clientWidth"), name
     s.sauber(erlaubt=("404",))
 

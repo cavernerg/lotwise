@@ -105,7 +105,7 @@ again. The most important ones:
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Address you type into the browser, e.g. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port on your computer; change `LOTWISE_BASIS_URL` with it, or signing in fails |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Time zone for the nightly jobs |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.2.0` pins a version |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.2.1` pins a version |
 | `LOTWISE_KI` | `an` | `aus` removes the access for AI programs from this server |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Address of the source code you run; only change it if you modify Lotwise (see [Licence](#licence)) |
 

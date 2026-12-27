@@ -10,7 +10,7 @@ from lotwise import db
 from lotwise.kurse.tag import lauf
 from lotwise.web.schutz import Nutzer
 from tests.attrappe_tagesquelle import Tagesquelle
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, groesse
 from tests.oberflaeche.test_meldungen_seite import _dienst, meldeserver
 
 NAMEN = {"depots": "Depots", "papiere": "Papiere & Kurse", "berechnung": "Berechnung", "benachrichtigungen": "Benachrichtigungen", "daten": "Daten", "mcp": "MCP",
@@ -169,7 +169,7 @@ def test_am_handy_erst_die_liste_dann_der_bereich(seite):
     p.get_by_role("link", name="Alle Einstellungen").click()                                    # ein Tippen zurück
     expect(p).to_have_url(re.compile(r"#/einstellungen$"))
     expect(punkte).to_have_count(8)
-    p.set_viewport_size({"width": 1440, "height": 900})                                         # breiter gezogen: Reiter, der erste
+    groesse(p, 1440, 900)                                         # breiter gezogen: Reiter, der erste
     expect(p.locator(".es-reiter a[aria-current=page]")).to_have_text("Depots")
     s.breite = 1440
     s.sauber()

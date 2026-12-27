@@ -108,9 +108,9 @@ def test_jede_suche_ohne_treffer_zeigt_den_weg_zurueck(voll, breite):
         durchsucht.add(name)
         zeilen = p.locator("#seite tbody tr").count()
         feld.fill("xyzzy")
-        p.wait_for_timeout(400)                                                     # die Suche wartet auf das Ende des Tippens
-        s.ruhig()
         t = p.locator(LAGE.format("treffer") + ":visible")
+        expect(t, name).to_have_count(1)                                            # die Suche wartet auf das Ende des Tippens
+        s.ruhig()
         wege = p.locator("#seite button:visible").filter(has_text=WEGE).all_inner_texts()
         if t.count() != 1 or wege != ["Suche leeren"] or koepfe_ohne_zeilen(p) or feld.input_value() != "xyzzy" or t.locator("h2, h3").count():
             falsch.append((name, t.all_inner_texts(), wege, koepfe_ohne_zeilen(p)))

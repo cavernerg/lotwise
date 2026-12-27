@@ -83,7 +83,8 @@ def test_fehlender_zugang_bietet_den_beleg_und_nennt_was_freiwillig_ist(fall, na
         expect(erster).to_have_text(re.compile(r"^Eingang von 40 Stück am 30\.06\.2026 mit [\d.]+,\d\d" + E + r" \(Tag und Preis geschätzt\) eintragen$"))
         vorher = erster.inner_text()
         f.locator("[data-vorschlag='0']").locator("xpath=ancestor::*[contains(@class,'vorschlag')][1]").locator("input[name=stueck]").fill("20")
-        assert erster.inner_text() != vorher and "20 Stück" in erster.inner_text()
+        expect(erster).to_contain_text("20 Stück")
+        assert erster.inner_text() != vorher
         expect(f.locator("[data-vorschlag='1']")).to_be_disabled()                 # der eigene Kaufpreis: daneben steht schon der Börsenwert
         expect(f.locator(".vorschlag").nth(1)).to_contain_text("Trag zuerst den Kaufpreis ein.")
     else:

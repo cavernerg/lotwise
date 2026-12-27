@@ -103,7 +103,7 @@ Einstellungen gehören in eine Datei `.env` neben `compose.yml` (je Zeile `NAME=
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Adresse, die du im Browser eintippst, z. B. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port auf deinem Rechner; `LOTWISE_BASIS_URL` mit ändern, sonst scheitert die Anmeldung |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Zeitzone für die nächtlichen Arbeiten |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.2.0` legt eine Version fest |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.2.1` legt eine Version fest |
 | `LOTWISE_KI` | `an` | `aus` schaltet den Zugang für KI-Programme auf diesem Server ganz ab |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Adresse des Quellcodes, den du betreibst; nur ändern, wenn du Lotwise veränderst (siehe [Lizenz](#lizenz)) |
 

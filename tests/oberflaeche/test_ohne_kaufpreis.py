@@ -152,6 +152,7 @@ def test_betraege_verborgen(neu):
     s = neu()
     p = s.oeffne("#/uebersicht")
     p.locator("#verbergenBtn").click()
+    s.ruhig()
     text = p.locator("#seite").inner_text()
     assert not re.search(r"\d[\d.]* (€|Stück)", text), text
     expect(p.locator(HINWEIS)).to_contain_text("••••• Stück Ohne AG")

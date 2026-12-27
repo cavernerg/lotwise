@@ -5,6 +5,7 @@ import pytest
 from playwright.sync_api import expect
 
 from lotwise.lesen import kind
+from tests.oberflaeche.conftest import unterwegs
 
 
 def test_ersatz_statt_bild(seite_konto, monkeypatch):
@@ -29,7 +30,7 @@ def test_konsolenfehler_nennt_adresse_und_status(seite):
     s = seite()
     p = s.oeffne("#/belege")
     p.evaluate("fetch('/api/dokumente/999999').then(r => r.status)")
-    p.wait_for_timeout(200)
+    unterwegs(p, s.fehler)                                                  # die Meldung des Browsers kommt nach der Antwort
     with pytest.raises(AssertionError, match=r"status of 404 .*\[/api/dokumente/999999\]"):
         s.sauber()
 

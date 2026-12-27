@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 import muster_server as ms
 from lotwise.einlesen import konto
 from tests.oberflaeche import zwei_depots as Z
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, groesse
 from tests.oberflaeche.test_zwei_depots_echt import _gebucht, _laden
 
 pytestmark = pytest.mark.frist(600)
@@ -56,9 +56,9 @@ def test_vom_hochladen_zur_buchung_und_zurueck_zur_frage(s):
     _ohne_rollen(s)
     s.foto("selbst-erledigt", ganz=False)
     if s.breite < 500:
-        p.set_viewport_size({"width": 320, "height": 700})
+        groesse(p, 320, 700)
         _ohne_rollen(s)
-        p.set_viewport_size({"width": 390, "height": 844})
+        groesse(p, 390, 844)
     else:
         p.locator("#verbergenBtn").click()
         expect(eintraege.locator("b")).to_have_text("Barausgleich gebucht")
@@ -140,13 +140,13 @@ def test_zeile_wartet_auf_den_hochgeladenen_beleg(s):
         p.emulate_media(color_scheme=schema)
         s.schema = schema
         for b in (breite, 320) if breite == 390 else (breite,):
-            p.set_viewport_size({"width": b, "height": hoehe})
+            groesse(p, b, hoehe)
             s.breite = b
             _aufklappen(p)
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             s.foto("wartet-gruppe", ganz=False)
     p.emulate_media(color_scheme="light")
-    p.set_viewport_size({"width": breite, "height": hoehe})
+    groesse(p, breite, hoehe)
     s.schema, s.breite = "light", breite
     p.reload()
     s.ruhig()

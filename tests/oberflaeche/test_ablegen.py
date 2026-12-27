@@ -8,6 +8,8 @@ from playwright.sync_api import expect
 import muster_server as ms
 from tests.oberflaeche.conftest import Seite
 
+BILD = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="80"/>'
+
 
 def _fragen(env, n):
     con = sqlite3.connect(ms.datenbank(env))
@@ -45,6 +47,7 @@ def test_schreiben_gesammelt_ablegen(browser, tmp_path):
                 expect(z.locator("td.p-name")).to_contain_text(".pdf")
                 expect(z).to_contain_text(re.compile(r"\d\d\.\d\d\.\d{4}"))
                 expect(z.get_by_role("link", name=re.compile("In neuem Tab öffnen"))).to_have_attribute("href", re.compile(r"/api/dokumente/\d+/datei"))
+            p.route(re.compile(r".*/seite/1\.png"), lambda r: r.fulfill(content_type="image/svg+xml", body=BILD))   # zu diesen Musterdaten gibt es keins
             dlg.get_by_role("button", name="Hier zeigen").first.click()
             expect(dlg.locator("img.ablegen-bild")).to_have_count(1)
             dlg.get_by_role("checkbox", name="Alle auswählen").check()

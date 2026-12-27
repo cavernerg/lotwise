@@ -431,13 +431,14 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   /* Was den Fokus bekommt, liegt nie unter Kopf oder Leiste. Nicht als scroll-padding: das verschöbe auch den Ankerpunkt beim Nachladen */
   #seite :is(a,button,input,select,textarea,summary,[tabindex]),#seite :is(.wp-auszug,.pa-kaeufe>tbody>tr,.pa-frei,.pfall){scroll-margin:72px 0 calc(72px + env(safe-area-inset-bottom))}
   .mobilkopf{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:30;background:var(--durchschlag);padding:8px 8px 8px 16px;margin:0 -16px}
-  .mobilkopf .marke{font-size:19px;gap:6px;min-width:0;flex-wrap:nowrap}
+  .mobilkopf .marke{font-size:19px;gap:6px;flex:none;flex-wrap:nowrap}
   .mobilkopf .marke>a{min-height:44px}
-  .mobilkopf .r{margin-left:auto;display:flex;gap:4px}
+  .mobilkopf .r{margin-left:auto;display:flex;gap:4px;min-width:0}
   .mobilkopf .knopf:not(.sym){padding-inline:12px}
+  .mobilkopf .knopf.haupt{min-width:44px;height:44px;padding-block:11px;flex-wrap:wrap;align-content:flex-start;row-gap:20px;overflow:hidden}   /* reicht der Platz nicht für das Wort, bleibt das Plus: Der Kopf wird nie höher */
   .baender:not(:empty){margin:0 -16px;padding:12px 16px}
-  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--durchschlag);padding:0 0 env(safe-area-inset-bottom)}
-  .tabbar a{display:flex;align-items:center;justify-content:center;gap:4px;min-height:54px;font-size:var(--g6);color:var(--tinte-2);text-decoration:none}
+  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--durchschlag);padding:0 0 env(safe-area-inset-bottom)}
+  .tabbar a{display:flex;align-items:center;justify-content:center;gap:4px;min-height:54px;padding-inline:2px;font-size:var(--g6);color:var(--tinte-2);text-decoration:none}
   .tabbar a[aria-current="page"]{background:var(--blatt);color:var(--tinte);font-weight:600;border-radius:0 0 6px 6px}
   .seitenkopf{margin:16px 0}
   .le-seite{padding-top:16px}
@@ -448,8 +449,11 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .kopf-rechts>.zeitraum{flex:1 1 100%}
   .seitenkopf .segment{width:100%}
   .segment>*{flex:1 1 auto;min-width:0}
+  .segment>button{flex-shrink:0}                          /* wird es eng, gibt das Auswahlfeld nach, nicht das Wort im Knopf */
   .segment button,.segment select,.pillen button,.pillen select{min-height:42px;padding-inline:8px}
-  .segment select{text-overflow:ellipsis}
+  .segment button{padding-inline:6px}
+  .import-bereich>.satz{line-height:1.7}                  /* drei Verweise in einem Satz: auch untereinander je 24 px */
+  .segment select{text-overflow:ellipsis;padding-inline:3px}
   .pillen:not(.segment){overflow-x:auto;scrollbar-width:none}
   .knopf,.feld{min-height:44px}
   input.feld,select.feld,textarea.feld{font-size:16px}
@@ -458,11 +462,13 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .werkzeug>.suche{flex:1 1 200px;width:auto}
   .ums-werkzeug>.suche{flex-basis:120px}
   :is(.erkl>.wort,.r.wort){position:relative;display:inline-block}
-  :is(.erkl>.wort,.r.wort)::after{content:"";position:absolute;inset:-14px -4px}   /* Tippfläche 44 px, das Wort bleibt klein */
-  .r.wort::after{right:0}                                 /* Zahlen stehen am rechten Rand: 4 px mehr machten die Tabelle breiter als ihren Platz */
+  :is(.erkl>.wort,.r.wort)::after{content:"";position:absolute;inset:-14px 0 -14px -4px}   /* Tippfläche 44 px, das Wort bleibt klein; rechts nichts dazu: am Rand der Zeile machte es sie breiter als ihren Platz */
+  .ub-titel .wort::after{z-index:-1;bottom:0}                      /* bricht die Zeile um, liegt keine Tippfläche über dem Wort darüber */
   .ub-wert>.r.wort::after{content:none}                  /* die große Zahl ist selbst hoch genug und läge sonst über den Wörtern darüber */
   /* Verweise, die allein stehen (eigene Zeile oder Zelle): Tippfläche 44 px, die Schrift bleibt, wie sie ist */
   #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a){position:relative;z-index:1;display:inline-block}
+  /* Verweise mitten im Satz: 24 px und mehr, die Zeile bleibt so hoch, wie sie ist */
+  #seite :is(p,.block,.unter)>a:not([class],.pa-hinweis a,.ub-satz a,.dv-ohne a,.fr-zurueck a,.fr-erledigt a){position:relative;z-index:1;padding-block:4px}
   .pliste .fr-zuerst{min-height:44px;padding-top:12px}
   #seite .re .sub a{position:relative;display:inline-block}
   #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a)::after{content:"";position:absolute;inset:-14px 0}
@@ -514,14 +520,19 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 }
 @media (max-width:389px){
   .mobilkopf .wort-lang{display:none}                     /* so passt „Beispiel“ neben den Namen; reicht es nicht, steht es darunter */
-  .mobilkopf .marke{flex-wrap:wrap;row-gap:0}
+  .mobilkopf .marke{flex:0 1 auto;min-width:0;flex-wrap:wrap;row-gap:0}
 }
 @media (max-width:359px){
   .formular :is(.zwei,.hz-felder){grid-template-columns:minmax(0,1fr)}   /* zu zweit blieben Namen und Platzhalter abgeschnitten */
-  .segment :is(button,select){font-size:var(--g6);padding-inline:4px}
+  .segment :is(button,select){font-size:var(--g6);padding-inline:3px}
+  h1{font-size:24px}                                    /* „Benachrichtigungen“ bricht auch in breiter Schrift nicht mitten im Wort um */
+  .formular .fuss .knopf{padding-inline:8px}
+  .formular .fuss .knopf.leise{padding-inline:2px}
+  .t.dv-zuletzt.schmal>tbody>tr,.t.geraete.schmal>tbody>tr{grid-template-columns:minmax(45%,1fr) auto}   /* der Name behält Platz für sein längstes Wort */
+  .t.dv-zuletzt.schmal>tbody>tr>.dv-netto{white-space:normal}
   .tabbar{grid-template-columns:repeat(5,auto)}        /* gleich viel Luft um jedes Wort, nicht gleich breite Felder */
   .tabbar a{position:relative;letter-spacing:-.2px}
-  .tabbar .zahl{position:absolute;top:2px;left:50%;margin-left:10px;min-width:16px;padding-inline:3px;line-height:16px}   /* über dem Wort: daneben stieße sie an */
+  .tabbar .zahl{position:absolute;top:2px;left:50%;margin-left:4px;min-width:16px;padding-inline:3px;line-height:16px}   /* über dem Wort: daneben stieße sie an */
 }
 @media (max-width:760px),(pointer:coarse){.knopf{white-space:normal}}
 @media (pointer:coarse){
@@ -537,7 +548,7 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 /* ═════ ÜBERSICHT, LEERES KONTO ═════ */
 /* Übersicht: der Wert und sein Strich */
 .ub-stand-wert{margin-bottom:24px}
-.ub-titel{margin:0;color:var(--tinte-2)}
+.ub-titel{margin:0;color:var(--tinte-2);position:relative;z-index:1}   /* über der großen Zahl: In manchen Schriften ragen deren Zeichen oben über ihre Zeile hinaus */
 .ub-wert{margin:0;font:600 var(--g1)/1.1 var(--z);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ub-wert>.r{display:inline-block;padding-bottom:6px}
 .ub-wert small{font-size:var(--g2);font-weight:400;letter-spacing:0}
@@ -1229,6 +1240,7 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
   .es-inhalt .imp.t.schmal>tbody>tr>td.imp-stk{grid-area:s;text-align:right}
   .es-inhalt .imp.t.schmal>tbody>tr>td.imp-betrag{grid-area:b;text-align:right}
 }
+@media (max-width:359px){.es-inhalt .imp.t.schmal>tbody>tr{grid-template-areas:"w e z" "w a a" "w p p" "w t s" "w b b"} .es-inhalt .imp.t.schmal>tbody>tr>td.imp-betrag{justify-self:end}}   /* neben dem Betrag bliebe dem Namen zu wenig Platz */
 .bn-liste,.es-inhalt .verlauf{list-style:none;margin:0 0 var(--a4);padding:0}
 .bn-liste li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a3);align-items:center;padding:10px 12px}
 .bn-liste li:nth-child(odd){background:var(--durchschlag)}

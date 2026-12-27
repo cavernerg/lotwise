@@ -2,6 +2,8 @@
 und jeden Vorfahren, der abschneidet oder in sich schiebt. Ein Vergleich mit dem Rahmen des Fensters genügt nicht, denn ein
 Rollbereich darin ist schmaler und verdeckt, was über seinen Rand ragt; auch scrollWidth des Fensters bleibt dann klein."""
 
+from tests.oberflaeche.conftest import groesse
+
 BREITEN = (390, 320)
 # Hier schiebt man mit Absicht waagerecht; alles andere muss ohne Schieben zu lesen sein
 SCHIEBT = {
@@ -39,8 +41,7 @@ def abgeschnitten(p, breiten=BREITEN):
     vorher, aus = p.viewport_size, []
     for b in breiten:
         if p.viewport_size["width"] != b:
-            p.set_viewport_size({"width": b, "height": vorher["height"]})
-        p.evaluate("() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))")
+            groesse(p, b, vorher["height"])
         aus += [f"{b} px: {t}" for t in p.evaluate(ABGESCHNITTEN, [b, ",".join(SCHIEBT)])]
-    p.set_viewport_size(vorher)
+    groesse(p, vorher["width"], vorher["height"])
     return aus

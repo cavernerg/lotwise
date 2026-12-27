@@ -3,7 +3,6 @@ setzt den Fokus auf die Seitenüberschrift; er verdeckt weder Leiste noch Meldun
 import pytest
 from playwright.sync_api import expect
 
-pytestmark = pytest.mark.oberflaeche
 LANG = ["#/kaeufe?g=kauf", "#/belege?t=alle", "#/einstellungen/papiere"]
 
 
@@ -17,11 +16,7 @@ def _scrolle(p, anteil):
 
 
 def _oben(p):
-    for _ in range(100):                                                         # wait_for_function verbietet die CSP der App
-        if p.evaluate("scrollY") == 0:
-            break
-        p.wait_for_timeout(50)
-    assert p.evaluate("scrollY") == 0
+    p.wait_for_function("() => scrollY === 0")
     expect(p.locator("#seite h1")).to_be_focused()
 
 

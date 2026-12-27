@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 from tests.oberflaeche.test_konto_echt import PW, PW2, echter_server  # noqa: F401 (Fixture)
 from tests.oberflaeche.test_sichere_vorschlaege import _szenario
 from tests.oberflaeche.test_zwei_depots_echt import zwei  # noqa: F401 (Fixture)
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 
 
 def test_sprunglink_fuehrt_zum_inhalt(seite):
@@ -71,6 +71,7 @@ def test_fokus_nach_dem_aufgeklappten_kauf(seite):
     p.keyboard.press("Tab")
     assert p.evaluate("!!document.activeElement.closest('#kaufAuszug')")   # der Auszug folgt im Tabweg, ohne den Fokus zu fangen
     p.keyboard.press("Escape")
+    s.ruhig()
     if auszug.count():                                                     # eine Erklärung am Wort schließt zuerst nur sich
         p.keyboard.press("Escape")
     expect(auszug).to_have_count(0)
@@ -120,6 +121,7 @@ def test_passwort_aendern_meldet_klar_und_behaelt_den_fokus(echter_server, brows
     p.route(re.compile(r".*/api/konto/passwort$"), lambda route: halten.append(route))
     p.locator("#formular button[type=submit]").click()
     expect(p.locator("#formular button[type=submit]")).to_have_text("Wird gespeichert …")
+    unterwegs(p, halten)
     halten[0].continue_()
     p.locator("#toast", has_text="Passwort geändert").wait_for()
     s.ruhig()

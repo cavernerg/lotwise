@@ -156,6 +156,7 @@ def test_unpassender_split_haelt_nicht_auf(zwei, monkeypatch):
     zeile.click()
     expect(page.locator("#wasTun")).to_contain_text("Der Bestand vor dem Split stimmt noch nicht")
     page.locator(".pbereich[data-bereich=sicher] .pliste a").click()
+    page.locator(".pbereich[data-bereich=sicher] .pliste a[aria-current=true]").wait_for()        # erst dann gehört der Knopf zu dieser Frage
     page.locator("#pfall .vorschlaege .vorschlag button").first.click()
     page.locator("#toast", has_text="Erledigt").wait_for()
     s.ruhig(timeout=60000)

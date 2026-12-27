@@ -40,7 +40,7 @@ def test_token_steht_nach_dem_speichern_in_keinem_feld_mehr(lage):  # noqa: F811
     p.keyboard.press("Escape")
     p.locator("#formular .verwerfen").get_by_role("button", name="Verwerfen").click()
     expect(p.locator("#formular")).not_to_be_visible()
-    p.wait_for_function(f"() => !([...document.querySelectorAll('input')].some(x => x.value === '{TOKEN}'))", timeout=3000)
+    p.wait_for_function(f"() => !([...document.querySelectorAll('input')].some(x => x.value === '{TOKEN}'))")
     s.sauber()
 
 

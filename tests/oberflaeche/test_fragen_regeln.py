@@ -196,6 +196,7 @@ def _gesendet(p, pid):
             continue
         ziel.click()
         p.wait_for_timeout(60)
+        p.locator("html:not([data-anfragen])").wait_for(state="attached")      # was der Klick sendet, ist angekommen und beantwortet
         if len(gesendet) > davor:
             aus.append((text, gesendet[-1]["antwort"], gesendet[-1].get("werte") or {}))
     p.unroute(weg)

@@ -6,6 +6,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.oberflaeche.conftest import unterwegs
+
 BREITEN = pytest.mark.parametrize("breite", [1440, 390])
 
 
@@ -126,11 +128,7 @@ def test_ordner_anhalten_fortsetzen_und_fokus(seite, tmp_path):
         _antwort(r, [{"datei": n.decode(), "ergebnis": "ohne_buchungsinhalt"} for n in namen])
 
     def warte_auf_anfrage():
-        for _ in range(200):
-            if offen:
-                return
-            p.wait_for_timeout(50)
-        raise AssertionError("keine Anfrage")
+        unterwegs(p, offen)
     p.set_input_files("#ordner", str(tmp_path / "Bank"))
     lauf = p.locator("#lauf")
     warte_auf_anfrage()

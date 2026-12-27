@@ -34,7 +34,9 @@ def test_kaeufe_beginnen_mit_der_liste(seite):
     p = s.oeffne("#/kaeufe")
     expect(p.locator("#seite .pillen:visible")).to_have_count(1)              # nur der Zeitraum
     oben = p.locator("#seite tbody tr").first.evaluate("l => l.getBoundingClientRect().top")
-    assert oben <= 330, oben
+    kopf = p.locator(".mobilkopf").bounding_box()["height"]
+    reihen = p.locator("#seite .wp-werkzeug > *:visible").evaluate_all("l => new Set(l.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })).size")
+    assert reihen <= 3 and oben - kopf <= 270 + 52 * (reihen - 2), (reihen, oben, kopf)       # in breiter Schrift braucht die Ansicht eine Reihe für sich
     gruppe = p.locator("#seite tr.gruppe").first
     expect(gruppe).to_contain_text("›")                                       # Pfeil: hier geht es weiter
     p.locator("#filterBtn").click()

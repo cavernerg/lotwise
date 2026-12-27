@@ -61,9 +61,11 @@ def test_vorbelegte_felder_sind_unleserlich(zwei):  # noqa: F811
 
 def test_auge_ist_durchgestrichen(seite):
     for breite, knopf in ((1440, "#verbergenBtn"), (390, "#verbergenBtn2")):
-        page = seite(breite).oeffne("#/uebersicht")
+        s = seite(breite)
+        page = s.oeffne("#/uebersicht")
         vorher = page.locator(knopf + " use").get_attribute("href")
         page.locator(knopf).click()
+        s.ruhig()
         nachher = page.locator(knopf + " use").get_attribute("href")
         assert nachher != vorher and page.locator("symbol" + nachher).count() == 1
 

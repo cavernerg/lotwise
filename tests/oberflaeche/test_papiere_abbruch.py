@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 
 from tests.muster import pdf as M
 from tests.oberflaeche.belege_muster import datei
+from tests.oberflaeche.conftest import unterwegs
 
 pytestmark = pytest.mark.usefixtures("nur_fragen")      # Thema ist die Frage; was Lotwise selbst anlegt, prüft test_papier_selbst.py
 
@@ -103,6 +104,7 @@ def test_dreimal_ohne_antwort_haelt_verstaendlich_an_und_schliessen_fragt_nach(s
     expect(p.locator("#formular")).to_contain_text("Anhalten und schließen?")
     p.locator("#formular button", has_text="Weiterlaufen lassen").click()
     expect(p.locator("#formular[open]")).to_have_count(1)
+    unterwegs(p, gehalten)
     gehalten.pop().fulfill(status=502, content_type="text/html", body="Bad Gateway")
     expect(p.locator("#formular")).to_contain_text(f"0 von {N} angelegt, der Rest ist noch ausgewählt", timeout=30000)
     expect(p.locator("#formular button.haupt")).to_have_text("Weiter")

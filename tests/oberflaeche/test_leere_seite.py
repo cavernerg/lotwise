@@ -45,7 +45,7 @@ def test_abgelaufene_sitzung_seite_aus_dem_speicher_fuehrt_zur_anmeldung(echter_
         assert s.ctx.request.get(basis + "/api/status").status == 401
         p.goto("about:blank")
         p.goto(basis + "/#/kaeufe")
-        p.wait_for_url(re.compile(re.escape(basis) + r"/anmeldung/"), timeout=8000)
+        p.wait_for_url(re.compile(re.escape(basis) + r"/anmeldung/"))
         p.locator("form#lokal:not([hidden])").wait_for()
         p.unroute(basis + "/")
         p.fill("input[name=name]", "erika")
@@ -59,7 +59,7 @@ def test_abgelaufene_sitzung_seite_aus_dem_speicher_fuehrt_zur_anmeldung(echter_
 
 def _hinweis_sichtbar(p):
     h = p.locator(HINWEIS)
-    expect(h).to_be_visible(timeout=8000)
+    expect(h).to_be_visible()
     expect(h).to_contain_text("neu")
     expect(h.locator("a", has_text="Seite neu laden")).to_be_visible()
     return h
@@ -75,7 +75,7 @@ def test_modul_passt_nicht_zeigt_hinweis_zum_neuladen(seite):
     h = _hinweis_sichtbar(p)
     p.unroute(re.compile(r".*/js/app\.js$"))
     h.locator("a", has_text="Seite neu laden").click()
-    p.locator("#seite h1").wait_for(timeout=8000)
+    p.locator("#seite h1").wait_for()
     expect(p.locator(HINWEIS)).to_have_count(0)
 
 
@@ -90,7 +90,7 @@ def test_skripte_laden_nicht_zeigt_hinweis(seite, was):
     assert h.locator("a").get_attribute("href") == "/"
     p.unroute(re.compile(was))
     h.locator("a").click()
-    p.locator("#seite h1").wait_for(timeout=8000)
+    p.locator("#seite h1").wait_for()
 
 
 def test_normaler_start_ohne_hinweis(seite):
@@ -106,7 +106,7 @@ def test_server_antwortet_nicht_zeigt_geruest(seite):
     p = s.page
     p.route(re.compile(r".*/api/.*"), lambda r: None)          # nie beantwortet
     p.goto(s.basis + "/#/uebersicht")
-    expect(p.locator("#seite .geruest")).to_be_visible(timeout=8000)
+    expect(p.locator("#seite .geruest")).to_be_visible()
     expect(p.locator(HINWEIS)).to_have_count(0)
 
 
@@ -115,5 +115,5 @@ def test_kein_netz_beim_start_zeigt_fehler_mit_neuladen(seite):
     p = s.page
     p.route(re.compile(r".*/api/.*"), lambda r: r.abort("internetdisconnected"))
     p.goto(s.basis + "/#/uebersicht")
-    expect(p.locator("#seite .fehlerband")).to_be_visible(timeout=8000)
+    expect(p.locator("#seite .fehlerband")).to_be_visible()
     expect(p.locator("#seite .fehlerband button")).to_be_visible()

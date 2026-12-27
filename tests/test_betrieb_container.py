@@ -94,6 +94,7 @@ def test_compose_laeuft_ohne_sso_und_nennt_nur_lotwise_variablen():
     assert env["LOTWISE_BASIS_URL"] == "${LOTWISE_BASIS_URL:-http://localhost:8000}"
 
 
+ABLAEUFE = sorted(p.name for p in (WURZEL / ".github" / "workflows").iterdir())
 IMAGE, REPO = "ghcr.io/cavernerg/lotwise", "https://github.com/cavernerg/lotwise"
 
 
@@ -125,18 +126,70 @@ def test_schnellstart_laedt_das_image_und_beschreibt_das_selbst_bauen():
 
 
 def test_veroeffentlichung_nach_ghcr_ohne_hinterlegte_geheimnisse():
-    ablauf = _ablauf("release.yml")
-    assert "docker.io" not in ablauf and "dockerhub" not in ablauf.lower() and "docker hub" not in ablauf.lower()
-    assert "secrets." not in ablauf and "vars." not in ablauf
-    kopf, bild = ablauf.split("\n  image:\n")
-    assert not re.search(r"(?m)^ +packages:", kopf) and re.search(r"permissions:\n +contents: read\n +packages: write\n", bild)   # nur dieser Auftrag darf schreiben
+    for name in ABLAEUFE:
+        ablauf = _ablauf(name)
+        assert "docker.io" not in ablauf and "dockerhub" not in ablauf.lower() and "docker hub" not in ablauf.lower(), name
+        assert not re.search(r"\$\{\{[^}]*\b(secrets|vars)\.|secrets: *inherit", ablauf), name
+        assert name == "release.yml" or not re.search(r"(?m)^ +packages: write", ablauf), name
+    kopf, auftrag = _ablauf("release.yml").split("\n  image:\n")
+    assert not re.search(r"(?m)^ +packages: write", kopf) and re.search(r"permissions:\n +contents: read\n +packages: write\n", auftrag)   # nur dieser Auftrag darf schreiben
+    bild = _ablauf("image.yml")
     assert "registry: ghcr.io" in bild and "password: ${{ github.token }}" in bild and "images: ghcr.io/${{ github.repository }}" in bild
 
 
+def _auftraege(name):
+    """Name des Auftrags → sein Text."""
+    teile = re.split(r"(?m)^  ([a-z]+):\n", _ablauf(name).split("\njobs:\n")[1])
+    return dict(zip(teile[1::2], teile[2::2]))
+
+
+def test_probelauf_faehrt_dasselbe_wie_die_veroeffentlichung_und_veroeffentlicht_nichts():
+    probe, release = _auftraege("probe.yml"), _auftraege("release.yml")
+    assert set(probe) == {"tests", "image"} and set(release) == {"tag", "tests", "image"}
+    for auftraege, hochladen in ((probe, "false"), (release, "true")):
+        assert "uses: ./.github/workflows/tests.yml\n" in auftraege["tests"]
+        assert "needs: tests\n" in auftraege["image"] and "uses: ./.github/workflows/image.yml\n" in auftraege["image"]
+        assert re.findall(r"publish: (\S+)", auftraege["image"]) == [hochladen]
+        assert "if:" not in auftraege["tests"] + auftraege["image"]                    # sonst liefe das Bild auch nach roten Tests
+    assert "needs: tag\n" in release["tests"] and "Tag matches the version" in release["tag"]
+    kopf = _ablauf("probe.yml").split("\njobs:\n")[0]
+    assert "workflow_dispatch:" in kopf and "branches: [main]" in kopf and "tags:" not in kopf
+    bild = _ablauf("image.yml")
+    assert re.search(r"- if: \$\{\{ inputs\.publish \}\}\n +uses: docker/login-action@", bild)
+    assert re.findall(r"(?m)^ +push: (.+)$", bild) == ["${{ inputs.publish }}"]
+
+
+def test_ablauf_laesst_alle_tests_laufen_und_zeigt_jeden_fehler():
+    tests = _ablauf("tests.yml")
+    laeufe = re.findall(r"\b(browser|server|timing) (\d+)/(\d+)", tests)
+    for art, n in (("browser", 8), ("server", 3), ("timing", 1)):
+        assert [(int(k), int(m)) for a, k, m in laeufe if a == art] == [(k, n) for k in range(1, n + 1)], art   # jeder Teil genau einmal
+    befehl = _schritt(tests, "Run the tests")
+    assert 'pytest -q tests/oberflaeche -m "not messung"' in befehl and 'pytest -q tests --ignore=tests/oberflaeche -m "not messung"' in befehl
+    assert "pytest -q tests -m messung" in befehl and 'node --test "tests/js/**/*.test.js"' in tests
+    assert not re.search(r"(^|\s)(-x|--maxfail\S*|--exitfirst)(\s|$)", befehl) and "fail-fast: false" in tests and "continue-on-error" not in tests
+    assert "path: ${{ runner.temp }}/photos/fehler/" in tests and "LOTWISE_FOTOS: ${{ runner.temp }}/photos\n" in tests   # nur die Fotos gescheiterter Tests
+
+
+def test_auftrag_node_hat_was_die_js_tests_aufrufen():
+    """Je Befehl, den ein Test unter tests/js startet, der Schritt, der ihn mitbringt."""
+    bringt = {"uv": "uses: astral-sh/setup-uv@", "node": "uses: actions/setup-node@"}
+    quellen = "\n".join(p.read_text(encoding="utf-8") for p in sorted((WURZEL / "tests" / "js").glob("*.js")))
+    starts = re.findall(r"\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync|fork)\(([^,)]+)", quellen)
+    befehle = {"node" if b.strip() == "process.execPath" else b.strip().strip("'\"") for b in starts}
+    node = _auftraege("tests.yml")["node"]
+    assert "uv" in befehle and [b for b in befehle if b not in bringt or bringt[b] not in node] == []
+    assert node.index("uv sync --frozen") < node.index("node --test")
+
+
+def test_jeder_auftrag_hat_eine_zeitgrenze():
+    for name in ABLAEUFE:
+        for auftrag, text in _auftraege(name).items():
+            assert "timeout-minutes:" in text or "uses: ./.github/workflows/" in text, (name, auftrag)
+
+
 def test_veroeffentlichung_bricht_ab_wenn_das_image_nicht_zum_repository_passt(tmp_path):
-    ablauf = _ablauf("release.yml")
-    befehl = _schritt(ablauf, "compose.yml names the image of this repository")
-    assert ablauf.index("names the image of this repository") < ablauf.index("\n  image:\n"), "Schritt fehlt vor dem Bauen und Hochladen"
+    befehl = _schritt(_ablauf("tests.yml"), "compose.yml names the image of this repository")      # vor dem Bauen: image wartet auf tests
     sh = shutil.which("sh")
     if not sh:
         pytest.skip("sh fehlt")
@@ -151,23 +204,22 @@ def test_veroeffentlichung_bricht_ab_wenn_das_image_nicht_zum_repository_passt(t
 
 
 def test_schwachstellenpruefung_woechentlich_und_vor_jeder_veroeffentlichung():
-    pruefung, release = _ablauf("pruefung.yml"), _ablauf("release.yml")
+    pruefung, tests, bau = _ablauf("pruefung.yml"), _ablauf("tests.yml"), _ablauf("image.yml")
     assert re.search(r"schedule:\n +- cron: \"\d+ \d+ \* \* \d\"", pruefung) and "workflow_dispatch:" in pruefung
     assert "secrets." not in pruefung and re.search(r"(?m)^permissions:\n  contents: read\n\n", pruefung)
     pakete = "Known vulnerabilities in the Python packages"
     befehl = _schritt(pruefung, pakete)
-    assert befehl == _schritt(release, pakete)                                       # derselbe Schritt an beiden Stellen
+    assert befehl == _schritt(tests, pakete)                                         # derselbe Schritt an beiden Stellen
     assert "betrieb/requirements.txt" in befehl and "--fail-on critical" in befehl
-    assert release.index(pakete) < release.index("\n  image:\n"), "Schritt fehlt vor dem Bauen und Hochladen"
     bild = _schritt(pruefung, "Known vulnerabilities in the published image")
     assert "ghcr.io/" in bild and "GITHUB_REPOSITORY" in bild and "--fail-on" in bild
     # das eben gebaute Image, bevor es hochgeladen wird, mit derselben Grenze wie jeden Montag das veröffentlichte
     schranke = "grype docker:lotwise:scan --only-fixed --fail-on high"
-    assert "--only-fixed --fail-on high" in bild and release.index("tags: lotwise:scan") < release.index(schranke) < release.index("docker/login-action")
-    fassungen = re.findall(r"github\.com/anchore/grype/cmd/grype@(\S+)", pruefung + release)
+    assert "--only-fixed --fail-on high" in bild and bau.index("tags: lotwise:scan") < bau.index(schranke) < bau.index("docker/login-action")
+    fassungen = re.findall(r"github\.com/anchore/grype/cmd/grype@(\S+)", pruefung + tests + bau)
     assert len(fassungen) == 3 and len(set(fassungen)) == 1 and re.fullmatch(r"v\d+\.\d+\.\d+", fassungen[0])      # fester Stand
-    for zeile in re.findall(r"uses: (\S+)", pruefung + release):
-        assert re.search(r"@[0-9a-f]{40}$", zeile), zeile
+    for zeile in re.findall(r"uses: (\S+)", "".join(map(_ablauf, ABLAEUFE))):
+        assert re.search(r"@[0-9a-f]{40}$", zeile) or zeile.startswith("./.github/workflows/"), zeile
 
 
 INTERN = {"LOTWISE_ENTWICKLUNG", "LOTWISE_HOST", "LOTWISE_OBERFLAECHE", "LOTWISE_PFAD", "LOTWISE_PORT", "LOTWISE_VERSION"}   # setzt das Image oder nur die Entwicklung

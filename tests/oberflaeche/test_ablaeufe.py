@@ -1,6 +1,5 @@
 """Hauptabläufe der Oberfläche gegen den echten Musterserver, bei 1440 und 390 px.
 Fehlende Routen (Import/Export, Bankbericht, Konten) liefert tests/oberflaeche/ersatz.py."""
-import time
 import io
 import json
 import re
@@ -12,6 +11,7 @@ from playwright.sync_api import expect
 
 from tests.muster import pdf as M
 from tests.oberflaeche.belege_muster import bestandsbericht, datei, dividende_pola, kauf_welt
+from tests.oberflaeche.conftest import unterwegs
 from tests.oberflaeche.texte_pruef import probe_text
 
 BREITEN = [1440, 390]
@@ -122,6 +122,7 @@ def test_verbrauchsfolge_lifo_dauerhaft_angezeigt(seite):
     s = seite()
     p = s.oeffne("#/einstellungen/berechnung")
     p.locator(".option", has_text="LIFO").click()
+    s.ruhig()                                            # erst ist gespeichert, dann geht es weiter: Das Neuladen bräche das Speichern ab
     for adresse in ("#/uebersicht", "#/kaeufe?g=kauf", "#/papier/ZZ00WELT0001"):                    # überall dort, wo Gewinne stehen
         s.oeffne(adresse)
         expect(p.locator(".rechen-hinweis")).to_have_count(1)
@@ -137,6 +138,7 @@ def test_verbrauchsfolge_lifo_dauerhaft_angezeigt(seite):
     p.keyboard.press("Escape")
     s.oeffne("#/einstellungen/berechnung")
     p.locator(".option", has_text="FIFO").first.click()
+    s.ruhig()
     s.oeffne("#/uebersicht")
     expect(p.locator(".rechen-hinweis")).to_have_count(0)
     s.sauber()
@@ -404,8 +406,9 @@ def test_zeitraum_bleibt_ueber_seiten(seite, breite):
     s = seite(breite)
     p = s.oeffne("#/kaeufe?g=kauf")
     p.locator(".seitenkopf .zeitraum select").select_option(label="3 Jahre")
-    p.wait_for_url(re.compile("zr=3j"))
-    p.locator("#nav a, #tabbar a").filter(has_text="Dividenden").locator("visible=true").first.click()
+    ziel = p.locator("#nav a, #tabbar a").filter(has_text="Dividenden").locator("visible=true").first
+    expect(ziel).to_have_attribute("href", re.compile("zr=3j"))                    # die Navigation kennt den neuen Zeitraum
+    ziel.click()
     p.wait_for_url(re.compile(r"#/ertraege.*zr=3j"))
     expect(p.locator("#seite .unter").first).to_contain_text("letzten 3 Jahren")
     s.oeffne("#/kaeufe?zr=3j&k=3")
@@ -500,14 +503,16 @@ def test_import_vorschau_bleibt_wenn_die_seite_sich_neu_aufbaut(seite):
     p.locator("#importVorschau table.t").wait_for()
     p.locator("#importVorschau tbody tr", has_text="1.500").locator("input").uncheck()
 
-    def langsam(route):
-        time.sleep(2)                       # die Antwort kommt erst, wenn die Seite neu steht
-        route.continue_()
-    p.route("**/api/import?vorschau=1", langsam)
+    halten, marken = [], "performance.getEntriesByName('lotwise:gezeichnet').length"
+    p.route("**/api/import?vorschau=1", halten.append)
+    war = p.evaluate(marken)
     p.locator("#importVorschau button", has_text="einlesen").click()
     p.locator("#toast", has_text="später").wait_for()
     p.set_input_files("#importDatei", files=[datei("lotwise.csv", LOTWISE_CSV, "text/csv")])
-    p.locator("#importVorschau tbody tr", has_text="aus dieser Datei schon übernommen").first.wait_for(timeout=10000)
+    unterwegs(p, halten)
+    p.wait_for_function(f"war => {marken} > war && document.documentElement.dataset.anfragen === '1'", arg=war)     # die Seite steht neu, offen ist nur noch die Vorschau
+    halten[0].continue_()
+    p.locator("#importVorschau tbody tr", has_text="aus dieser Datei schon übernommen").first.wait_for()
     s.sauber()
 
 

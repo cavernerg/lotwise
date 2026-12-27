@@ -22,6 +22,11 @@ uv run python tools/pruefen.py                    # alles, wie vor einer Veröff
 Prozess hat eigene Server, Ports und Ordner. Ein Test, der prüft, wie lange etwas dauert, bekommt `@pytest.mark.messung`: Er
 läuft danach allein, sonst misst er die anderen Tests mit. Warte in Browsertests auf einen Zustand, nie auf die Zeit.
 
+Lotwise nimmt die Schriften des Geräts. Wie es mit einer anderen aussieht, prüfst du, ohne sie zu installieren:
+`LOTWISE_SCHRIFT=/pfad/DejaVuSans.ttf uv run pytest tests/oberflaeche -m "not messung" -n auto`. Scheitert ein Browsertest, liegt ein
+Bildschirmfoto davon in `tests/oberflaeche/fotos/fehler`. Der Browser der Tests spricht Deutsch, gleich, welche Sprache dein Rechner hat; mit
+`LOTWISE_BROWSERSPRACHE=en-US` fahren dieselben Tests in einem englischen.
+
 Das Image baust du mit `docker compose -f compose.yml -f compose.build.yml build`. Damit Docker es statt des
 veröffentlichten startet, steht in `.env` die Zeile `LOTWISE_IMAGE=lotwise:local`.
 

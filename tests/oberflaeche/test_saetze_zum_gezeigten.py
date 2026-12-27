@@ -89,6 +89,7 @@ def test_steuern_auf_beiden_seiten_mit_minus(seite, breite):
     auf = p.locator("#alleErtraege")
     if auf.count():
         auf.click()
+        s.ruhig()
     zeile = p.locator("tr", has=p.locator("th", has_text=tag)).last
     text = zeile.inner_text() if breite < 500 else zeile.locator("td").nth(2).inner_text()
     assert "−" in text, text

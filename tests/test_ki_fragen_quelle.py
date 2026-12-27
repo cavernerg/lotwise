@@ -2,13 +2,17 @@
 Betrag und jede Stückzahl, private Zahlungen bleiben privat, und ein unbekanntes Feld geht nicht hinaus."""
 import json
 import sqlite3
+import threading
+import time
 from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
 
 from lotwise import db
-from lotwise.einlesen import pruefliste, quelle
+from lotwise.einlesen import annahme, pruefliste, quelle
+from lotwise.web import nachlauf
+from lotwise.web.schutz import Nutzer
 from tests import fragen_muster as F
 from tests import ki_hilfe as h
 
@@ -22,6 +26,24 @@ def welt(tmp_path_factory):
             yield app, c, app.state.konten.nutzer_ordner(1) / "depot.sqlite"
 
 
+def _nutzer(app):
+    return Nutzer("1", "erika", True, app.state.konten.nutzer_ordner(1))
+
+
+def _je_fall(welt, nur=None):
+    """Wie F.je_fall. Was ein Fall im Hintergrund angestoßen hat, endet mit ihm: Sonst schriebe es in den Bestand des nächsten."""
+    for fall in F.je_fall(welt[2], nur, bilder=False):
+        yield fall
+        _ruhe(welt[0])
+
+
+def _ruhe(app):
+    ende = time.monotonic() + 60
+    while nachlauf.laeuft(app, _nutzer(app)):
+        assert time.monotonic() < ende
+        time.sleep(0.02)
+
+
 def _teile(f):
     return [*f["quelle"]["angaben"], *[a for e in f["eintrag"]["eintraege"] for a in e["angaben"]]]
 
@@ -30,7 +52,7 @@ def test_jede_frage_mit_quelle_und_eintrag(welt):
     """Sichtbar: jeder Wert steht da, unter dem Namen seiner Sorte. Verborgen: dieselben Angaben ohne einen Betrag, eine Stückzahl."""
     app, c, pfad = welt
     offen, zu = (h.Ki(c, h.schluessel(app, betraege=b)) for b in ("sichtbar", "verborgen"))
-    for name, pid in F.je_fall(pfad, bilder=False):
+    for name, pid in _je_fall(welt):
         con = db.oeffnen(pfad)
         soll = pruefliste.als_api(con, pruefliste.zeile(con, pid))
         con.close()
@@ -60,7 +82,7 @@ def test_antwort_mit_probe_und_rueckweg(welt, fall, antwort, werte):
     """Jede Antwort, die einen Wert nimmt oder behält, geht auch hier: die Probe ändert nichts, der genannte Rückweg stellt die Frage wieder her."""
     app, c, pfad = welt
     ki = h.Ki(c, h.schluessel(app, recht="schreiben"))
-    for _, pid in F.je_fall(pfad, [fall], bilder=False):
+    for _, pid in _je_fall(welt, [fall]):
         with closing(sqlite3.connect(pfad)) as con:
             stand = lambda: (con.execute("SELECT status FROM pruefpunkt WHERE id = ?", (pid,)).fetchone(),                                   # noqa: E731
                              con.execute("SELECT id, netto_ct, stueck_e6 FROM buchung WHERE aktiv = 1 ORDER BY id").fetchall(),
@@ -81,6 +103,51 @@ def test_antwort_mit_probe_und_rueckweg(welt, fall, antwort, werte):
             assert nachher[1] == vorher[1] and set(nachher[2]) ^ set(vorher[2]) == set()
 
 
+FASSUNG = ("doppelt_verdacht/fassung", "fassung_alt")
+
+
+@pytest.fixture
+def halt(monkeypatch):
+    """Ein Nachlauf, der erst weitergeht, wenn der Test es sagt."""
+    los, echt = threading.Event(), annahme.wartende
+
+    def wartende(*a, **kw):
+        assert not threading.current_thread().name.startswith("nachlauf") or los.wait(60)       # der Aufruf selbst wartet hier nicht
+        return echt(*a, **kw)
+    monkeypatch.setattr(annahme, "wartende", wartende)
+    yield los
+    los.set()
+
+
+def test_probe_sagt_auch_neben_dem_nachlauf_was_die_antwort_tut(welt, halt):
+    """Der Nachlauf entscheidet Belege und stellt Fragen, auch zwischen Probe und Antwort: Die Probe wartet, bis er fertig ist."""
+    app, c, pfad = welt
+    ki, n = h.Ki(c, h.schluessel(app, recht="schreiben")), _nutzer(app)
+    for _, pid in _je_fall(welt, [FASSUNG[0]]):
+        w, aus = {"frage_id": pid, "antwort": FASSUNG[1], "grund": "laut Mensch"}, []
+        assert nachlauf.anstossen(app, n)
+        t = threading.Thread(target=lambda: aus.append(ki("frage_beantworten", **w, probe=True)))
+        t.start()
+        t.join(0.5)
+        frueh = list(aus)
+        halt.set()
+        t.join(60)
+        _ruhe(app)
+        r = ki("frage_beantworten", **w, bestaetigt=True, datenstand=aus[0]["datenstand"])
+        assert aus[0]["umfang"] == r["umfang"] and not frueh and "Hintergrund" not in aus[0].get("hinweis", "")
+
+
+def test_probe_sagt_wenn_im_hintergrund_noch_belege_laufen(welt, halt, monkeypatch):
+    app, c, pfad = welt
+    monkeypatch.setattr("lotwise.ki.rahmen.RUHE_WARTEN_S", 0.2)
+    ki = h.Ki(c, h.schluessel(app, recht="schreiben"))
+    for _, pid in _je_fall(welt, [FASSUNG[0]]):
+        assert nachlauf.anstossen(app, _nutzer(app))
+        r = ki("frage_beantworten", frage_id=pid, antwort=FASSUNG[1], grund="laut Mensch", probe=True)
+        assert "Im Hintergrund entscheidet Lotwise gerade noch Belege" in r["hinweis"]
+        halt.set()
+
+
 def test_unbekanntes_geht_nicht_hinaus(welt, monkeypatch):
     app, c, pfad = welt
     echt = quelle.fuer
@@ -93,14 +160,14 @@ def test_unbekanntes_geht_nicht_hinaus(welt, monkeypatch):
         return r
     monkeypatch.setattr(quelle, "fuer", mehr)
     ki = h.Ki(c, h.schluessel(app))
-    for _, pid in F.je_fall(pfad, ["eingang_ohne_beleg/betrag"], bilder=False):
+    for _, pid in _je_fall(welt, ["eingang_ohne_beleg/betrag"]):
         assert "GEHEIM" not in ki.roh("frage", frage_id=pid)[1]
 
 
 def test_private_zahlung_bleibt_privat(welt):
     """Der Text der eigenen Kontozeile steht in der Oberfläche, im KI-Zugang weiter nicht."""
     app, c, pfad = welt
-    for _, pid in F.je_fall(pfad, ["eingang_ohne_beleg/betrag"], bilder=False):
+    for _, pid in _je_fall(welt, ["eingang_ohne_beleg/betrag"]):
         with closing(sqlite3.connect(pfad)) as con, con:
             dok = con.execute("SELECT dokument_id FROM pruefpunkt WHERE id = ?", (pid,)).fetchone()[0]
             e = json.loads(con.execute("SELECT daten FROM extrakt WHERE dokument_id = ? ORDER BY id DESC", (dok,)).fetchone()[0])

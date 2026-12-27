@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 import muster_server as ms
 from tests.oberflaeche import zwei_depots as Z
-from tests.oberflaeche.conftest import Seite
+from tests.oberflaeche.conftest import Seite, unterwegs
 from tests.oberflaeche.test_zwei_depots import andere_angaben
 from tests.oberflaeche.test_zwei_depots_echt import _frage, _laden, zwei  # noqa: F401  (Fixture)
 
@@ -19,7 +19,8 @@ class Zurueckgehalten:
         p.on("request", lambda r: self.gesendet.append(r.post_data_json) if r.method == "POST" and "/api/" in r.url else None)
 
     def loslassen(self):
-        assert self.wartend and self.gesendet == []                        # ohne die Depots ist nichts abgeschickt
+        unterwegs(self.p, self.wartend)
+        assert self.gesendet == []                                         # ohne die Depots ist nichts abgeschickt
         self.p.unroute("**/api/depots")
         for r in self.wartend:
             r.continue_()

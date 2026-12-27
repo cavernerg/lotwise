@@ -33,5 +33,5 @@ export function hilfe(box) {
     teil('woerterTitel', el('details', { class: 'auf woerter' }, el('summary', null, h.woerterZeigen(woerter.length)), el('dl', { class: 'wo' }, woerter.map(([w, t]) => el('div', null, el('dt', null, w), el('dd', null, t)))))),
     teil('fragenTitel', [...h.fragen, ...(STATUS && STATUS.ki !== false ? h.fragenKi : [])].map(([frage, antwort]) => el('details', { class: 'auf' }, el('summary', null, frage), el('p', null, antwort)))),
     teil('tastenTitel', el('p', { class: 'satz' }, h.tastenText), el('table', { class: 't hf-tasten', 'aria-label': h.tastenTitel }, el('tbody', null, h.tasten.map(([t, was]) => el('tr', null, el('th', { scope: 'row' }, el('kbd', null, t)), el('td', null, was)))))),
-    teil('quelleTitel', el('p', null, T.einst.ueberText((STATUS && STATUS.version) || '')), el('p', null, extern('/anmeldung/lizenz.txt', T.einst.lizenz), quelle ? [' · ', extern(quelle, h.quellcode)] : null))));
+    teil('quelleTitel', el('p', null, T.einst.ueberText((STATUS && STATUS.version) || '')), el('p', null, el('a', { class: 'allein', href: '/anmeldung/lizenz.txt', target: '_blank', rel: 'noopener' }, T.einst.lizenz), quelle ? [' · ', extern(quelle, h.quellcode)] : null))));
 }

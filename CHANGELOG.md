@@ -3,6 +3,21 @@
 All notable changes to Lotwise. Versions follow [Semantic Versioning](https://semver.org/); the version lives in
 `pyproject.toml`.
 
+## 0.2.1 – 2026-12-26
+
+First version with a ready-made image: the build of 0.2.0 stopped at a test, so no image of it was published. Nothing changes in your data or in any
+figure.
+
+- On a phone, Lotwise now also fits with the wider fonts of Linux and other devices: words above the large value stay tappable, the buttons for the
+  period are no longer cut off, buttons in a dialog no longer overlap, and long words no longer break in the middle.
+- Links inside a sentence are easier to tap on a phone.
+- After a jump to another page, an explanation no longer opens by itself just because the resting mouse happens to be above a word. It covered the
+  buttons below, for example „Zurücknehmen“. It opens as soon as the mouse moves there.
+- An explanation you are reading stays open when the page refreshes in the background, and a tall one no longer closes on the click that opened it.
+- An explanation you closed with Esc stays closed when the page refreshes in the background.
+- AI access: a dry run („probe“) waits until Lotwise has finished deciding receipts in the background, so it announces what the real step will do. If
+  that takes longer, the answer says that the result may differ.
+
 ## 0.2.0 – 2026-12-26
 
 First public version. The user interface is in German.

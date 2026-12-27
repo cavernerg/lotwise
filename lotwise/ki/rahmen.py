@@ -15,6 +15,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -32,6 +33,8 @@ GLEICHZEITIG, JE_MINUTE, SCHREIBEND_JE_MINUTE = 4, 120, 30
 PLATZ_WARTEN_S, WARTENDE_MAX = 20, 30     # was darüber hinaus zugleich kommt, wartet so lange auf einen Platz, höchstens so viele je Schlüssel
 SEITE_VORGABE, SEITE_MAX = 50, 200
 SPERRE_WARTEN_S = 20                      # so lange wartet ein Werkzeug auf einen anderen Schreibvorgang des Kontos
+RUHE_WARTEN_S = 5                         # so lange wartet eine Probe, bis im Hintergrund kein Beleg mehr entschieden wird
+UNRUHE = "Im Hintergrund entscheidet Lotwise gerade noch Belege. Der echte Schritt kann deshalb anders ausgehen; ruf die Probe gleich noch einmal auf."
 
 FEHLER_FORM = {"code": K, "text": T, "grund": K, "kennung": K, "felder": Je(T), "hilfe": T, "korrektur_id": K, "buchung_id": K, "frage_id": K, "buchung": T,
                "ueberverkauf": [{"buchung_id": K, "fehlend": G}], "zuerst": [{"buchung_id": K, "art": K, "datum": K}], "hindernisse": [{"buchung_id": K, "hindernis": K, "grund": K, "auf": K}]}
@@ -339,8 +342,7 @@ def _mit_daten(ruf, w, werte):
         aus = schreibend(ruf, w, werte)
         return w.nachher(ruf, aus) if w.nachher and not ruf.probe else aus
     if w.sperre:
-        from lotwise.web.app import schreibweg
-        with schreibweg(ruf.app, ruf.nutzer, SPERRE_WARTEN_S) as ruf.con:
+        with _in_ruhe(ruf) as (ruf.con, _):
             return w.fn(ruf, **werte)
     return lesend(ruf, w.fn, werte)
 
@@ -420,13 +422,36 @@ def stand_gilt(ruf, genannt, jetzt):
         raise Konflikt("Inzwischen hat sich etwas geändert. " + NICHTS, grund="veraltet")
 
 
+@contextmanager
+def _in_ruhe(ruf):
+    """Schreibweg für alles, was nur zeigt, was geschähe: (Verbindung, ob im Hintergrund noch Belege laufen). Der Nachlauf bucht und stellt
+    Fragen auch zwischen Probe und echtem Schritt, und `datenstand` lehnt das nicht ab (stand_gilt). Darum wartet die Probe, bis er fertig ist."""
+    from lotwise.einlesen import annahme
+    from lotwise.web import nachlauf
+    from lotwise.web.app import schreibweg
+    ende = time.monotonic() + RUHE_WARTEN_S
+    while True:
+        while nachlauf.laeuft(ruf.app, ruf.nutzer) and time.monotonic() < ende:
+            time.sleep(0.02)
+        with schreibweg(ruf.app, ruf.nutzer, SPERRE_WARTEN_S) as con:
+            laeuft = nachlauf.laeuft(ruf.app, ruf.nutzer)
+            offen = laeuft or annahme.wartet(con)
+            if not laeuft:                       # nur vorgemerkt: beginnt sofort oder, nach einem Neustart, erst in der nächsten Minute
+                ende = min(ende, time.monotonic() + 0.2)
+            if not offen or time.monotonic() >= ende:
+                yield con, offen
+                return
+        time.sleep(0.02)
+
+
 def schreibend(ruf, w, werte):
     """Der Schreibweg der Oberfläche mit Eintrag im Protokoll. Im Probelauf läuft alles ganz und wird dann verworfen: kein
     Datenstand, kein Protokoll, kein Nachlauf."""
     from lotwise.ki import folgen, protokoll
     from lotwise.web.app import schreibweg
     ruf.probe, ruf.vermerk = werte["probe"], protokoll.Vermerk(ruf.zugang.id, ruf.zugang.name, w.name)
-    with schreibweg(ruf.app, ruf.nutzer, SPERRE_WARTEN_S) as con:
+    with _in_ruhe(ruf) if ruf.probe else schreibweg(ruf.app, ruf.nutzer, SPERRE_WARTEN_S) as con:
+        con, unruhig = con if ruf.probe else (con, False)
         ruf.con, stand, con.zugang = con, db.datenstand(con), ruf.zugang.id
         if werte["datenstand"] is not None:
             stand_gilt(ruf, werte["datenstand"], stand)
@@ -435,7 +460,8 @@ def schreibend(ruf, w, werte):
         if ruf.probe:
             with db.probe(con):
                 vorher = folgen.stand(con)
-                return {**folgen.mit(ruf, vorher, w.fn(ruf, **werte), nachlauf=True), "probe": True, "datenstand": stand}
+                aus = {**folgen.mit(ruf, vorher, w.fn(ruf, **werte), nachlauf=True), "probe": True, "datenstand": stand}
+                return {**aus, "hinweis": " ".join(h for h in (aus.get("hinweis"), UNRUHE) if h)} if unruhig else aus
         if not ruf.zugang.ohne_rueckweg:
             con.beim_schreiben = _waechter(ruf, con.beim_schreiben)
         _freigabe(ruf, w, werte)

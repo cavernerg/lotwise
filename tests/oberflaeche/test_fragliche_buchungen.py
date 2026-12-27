@@ -10,6 +10,7 @@ import muster_server as ms
 from lotwise import db
 from lotwise.einlesen import nachpruefung
 from tests.oberflaeche import zwei_depots as Z
+from tests.oberflaeche.conftest import unterwegs
 from tests.oberflaeche.test_zwei_depots_echt import _frage, _gebucht, _laden, zwei  # noqa: F401  (Fixture)
 
 pytestmark = pytest.mark.frist(600)
@@ -73,8 +74,8 @@ def test_speichern_wartet_auf_die_depotliste(gutschrift):
     knopf.click()
     expect(page.locator("#formular select[name=art]")).to_have_value("dividende")
     page.locator("#formular button[type=submit]").click()
+    unterwegs(page, wartend)                                                   # die Depotliste wird neu geholt
     page.wait_for_timeout(300)
-    assert wartend, "die Depotliste wurde nicht neu geholt: der Test prüft nichts"
     expect(page.locator("#formular")).not_to_contain_text("Wähl das Depot aus")
     for r in wartend:
         r.continue_()

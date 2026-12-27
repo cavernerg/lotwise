@@ -82,6 +82,7 @@ def test_seite_laesst_sich_nicht_nachladen_sagt_es_ohne_schleife(seite):
     p.locator("#depotwert").wait_for()
     p.unroute(re.compile(r".*/js/ansichten/belege\.js"))
     p.locator("#nav a[href*=belege]").click()
+    expect(band.or_(p.locator("#h-frage")).first).to_be_visible()
     if band.count():                                              # manche Browser merken sich den Fehlschlag bis zum Neuladen
         band.locator("button").click()
     p.locator("#h-frage").wait_for()

@@ -47,7 +47,7 @@ export function erkl(beschriftung, text) {
 // Gemeinsame Blase und Ereignisse, einmal für das ganze Dokument
 const AUF = 120, ZU = 200;   // Millisekunden: nicht bei jedem Vorbeifahren aufgehen; Zeit für den Weg vom Wort auf die Blase
 const WORT = '.wort, .begriff', ALLE = WORT + ', .wort-an';
-let blase = null, offen = null, fest = false, uhrAuf = 0, uhrZu = 0, mitTab = false;
+let blase = null, offen = null, ueber = null, fest = false, uhrAuf = 0, uhrZu = 0, mitTab = false, gedrueckt = null, weggedrueckt = null;
 const hatZustand = n => n.matches(WORT);
 const textVon = n => n.dataset.wort ? [T.woerter[n.dataset.wort].text]
   : [...((n.dataset.erkl ? document.getElementById(n.dataset.erkl) : n.querySelector('.erkl-text')) || { childNodes: [] }).childNodes].map(k => k.cloneNode(true));   // auch eine kleine Tabelle
@@ -77,30 +77,53 @@ export function erklWeg() {
   if (offen && hatZustand(offen)) offen.setAttribute('aria-expanded', 'false');
   offen = null; fest = false;
 }
+// Baut sich dieselbe Seite neu auf, während jemand liest: danach steht die Blase wieder an demselben Wort. Nach den Aufgaben des
+// Beobachters, der die Fachwörter neu markiert
+export function erklMerken() {
+  if (!offen || !fest && !ueber) return () => {};               // die Maus ist schon weg; den Fokus stellt die Seite selbst wieder her
+  const wort = offen.textContent, text = blase.textContent, war = offen, bleibt = fest;
+  return () => queueMicrotask(() => {
+    const n = war.isConnected ? war : [...document.querySelectorAll(ALLE)].find(x => x.textContent === wort && x.checkVisibility() && textVon(x).map(t => t.textContent ?? t).join('') === text);
+    if (n) zeigen(n, bleibt);
+  });
+}
 if (typeof document !== 'undefined') {
   const ausloeser = n => n instanceof Element ? n.closest(ALLE) : null, inBlase = n => !!blase && n instanceof Node && blase.contains(n);
-  document.addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse' || fest) return;
-    if (inBlase(e.target)) { clearTimeout(uhrZu); return; }
-    const n = ausloeser(e.target);
-    if (!n) return;
-    clearTimeout(uhrZu); clearTimeout(uhrAuf);
+  // Nur eine Maus, die sich bewegt: Schiebt eine neue Seite oder das Rollen ein Wort unter die ruhende, bliebe die Blase ungefragt über dem
+  // liegen, wohin man gerade gesprungen ist (pointerover meldet auch das, pointermove nicht).
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const n = inBlase(e.target) ? blase : ausloeser(e.target);
+    if (n === ueber) return;
+    ueber = n;
+    if (!n || fest) return;
+    clearTimeout(uhrZu);
+    if (n === blase) return;
+    clearTimeout(uhrAuf);
     if (n === offen) return;
     if (offen) zeigen(n); else uhrAuf = setTimeout(() => { if (n.isConnected) zeigen(n); }, AUF);
   });
   document.addEventListener('pointerout', e => {
     if (e.pointerType !== 'mouse') return;
     const n = inBlase(e.target) ? blase : ausloeser(e.target);
-    if (!n || (e.relatedTarget instanceof Node && n.contains(e.relatedTarget))) return;
+    if (!n || inBlase(e.relatedTarget) || (e.relatedTarget instanceof Node && n.contains(e.relatedTarget))) return;
+    ueber = null;
     clearTimeout(uhrAuf);
     if (offen && !fest) { clearTimeout(uhrZu); uhrZu = setTimeout(erklWeg, ZU); }
   });
-  document.addEventListener('pointerdown', () => { mitTab = false; }, true);
-  document.addEventListener('focusin', e => { const n = ausloeser(e.target); if (n && n !== offen) zeigen(n); });
+  document.addEventListener('pointerdown', e => { mitTab = false; weggedrueckt = null; gedrueckt = e.target instanceof Element && e.target.closest(WORT); }, true);
+  document.addEventListener('focusin', e => {
+    const n = ausloeser(e.target);
+    if (n && !e.relatedTarget && n.textContent === weggedrueckt) return;   // mit Esc geschlossen; der Fokus kommt nur durch das Neuzeichnen zurück
+    weggedrueckt = null;
+    if (n && n !== offen) zeigen(n);
+  });
   document.addEventListener('focusout', e => { if (offen && (!fest || mitTab) && ausloeser(e.target) === offen) erklWeg(); });
   document.addEventListener('click', e => {
     if (inBlase(e.target)) return;
-    const n = e.target instanceof Element && e.target.closest(WORT);
+    // Eine hohe Blase liegt schon beim Drücken über ihrem Wort: Losgelassen wird dann auf ihr, gemeint ist das Wort
+    const r = gedrueckt && e.detail && gedrueckt.getBoundingClientRect(), dort = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    const n = e.target instanceof Element && e.target.closest(WORT) || dort && gedrueckt;
     if (n) {
       e.stopPropagation(); e.preventDefault();   // im Feldnamen: nicht zugleich das Feld bedienen
       if (fest && offen === n) erklWeg(); else zeigen(n, true);
@@ -108,7 +131,7 @@ if (typeof document !== 'undefined') {
   }, true);
   document.addEventListener('keydown', e => {
     mitTab = e.key === 'Tab';
-    if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); erklWeg(); return; }   // ein offener Dialog bleibt
+    if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); weggedrueckt = ausloeser(document.activeElement) === offen ? offen.textContent : null; erklWeg(); return; }   // ein offener Dialog bleibt
     if ((e.key !== 'Enter' && e.key !== ' ') || !(e.target instanceof Element) || !e.target.matches(WORT)) return;
     e.preventDefault(); e.stopPropagation(); if (fest && offen === e.target) erklWeg(); else zeigen(e.target, true);
   }, true);
