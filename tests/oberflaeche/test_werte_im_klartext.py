@@ -91,7 +91,7 @@ def test_ohne_indexkurse_steht_womit_verglichen_wird(s):
     s.page.route(re.compile(r".*/api/depot(\?.*)?$"), lambda r: r.fulfill(json={**r.fetch().json(), "index_standard": None}))
     p = s.oeffne("#/")
     idx = next(iter(s.ersatz.echt("/api/depot")["index"]))
-    expect(p.locator("#n-index")).to_contain_text(f"Bis Kurse für MSCI World da sind, vergleicht Lotwise mit dem {idx}.")
+    expect(p.locator(".ub-index-satz")).to_have_text(f"Bis Kurse für MSCI World da sind, vergleicht Lotwise mit dem {idx}.")
 
 
 def test_rendite_im_jahr_erklaert_zuerst_den_unterschied(s):

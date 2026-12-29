@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import logging
 import re
+import unicodedata
 from collections import Counter
 from decimal import Decimal as D, InvalidOperation
 
@@ -52,8 +53,8 @@ MIT_NUMMER = "SELECT b.*, k.nummer FROM kontobewegung b JOIN bankkonto k ON k.id
 
 
 def suchform(text) -> str:
-    """Klein geschrieben, Umlaute ersetzt, Leerraum einfach: für `suchtext` und die Suchwörter."""
-    return " ".join((text or "").lower().translate(ERSETZEN).split())
+    """Klein geschrieben, Umlaute ersetzt (auch aus zwei Zeichen, so liefert sie macOS), Leerraum einfach: für `suchtext` und die Suchwörter."""
+    return " ".join(unicodedata.normalize("NFC", text or "").lower().translate(ERSETZEN).split())
 
 
 def _kw(x):

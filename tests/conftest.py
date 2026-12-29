@@ -95,11 +95,15 @@ def pytest_runtest_makereport(item, call):
 @pytest.fixture(autouse=True)
 def kein_netz(monkeypatch):
     """Im Test nur localhost: alles andere scheitert sofort."""
+    def sperre_dns():
+        raise OSError("Netz im Test gesperrt")
+
     def sperre(self, adresse):
         if self.family in (socket.AF_INET, socket.AF_INET6) and adresse[0] not in ("127.0.0.1", "::1", "localhost"):
             raise OSError("Netz im Test gesperrt")
         return _verbinden(self, adresse)
     monkeypatch.setattr(socket.socket, "connect", sperre)
+    monkeypatch.setattr("lotwise.betrieb.version._aufloesen", lambda *a: sperre_dns())    # auch die Frage nach dem Namen geht nicht hinaus
 
 
 @pytest.fixture

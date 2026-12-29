@@ -9,7 +9,7 @@ war und bestätigt wird, und mehrere nachgeholte Tage melden so mit ihrem Tag; �
 Gemeldet wird erst ein Schlusskurs, der jünger ist als der letzte beim Anlegen (Parameter ab): Den kannte der Nutzer schon.
 Kurse aus eigenen Belegen sind keine Schlusskurse. Ohne Bestand, ohne Kurs oder bei anderer Währung als der Marke ruht die Regel;
 gibt es das Papier nicht mehr, ist sie verwaist.
-Kapitalmaßnahmen (massnahmen): Solange zu dem Papier eine Frage dazu offen ist, ruht die Regel; was bis zur Klärung geschah, wird
+Kapitalmaßnahmen (ausgabe/rueckgang.massnahmen): Solange zu dem Papier eine Frage dazu offen ist, ruht die Regel; was bis zur Klärung geschah, wird
 nicht nachgemeldet (merk.still). Eine gebuchte erklärt den Kurs desselben Tages; er ändert nur still den Zustand.
 Während wartende Belege laufen, warten auch diese Regeln: Der Bestand steht noch nicht fest.
 Tagsüber (*_tagsueber, lotwise/kurse/tag): derselbe Zustand und dieselben Schlüssel mit dem letzten Handel an einem Börsenplatz statt
@@ -20,10 +20,11 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
+from lotwise.ausgabe import rueckgang
+from lotwise.ausgabe.rueckgang import schluss as _schluss
 from lotwise.kern import buchen
 from lotwise.kern.ableitung import ableiten
 from lotwise.kern.buchen import Ungueltig
-from lotwise.kurse.regeln import SPLIT_TAGE, SPRUNG
 from lotwise.kurse.reihen import eur_je
 from lotwise.meldungen import regeln
 from lotwise.meldungen.melder import AUSLOESER, Anlass, Ausloeser, Pruefung
@@ -85,21 +86,7 @@ def fehlende(offen):
 
 
 def massnahmen(dcon, k):
-    """(ISIN mit einer offenen Frage zu einer Kapitalmaßnahme, {ISIN: Tage einer Kapitalmaßnahme, die den Kurs erklärt}). Ein Split
-    gehört nicht dazu: Er ist in den Kursen verrechnet. Eine von der Kursquelle gemeldete Abspaltung zählt auch, wenn nichts zu buchen war."""
-    if "massnahmen" not in k.merk:
-        offen = {r[0] for r in dcon.execute("SELECT p.isin FROM pruefpunkt f JOIN papier p ON p.id = f.papier_id "
-                                            "WHERE f.status = 'offen' AND f.art = 'kapitalmassnahme'")}
-        tage = {}
-        for isin, tag in dcon.execute("""
-                SELECT p.isin, coalesce(b.ex_tag, b.datum) FROM buchung b JOIN papier p ON p.id IN (b.papier_id, b.gegen_papier_id)
-                WHERE b.aktiv = 1 AND b.storno_von IS NULL AND b.art IN ('abspaltung', 'sachdividende', 'bezug', 'bezugsrecht', 'kennungswechsel')
-                  AND NOT EXISTS (SELECT 1 FROM buchung s WHERE s.storno_von = b.id AND s.aktiv = 1)
-                UNION SELECT p.isin, json_extract(f.daten, '$.datum') FROM pruefpunkt f JOIN papier p ON p.id = f.papier_id
-                WHERE f.art = 'kapitalmassnahme' AND f.unterart = 'unechter_split' AND json_extract(f.daten, '$.datum') IS NOT NULL"""):
-            tage.setdefault(isin, []).append(tag)
-        k.merk["massnahmen"] = offen, tage
-    return k.merk["massnahmen"]
+    return rueckgang.massnahmen(dcon, k.merk)
 
 
 def frage_offen(dcon, k, isin) -> bool:
@@ -112,40 +99,11 @@ def frage_offen(dcon, k, isin) -> bool:
 
 
 def stille_tage(dcon, k, isin, pid):
-    """Kurstage, deren Veränderung eine Kapitalmaßnahme erklärt: der erste Kurs ab ihrem Tag, dazu Tage, an denen ein Split im Kurs
-    schon da, aber erst Tage später gebucht ist (oder umgekehrt), und der Tag danach."""
-    if ("still", isin) not in k.merk:
-        kk = _kurse(dcon, k)
-        tage, (_, falsch) = kk.punkte(pid)[0], _schluss(kk, pid)
-        aus = set(falsch)
-        for t in massnahmen(dcon, k)[1].get(isin, ()):
-            aus.update(tage[bisect.bisect_left(tage, t):][:1])
-        for t in falsch:
-            aus.update(tage[bisect.bisect_right(tage, t):][:1])
-        k.merk["still", isin] = aus
-    return k.merk["still", isin]
+    return rueckgang.stille_tage(dcon, k.merk, isin, pid)
 
 
 def _kurse(dcon, k):
-    if "kurse" not in k.merk:
-        from lotwise.kurse.reihen import _Kurse
-        k.merk["kurse"] = _Kurse(dcon, rueckfall=True)       # dieselben Kurse wie die Anzeige
-    return k.merk["kurse"]
-
-
-def _schluss(kk, pid):
-    """([(Tag, Schlusskurs je Stück heutiger Stückelung, Währung)], falsche Tage) in Handelswährung; Anleihen in Prozent ('%'). Ohne
-    Kurse aus eigenen Belegen. Falsch: Rund um einen gebuchten Split passt die Stückelung eines Kurses nicht zu seinem Tag, er liegt
-    um das Verhältnis des Splits neben dem Kurs davor."""
-    prozent, (gruppen, quellen) = pid in kk.prozent, kk._gruppen(pid)
-    reihe = sorted((t, round(w / float(kk.pap.faktor(pid, t)), 6), "%" if prozent else waehrung)
-                   for waehrung, (tage, werte) in gruppen.items() for t, w in zip(tage, werte) if quellen.get(t) != "beleg")
-    falsch, nah = set(), lambda x: SPRUNG[0] <= x <= SPRUNG[1]
-    for split, f in kk.pap.splits.get(pid, ()):
-        von, bis = ((dt.date.fromisoformat(split) + dt.timedelta(n)).isoformat() for n in (-SPLIT_TAGE, SPLIT_TAGE))
-        vorher = [w for t, w, _ in reihe if t < von][-1:]
-        falsch |= {t for t, w, _ in reihe if vorher and von <= t <= bis and not nah(x := w / vorher[0]) and (nah(x * float(f)) or nah(x / float(f)))}
-    return [x for x in reihe if x[0] not in falsch], falsch
+    return rueckgang.kurse(dcon, k.merk)
 
 
 def letzter_schluss_eur(dcon, k, pid, vor):

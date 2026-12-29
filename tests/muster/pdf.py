@@ -122,6 +122,42 @@ def mit_javascript(daten):
     return doc.tobytes()
 
 
+SKRIPT = b"<< /S /JavaScript /JS (app.alert\\(1\\)) >>"
+_SEITEN = [b"<< /Type /Pages /Kids [2 0 R] /Count 1 >>", b"<< /Type /Page /Parent 1 0 R /MediaBox [0 0 595 842] >>"]
+
+
+def roh(objekte=(), wurzel=b"3 0 R", dazwischen=b""):
+    """Ein kleines PDF Byte für Byte: Objekt 1 und 2 sind eine leere Seite, objekte zählen ab 3; wurzel: was im Trailer als /Root steht;
+    dazwischen: Bytes, auf die keine Tabelle verweist."""
+    aus, orte = b"%PDF-1.4\n", []
+    for i, o in enumerate([*_SEITEN, *objekte], 1):
+        orte.append(len(aus))
+        aus += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    aus += dazwischen
+    return (aus + b"xref\n0 %d\n0000000000 65535 f \n" % (len(orte) + 1) + b"".join(b"%010d 00000 n \n" % o for o in orte)
+            + b"trailer\n<< /Size %d /Root " % (len(orte) + 1) + wurzel + b" >>\nstartxref\n%d\n%%%%EOF\n" % len(aus))
+
+
+def katalog(dazu=b""):
+    return b"<< /Type /Catalog /Pages 1 0 R " + dazu + b" >>"
+
+
+def verschachtelt(tiefe, innen=SKRIPT):
+    """Ein Formularfeld, in dem so viele Felder ineinander stecken."""
+    return b"<< /T (a) /Kids [ " * tiefe + b"<< /AA << /K " + innen + b" >> >>" + b" ] >>" * tiefe
+
+
+def sammelobjekt(*objekte, gepackt=None, ab=10):
+    """Objekte ab Nummer `ab` in einem gepackten Strom, ohne dass eine Tabelle sie nennt; gepackt: stattdessen diese Bytes."""
+    kopf, rumpf = b"", b""
+    for i, o in enumerate(objekte):
+        kopf += b"%d %d " % (ab + i, len(rumpf))
+        rumpf += o + b" "
+    z = zlib.compress(kopf + rumpf) if gepackt is None else gepackt
+    return (b"<< /Type /ObjStm /N %d /First %d /Filter /FlateDecode /Length %d >>\nstream\n" % (len(objekte), len(kopf), len(z)) + z
+            + b"\nendstream")
+
+
 def mit_launch(daten):
     doc = pymupdf.open(stream=daten)
     a = doc.get_new_xref()
@@ -514,3 +550,19 @@ def ankuendigung_rueckzahlung(nominal="26.000,000000", waehrung="EUR", wkn="ZZZI
                     (17, 14, "Einlösung in %"), (93, 14, einloesung, "r"), (96, 14, "Zahlbar"), (127, 14, zahlbar, "r"),
                     (17, 15, "Ursprungsland"), (70, 15, "MUSTERLAND"), (17, 16, "Bruttobetrag"), (132, 16, brutto, "r"),
                     (15, 17, "Hinweise"), (15, 18, "Die Abrechnung erfolgt unter Berücksichtigung der steuerlichen Vorgaben.")]]
+
+
+def formularbaum(tiefe=4, mal=8, zeichen=800):
+    """Wenige Kilobyte, die beim Lesen zu sehr viel Text werden: Jedes Formular zeigt das nächste `mal` Mal."""
+    ruf, schrift = b"/X Do " * mal, b"/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>"
+
+    def strom(kopf, inhalt):
+        return b"<< " + kopf + b" /Length %d >>\nstream\n" % len(inhalt) + inhalt + b"\nendstream"
+    objekte = [katalog().replace(b"/Pages 1", b"/Pages 4"), b"<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Contents 6 0 R /Resources << /XObject << /X 7 0 R >> >> >>",
+               strom(b"", ruf)]
+    for i in range(tiefe):
+        weiter = b" /XObject << /X %d 0 R >>" % (8 + i) if i < tiefe - 1 else b""
+        objekte.append(strom(b"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << " + schrift + weiter + b" >>",
+                             b"BT /F1 9 Tf 50 50 Td (" + b"y" * zeichen + b") Tj ET " + ruf))
+    return roh(objekte)

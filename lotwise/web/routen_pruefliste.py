@@ -116,7 +116,7 @@ def _etag(marke, stand, konfig, nutzer_, *route):
 
 
 def _kopf(etag):
-    return {**({"ETag": etag} if etag else {}), "Cache-Control": "no-cache", "Vary": "Cookie"}
+    return {**({"ETag": etag} if etag else {}), "Cache-Control": "no-store", "Vary": "Cookie"}
 
 
 @router.get("/api/pruefliste/papiere")

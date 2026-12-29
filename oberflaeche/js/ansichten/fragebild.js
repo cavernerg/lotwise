@@ -5,7 +5,7 @@ import { el } from '../dom.js';
 import { datum, eur, betrag, stk, waehrung, zahlText, zeitpunkt } from '../format.js';
 import { T } from '../texte.js';
 import { erkl } from '../ui/erklaerung.js';
-import { knopf } from '../ui/bausteine.js';
+import { aufklapper, knopf } from '../ui/bausteine.js';
 import { belegWeg } from '../ui/beleg.js';
 import { zahlFeld } from '../ui/felder.js';
 import { schmal } from '../ui/breite.js';
@@ -60,7 +60,7 @@ export function eintragEl(p, rechnung = false) {
 // Am Handy: Was in Quelle und Eintrag gleich ist, steht einmal zugeklappt darunter; offen bleibt, worin sie sich unterscheiden,
 // und der Tag des letzten Kurses: Um ihn geht es in der Frage
 const TAG = ['datum', 'tag', 'handelstag', 'zahltag', 'buchungstag'], GELD = ['betrag', 'endbetrag', 'kaufpreis', 'erloes'], sorte = f => TAG.includes(f) ? 'tag' : GELD.includes(f) ? 'betrag' : f;
-export function gleicheFalten(beide) {
+export function gleicheFalten(beide, schluessel) {
   const tab = [...beide.querySelectorAll('.fr-quelle .fr-angaben, .fr-eintrag .fr-angaben')];
   if (!schmal() || tab.length !== 2) return beide;
   const [quelle, eintrag] = tab.map(t => [...t.rows]), wert = z => z.cells[1].textContent.trim();
@@ -69,7 +69,7 @@ export function gleicheFalten(beide) {
   for (const [q] of paare) q.remove();
   const gleich = el('table', { class: 'felder fr-angaben' }, el('tbody', null, paare.map(p => p[1])));
   for (const t of tab) if (!t.rows.length) t.remove();
-  return [beide, el('details', { class: 'auf fr-gleich' }, el('summary', null, T.fragen.gleich(paare.length)), gleich)];
+  return [beide, aufklapper('gleich/' + schluessel, T.fragen.gleich(paare.length), gleich, { class: 'fr-gleich' })];
 }
 // 4. Der Zweifel in einem Satz; was man dazu wissen muss, am Wort „Warum?“
 export const zweifelEl = (satz, mehr) => satz ? el('p', { class: 'pfall-text' }, satz, mehr ? [' ', erkl(T.fragen.warum, mehr)] : null) : null;
@@ -96,9 +96,9 @@ export function gegenueber(a, b) {
 }
 // Eine Klärung außerhalb der Fragenliste (Vergleich mit der Bank, Vorschau vor dem Einlesen, „steht schon da“) im Aufbau jeder Frage.
 // quelle, eintrag wie vom Server (api_formate 1.5); antworten: [{ id, name, zeile, tun, art, gewaehlt }], das Empfohlene zuerst
-export function klaerung({ wozu, titel, titelId = null, ebene = 'h3', quelle, eintrag, satz, mehr, antworten, ...props }) {
+export function klaerung({ schluessel, wozu, titel, titelId = null, ebene = 'h3', quelle, eintrag, satz, mehr, antworten, ...props }) {
   return el('section', { ...props, class: ['pfall fr-klaerung', props.class].filter(Boolean).join(' ') }, wozu ? el('p', { class: 'fr-wozu' }, wozu) : null, el(ebene, { class: 'fr-titel', id: titelId }, titel),
-    gleicheFalten(el('div', { class: 'fr-beide' }, quelleEl({ quelle }), eintragEl({ eintrag }))), zweifelEl(satz, mehr),
+    gleicheFalten(el('div', { class: 'fr-beide' }, quelleEl({ quelle }), eintragEl({ eintrag })), schluessel || titel), zweifelEl(satz, mehr),
     el('div', { class: 'fr-antworten' }, antworten.map(a => wegEl(knopf(a.gewaehlt ? T.fragen.gewaehlt(a.name) : a.name, { 'data-schreibt': '', 'data-antwort': a.id, 'aria-pressed': a.gewaehlt == null ? null : String(!!a.gewaehlt), onclick: a.tun }, a.art || ''), a.zeile))));
 }
 // Ein langer Hinweis: sichtbar ist sein erster Satz, wenn er höchstens 12 Wörter hat (sonst `kurz`), der Rest steht am Wort „Mehr dazu“

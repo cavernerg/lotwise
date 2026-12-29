@@ -1,18 +1,18 @@
 // Lotwise – Steuerung: Laden, Router, Zeichnen, Tasten, Darstellung, Beträge verbergen.
 import { $, el, ersetze, ikon } from './dom.js';
-import { api, beiApi, mitlaufen } from './api.js';
+import { abschiedBeachten, api, beiApi, mitlaufen, zurAnmeldung } from './api.js';
 import { D, E, STATUS, allesLaden, ladeDepot, ladeStatus, ladenBeginnen, liste, papier } from './daten.js';
 import { berechne, filtere, offeneRechnen } from './rechnen.js';
-import { R, S, SPRUNG, adresse, beimWechsel, brauchtDepot, filterLesen, lesen, seitenLink } from './zustand.js';
+import { R, S, SPRUNG, adresse, beimWechsel, brauchtDepot, filterLesen, lesen, seitenLink, umziehen } from './zustand.js';
 import { T } from './texte.js';
 import { geraetDunkel, themaSetzen, verbergenSetzen } from './thema.js';
 import { VERBORGEN } from './format.js';
-import { BAND, KONTO, SEITEN, baender, hellDunkel, indexName, kontoInhalt, kontoLabel, kontoPunkte, kopf, navigation, standListe } from './ui/rahmen.js';
+import { BAND, KONTO, SEITEN, baender, hellDunkel, indexName, kontoInhalt, kontoLabel, kontoPunkte, kopf, navigation, neueVersion, standListe, versionLink } from './ui/rahmen.js';
 import { begriffeBeobachten, erkl, erklAn, erklMerken, erklWeg } from './ui/erklaerung.js';
 import { nurLesen } from './ui/sperre.js';
 import { ttWeg } from './ui/tooltip.js';
-import { abschnitt, fehlerBand, haken, knopf } from './ui/bausteine.js';
-import { dialogSchutz, ungesichert, verlassenFragen } from './ui/dialogschutz.js';
+import { abschnitt, fehlerBand, haken, kachelFlaeche, knopf } from './ui/bausteine.js';
+import { dialogSchutz, ungesichert, verlassenFragen, wartetHier, warteblatt } from './ui/dialogschutz.js';
 import { dateiSchutz } from './ui/dateischutz.js';
 import { fokusMerken, fokusVerloren, fokusZurueck, kaufElement } from './ui/fokus.js';
 import { breiteTabellen } from './ui/breite.js';
@@ -28,14 +28,17 @@ const mehrZeile = (k, text) => el('li', null, el('a', { href: k === 'meldungen' 
   k === 'konto' ? el('span', { class: 'mit-symbol' }, kontoInhalt()) : text, el('span', { 'aria-hidden': 'true' }, '›')));
 const abmelden = () => mit('konto', m => m.abmelden());
 function mehr(box) {
+  const neu = neueVersion();
   ersetze(box, kopf(T.seiten.mehr, null, hellDunkel()), el('div', { class: 'es-inhalt' },
-    el('ul', { class: 'es-liste' }, ['umsaetze', STATUS && STATUS.meldungen ? 'meldungen' : null, 'einstellungen'].filter(Boolean).map(k => mehrZeile(k, T.seiten[k]))),
-    el('section', { class: 'abschnitt', id: 'mehrKonto', 'aria-label': T.seiten.konto }, el('ul', { class: 'es-liste' }, kontoPunkte().map(([k, t]) => mehrZeile(k, t)),
-      KONTO.name ? el('li', null, el('button', { type: 'button', onclick: abmelden }, T.konto.abmelden)) : null)),
+    kachelFlaeche('section', { class: 'mehr-wege nur-liste', 'aria-label': T.seiten.mehr },
+      el('ul', { class: 'es-liste' }, ['charts', 'umsaetze', STATUS && STATUS.meldungen ? 'meldungen' : null, 'einstellungen'].filter(Boolean).map(k => mehrZeile(k, T.seiten[k]))),
+      el('div', { class: 'k-rand', id: 'mehrKonto', role: 'group', 'aria-label': T.seiten.konto }, el('ul', { class: 'es-liste' },
+        neu ? el('li', null, el('a', { href: versionLink(), id: 'versionMehr' }, T.app.versionDa(neu), el('span', { 'aria-hidden': 'true' }, '›'))) : null, kontoPunkte().map(([k, t]) => mehrZeile(k, t)),
+        KONTO.name ? el('li', null, el('button', { type: 'button', onclick: abmelden }, T.konto.abmelden)) : null))),
     abschnitt('h-stand-m', T.rahmen.standTitel, null, standListe())));
 }
 // Seite → Modul (laden.js) und die Funktion darin; ohne Modul steht sie hier
-const SEITE_FN = { uebersicht: ['uebersicht', 'uebersicht'], kaeufe: ['kaeufe', 'kaeufe'], ertraege: ['ertraege', 'ertraege'], belege: ['belege', 'belege'],
+const SEITE_FN = { uebersicht: ['uebersicht', 'uebersicht'], kaeufe: ['kaeufe', 'kaeufe'], charts: ['charts', 'charts'], ertraege: ['ertraege', 'ertraege'], belege: ['belege', 'belege'],
   umsaetze: ['umsaetze', 'umsaetze'], einstellungen: ['einstellungen', 'einstellungen'], mehr: [null, mehr], konto: ['konto', 'meinKonto'], konten: ['konto', 'konten'], papier: ['papier', 'papierSeite'],
   hilfe: ['hilfe', 'hilfe'], meldung: ['meldungen', 'meldungSeite'] };
 // Module, die für diese Adresse noch fehlen (die Seite und, mit gewählten Käufen, der Kauf)
@@ -44,27 +47,28 @@ let TEIL_FEHLT = '';   // Seite, deren Modul sich nicht laden ließ: Hinweis mit
 function nachholen(seite, namen) {
   // Liegt es an der Verbindung? Die Anfrage zeigt es und schaltet das Band
   mitlaufen(Promise.all(namen.map(lade))).then(() => { TEIL_FEHLT = ''; }, () => { TEIL_FEHLT = seite; return ladeStatus().catch(() => {}); })
-    .then(() => { if ((SEITE_FN[R.seite] ? R.seite : 'uebersicht') === seite) zeichne(); });
+    .then(() => { if (R.seite === seite) zeichne(); });
 }
-const MIT_DEPOT = new Set(['uebersicht', 'kaeufe', 'ertraege', 'papier']);
 
 // Gerechnetes je Datenstand und Ansicht (Zeitraum, Rechenweise, Filter, Suche) gemerkt: Seitenwechsel, Thema, Breite und
 // Zurück rechnen nicht neu; die Jahresrenditen (xirr) bleiben an den Ergebnissen hängen. merk: weitere Zwischenergebnisse der Seiten.
-let KM = { D: null, schluessel: '', K: null };
+let KM = { D: null, schluessel: '', K: null, f: '', q: '' };
 function kontext() {
   const schluessel = [S.zr, S.steuer, S.div, S.f, S.q, S.idx].join('|');
   if (KM.D === D && KM.schluessel === schluessel) return KM.K;
   const alt = KM, K = rechne();
   // Zahlen der Übersicht rechnen immer nach Steuern mit Erträgen: bei gleichem Datenstand, Zeitraum, Index und denselben
-  // gefilterten Käufen gelten sie weiter, auch wenn Steuern oder Erträge umgeschaltet wurden
+  // gefilterten Käufen gelten sie weiter, auch wenn Steuern oder Erträge umgeschaltet wurden. Die Kopfzahlen enthalten auch Steuern und
+  // Entgelte ohne Papier, und die zählen nur ohne Filter und Suche: Mit einer anderen Auswahl werden sie neu gerechnet, auch wenn sie dieselben Käufe trifft
   if (alt.D === D && alt.K && alt.K.ZR.von === K.ZR.von && alt.K.ZR.bis === K.ZR.bis && alt.K.OPT.index === K.OPT.index
     && alt.K.gef.length === K.gef.length && alt.K.gef.every((r, i) => r.t === K.gef[i].t))
-    for (const k of ['kopf', 'jahre']) if (alt.K.merk[k]) K.merk[k] = alt.K.merk[k];
-  KM = { D, schluessel, K };
+    for (const k of alt.f === S.f && alt.q === S.q ? ['kopf', 'jahre'] : ['jahre']) if (alt.K.merk[k]) K.merk[k] = alt.K.merk[k];
+  KM = { D, schluessel, K, f: S.f, q: S.q };
   return KM.K;
 }
 function rechne() {
   const ZR = E.zeitraum(S.zr);
+  if (ZR.von) ZR.von = E.isoAus(E.ord(ZR.von));       // ein Jahr vor dem 29. Februar: diesen Tag gibt es meist nicht, dann gilt der 1. März
   const OPT = { von: ZR.von, bis: ZR.bis, steuer: S.steuer === '1', div: S.div === '1', index: indexName() };
   const { rs, offen } = berechne(E, D, OPT), f = filterLesen(), dep = t => !f.depot || f.depot.includes(t.depot);
   // alleD: alle Tranchen des gewählten Depots (ohne die übrigen Filter). offenR, offenGef: dasselbe für die Tranchen ohne Kaufpreis
@@ -92,7 +96,7 @@ function geruest(box, seite) {
     el('div', { class: 'geruest', role: 'status', 'aria-live': 'polite' }, el('p', null, T.app.laedtDepot), lange, [1, 2, 3].map(() => el('div', { class: 'geruest-band', 'aria-hidden': 'true' }))));
   setTimeout(() => { lange.hidden = false; }, 3000);
 }
-let letzteSeite = null, letzteAdresse = '', letzterKauf = '', halten, fokusVorGeruest = null;
+let zuletztBreit = 0, letzteSeite = null, letzteAdresse = '', letzterKauf = '', halten, fokusVorGeruest = null;
 const inEinstellungen = s => !!s && s.startsWith('einstellungen/');
 // Ein Kauf steht auf der Seite seines Papiers: k= auf jeder anderen Seite führt dorthin, ohne Eintrag im Verlauf („Zurück“ stimmt).
 // Die Auswahl mehrerer Käufe (k=auswahl) bleibt, wo sie ist.
@@ -106,10 +110,12 @@ function kaufUmleiten() {
   return false;
 }
 function zeichne() {
+  if ($('warteblatt')) return;   // abgemeldet: erst wieder, wenn neuHolen es wegnimmt
   const ziel = location.hash;
   lesen();
+  if (!Object.hasOwn(SEITE_FN, R.seite)) umziehen('uebersicht');   // eine unbekannte Adresse: die Übersicht, auch in Adresse und Leiste
   if (kaufUmleiten()) return;
-  const seite = SEITE_FN[R.seite] ? R.seite : 'uebersicht', box = $('seite');
+  const seite = R.seite, box = $('seite');
   // Reiter oder Seite der Einstellungen verlassen, solange etwas Ungesendetes in einem Feld steht: erst fragen, die Adresse bleibt
   if (inEinstellungen(letzteSeite) && letzteSeite !== seite + '/' + R.arg && !verlassenFragen(() => { location.hash = ziel; })) {
     history.replaceState(null, '', letzteAdresse); lesen(); SPRUNG.ziel = '';
@@ -135,15 +141,16 @@ function zeichne() {
   erklWeg();
   const fokus = neueSeite ? null : fokusMerken() || (fokusVerloren() ? fokusVorGeruest : null);
   fokusVorGeruest = null;
-  if (!neueSeite) { box.style.minHeight = box.offsetHeight + 'px'; clearTimeout(halten); halten = setTimeout(() => box.style.removeProperty('min-height'), 3000); }
+  if (!neueSeite) { box.style.minHeight = box.offsetHeight + 'px'; clearTimeout(halten); halten = setTimeout(() => box.style.removeProperty('min-height'), zuletztBreit === innerWidth ? 3000 : 300); }
   else box.style.removeProperty('min-height');
-  const aufReiter = neueSeite && !!document.activeElement && document.activeElement.matches('.es-reiter a');
+  zuletztBreit = innerWidth;                    // nach dem Drehen passt die alte Höhe nicht mehr: Unter der kürzeren Seite bliebe sonst lange ein leerer Rest
+  const aufReiter = neueSeite && !!document.activeElement && document.activeElement.matches('.es-reiter a, .reiter a');
   ttWeg(); navigation(); baender();
-  const K = D ? kontext() : null;
   const [modul, fn] = SEITE_FN[seite];
-  if (modul) geladen(modul)[fn](box, K, R.arg); else fn(box);
-  document.title = (seite === 'papier' && D && D.papiere[R.arg] ? D.papiere[R.arg].name : T.seiten[seite] || T.app.name) + ' – ' + T.app.name;
-  if (neueSeite) { scrollTo(0, 0); if (letzteSeite) (aufReiter && box.querySelector('.es-reiter [aria-current]') || $('main')).focus({ preventScroll: true }); } else scrollTo(0, scroll);
+  // Scheitert eine Ansicht als Ganzes, steht der Fehler da und nicht „Lädt …“ ohne Ende
+  try { const K = D ? kontext() : null; if (modul) geladen(modul)[fn](box, K, R.arg); else fn(box); } catch (e) { console.error(e); nichtGeladen(box, seite, T.bau.kastenFehler, T.rahmen.neuLaden); }
+  document.title = (seite === 'papier' && D && Object.hasOwn(D.papiere, R.arg) ? D.papiere[R.arg].name : T.seiten[seite] || T.app.name) + ' – ' + T.app.name;
+  if (neueSeite) { scrollTo(0, 0); if (letzteSeite) (aufReiter && box.querySelector(':is(.es-reiter, .reiter) [aria-current]') || $('main')).focus({ preventScroll: true }); } else scrollTo(0, scroll);
   letzteSeite = seite + '/' + R.arg; letzteAdresse = location.hash;
   // Kauf eben zugeklappt: zurück auf seine Zeile; sonst dorthin, wo der Fokus vor dem Zeichnen stand
   const zuKauf = letzterKauf && !S.k ? letzterKauf : '';
@@ -159,6 +166,7 @@ beimWechsel(zeichne);
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', toastAnheften);
 dialogSchutz();
 dateiSchutz();
+abschiedBeachten();
 begriffeBeobachten();
 
 const GLOCKE = $('glockeBtn');   // steht im Menü am Namen, das bei jedem Öffnen neu gefüllt wird
@@ -233,9 +241,16 @@ function verbergen() { verbergenSetzen(!VERBORGEN.an); rahmenTexte(); zeichne();
 
 addEventListener('lotwise:verbergen', verbergen);   // Haken in den Einstellungen
 
+// Abgemeldet, aber hier wartet etwas (warteblatt): Ab jetzt schickt api() von hier nichts mehr ab. Ist derselbe Nutzer wieder angemeldet, holt neuHolen
+// die Seite zurück; bei einem anderen beginnt der Tab von vorn.
+function verdecken() { BAND.abgelaufen = true; warteblatt(); document.title = T.app.name; }
+const jemandAnderes = async () => !(STATUS && STATUS.entwicklung) && (await api('/api/konto')).konto.name !== KONTO.name;
 async function neuHolen() {
   try {
-    await allesLaden(); BAND.abgelaufen = false; BAND.offline = false; BAND.ohneStand = false; DEPOT_FEHLER = null; rahmenTexte();
+    if (BAND.abgelaufen && await jemandAnderes()) { verdecken(); location.replace('/'); return false; }
+    await allesLaden();
+    const blatt = $('warteblatt'); if (blatt) blatt.remove();
+    BAND.abgelaufen = false; BAND.offline = false; BAND.ohneStand = false; DEPOT_FEHLER = null; rahmenTexte();
     if (ungesichert()) { baender(); toast(T.app.neueDaten, zeichne, T.app.aktualisieren); } else zeichne();   // getippte Werte bleiben
     if (!KONTO.name) kontoHinweise();
     return true;
@@ -270,7 +285,7 @@ function vorladen() {
 function startFehler(e) {
   BAND.stoerungen = (e.daten && e.daten.fehler && e.daten.fehler.stoerungen) || null;
   BAND.ohneStand = true;
-  nichtGeladen($('seite'), SEITE_FN[R.seite] ? R.seite : 'uebersicht', ladeFehler(e), T.rahmen.neuLaden);
+  nichtGeladen($('seite'), R.seite, ladeFehler(e), T.rahmen.neuLaden);
   baender();
 }
 // Sofort: Rahmen, Navigation und Seitengerüst. Alle Anfragen gleichzeitig; Seiten ohne Depot erscheinen, sobald der Status da
@@ -284,12 +299,12 @@ async function start() {
   if (hinweis) hinweis.remove();
   const l = ladenBeginnen();
   vorladen();
-  lade(SEITE_FN[R.seite] && SEITE_FN[R.seite][0] || 'uebersicht').catch(() => {}).then(restLaden);   // gleichzeitig mit den Zahlen
+  lade(SEITE_FN[R.seite][0] || 'uebersicht').catch(() => {}).then(restLaden);   // gleichzeitig mit den Zahlen
   l.depot.catch(e => { DEPOT_FEHLER = e; });
   try { await l.rest; }
   catch (e) {
     // Sitzung beim Öffnen schon abgelaufen (z. B. Seite aus dem Speicher wiederhergestellt): gleich zur Anmeldung, danach zurück
-    if (e.code === 'abgelaufen') { location.replace('/anmeldung/?ziel=' + encodeURIComponent(location.pathname + location.hash)); return; }
+    if (e.code === 'abgelaufen') { zurAnmeldung(location.pathname + location.hash); return; }
     startFehler(e); return;
   }
   if (!D) { rahmenTexte(); zeichne(); }   // ist das Depot schon da, zeichnet unten einmal alles
@@ -301,8 +316,8 @@ async function start() {
 }
 // Ein Depot, das nach dem Zeichnen ankommt (Laden im Hintergrund nach einer Antwort): Seiten, die es zeigen, neu zeichnen
 addEventListener('lotwise:depot', () => {
-  if (!D || gezeichnetMit === D || !brauchtDepot()) return;
-  if (ungesichert()) { toast(T.app.neueDaten, zeichne, T.app.aktualisieren); return; }
+  if (!D || gezeichnetMit === D || !brauchtDepot() && R.seite !== 'umsaetze') return;   // „Konten“ trägt nur „Kauf vom …“ nach
+  if (ungesichert()) { if (brauchtDepot()) toast(T.app.neueDaten, zeichne, T.app.aktualisieren); return; }
   zeichne();
 });
 // Der eigene Name für die Ecke links unten; dazu nach der Anmeldung deutlich zeigen, was am Zugang geschah (api_formate 15.2).
@@ -322,14 +337,19 @@ beiApi({
   abgelaufen: () => { BAND.abgelaufen = true; baender(); },
   offline: () => { fehlte = true; if (!BAND.offline) { BAND.offline = true; baender(); } probePlanen(); },
   online: () => { if (BAND.offline) { BAND.offline = false; baender(); } },
+  bleiben: fremd => { if (!wartetHier() && !(fremd && ungesichert())) return false; verdecken(); return true; },
 });
 addEventListener('lotwise:neu', neuHolen);
 addEventListener('hashchange', zeichne);
-// Gleichzeitig geändert: beim Zurückkehren neu laden, offene Dialoge bleiben
+// Gleichzeitig geändert: beim Zurückkehren neu laden, offene Dialoge bleiben. Ist die Anmeldung inzwischen beendet (abgelaufen, Passwort geändert, auf
+// einem anderen Gerät abgemeldet), geht es zur Anmeldung und danach hierher zurück; nur wer gerade etwas eingibt oder einen Upload oder Import offen
+// hat, behält die Seite mit dem Band. Hat er sich in einem anderen Tab schon neu angemeldet, geht es gleich weiter
 addEventListener('visibilitychange', async () => {
-  if (document.hidden || !D) return;
-  try { const [neu] = await Promise.all([ladeDepot(), ladeStatus()]); if (neu && !ungesichert()) { zeichne(); toast(T.app.aktualisiert); } } catch (e) { /* Band zeigt es */ }
+  if (document.hidden || !D && !BAND.abgelaufen) return;
+  if (BAND.abgelaufen && (await neuHolen() || $('warteblatt'))) return;
+  try { const [neu] = await Promise.all([ladeDepot(), ladeStatus()]); if (neu && !ungesichert()) { zeichne(); toast(T.app.aktualisiert); } } catch (e) { if (e.code === 'abgelaufen' && !ungesichert() && !wartetHier()) zurAnmeldung(location.pathname + location.hash); }
 });
+addEventListener('focus', () => { if ($('warteblatt')) neuHolen(); });   // angemeldet im Fenster daneben
 // Gewählt wird in der Leiste, unter „Mehr“ und unter „Darstellung“: Alle drei zeigen danach denselben Stand
 const thema = () => { hellDunkelZeigen(); zeichne(); };
 addEventListener('lotwise:thema', thema);
@@ -341,8 +361,8 @@ $('einBtn').onclick = $('einBtn2').onclick = hinzufuegen;
 $('verbergenBtn').onclick = $('verbergenBtn2').onclick = verbergen;
 addEventListener('keydown', e => {
   if (e.target.closest('input,select,textarea,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-  const n = '123456'.indexOf(e.key);
-  if (n >= 0) { location.hash = seitenLink(SEITEN[n]); return; }
+  const ziel = SEITEN[e.key - 1];                      // 1 bis 7
+  if (ziel) { location.hash = seitenLink(ziel); return; }
   if (e.key === '/') { const s = document.querySelector('#seite [data-suche]'); if (s) { e.preventDefault(); s.focus(); } }
   if (e.key === 'v' || e.key === 'V') verbergen();
   if ((e.key === 'n' || e.key === 'N') && !nurLesen()) { e.preventDefault(); hinzufuegen(); }
@@ -350,4 +370,3 @@ addEventListener('keydown', e => {
 let uhr, breite = innerWidth;
 addEventListener('resize', () => { clearTimeout(uhr); uhr = setTimeout(() => { if (innerWidth !== breite) { breite = innerWidth; zeichne(); } }, 150); });
 start();
-export { MIT_DEPOT };

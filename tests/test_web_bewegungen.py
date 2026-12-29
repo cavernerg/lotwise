@@ -70,6 +70,16 @@ def test_liste_alle_konten_mit_summen(lesen):
     assert [x["buchungstag"] for x in d["bewegungen"]] == sorted((x["buchungstag"] for x in d["bewegungen"]), reverse=True)
 
 
+def test_abrechnung_zur_buchung(lesen):
+    """`buchungen[].beleg` ist die Abrechnung, nie der Kontoauszug, auch wenn er selbst gebucht hat."""
+    c, erw, _ = lesen
+    dok, je = erw["dokumente"], {}
+    for b in _alle(c)["bewegungen"]:
+        for x in b["buchungen"]:
+            je.setdefault(b["art"], set()).add(x["beleg"])
+    assert je == {"wertpapier": {dok["abr-kauf"]}, "ertrag": {dok["dividende"]}, "gebuehr": {None}}
+
+
 @pytest.mark.parametrize("filter_, anzahl", [
     ({"konto": "05"}, 6), ({"depot": "eigen"}, 19), ({"konto": "03,04"}, 19), ({"von": "2025-04-01", "bis": "2025-04-30"}, 4),
     ({"richtung": "ein", "konto": "05"}, 3), ({"richtung": "aus", "konto": "05"}, 3), ({"min": "1000", "max": "1000"}, 3),
@@ -239,6 +249,15 @@ def gross(tmp_path_factory):
                    SELECT 1 + (id - 1) / 240, (id - 1) % 240, id, 1 + (id - 1) / 240 FROM kontobewegung""")
     con.execute("""INSERT INTO kontobewegung_fundstelle(dokument_id, position, bewegung_id, extrakt_id)
                    SELECT 2 + (id - 1) / 240, 1000 + (id - 1) % 240, id, 2 + (id - 1) / 240 FROM kontobewegung WHERE id % 10 = 0""")
+    # jede Bewegung ab 2025 hat eine Buchung mit Abrechnung (Dokument 1000), der Kontoauszug bestätigt sie
+    con.execute("INSERT OR IGNORE INTO depot(id, name) VALUES ('eigen', 'Eigenes Depot')")
+    con.execute("INSERT INTO dokument(id, sha256, dateiname, pfad, quelle, belegart) VALUES (1000, ?, 'b.pdf', 'p1000', 'upload', 'abrechnung')", (f"{1000:064x}",))
+    con.execute("""INSERT INTO buchung(id, depot_id, art, unterart, datum, brutto_ct, netto_ct, quelle)
+                   SELECT id, 'eigen', 'gebuehr', 'depotentgelt', buchungstag, -abs(betrag_kw), -abs(betrag_kw), 'import'
+                   FROM kontobewegung WHERE buchungstag >= '2025-01-01'""")
+    con.execute("INSERT INTO beleg_bezug(buchung_id, dokument_id, position, rolle) SELECT id, 1000, id, 'haupt' FROM buchung")
+    con.execute("""INSERT INTO beleg_bezug(buchung_id, dokument_id, position, rolle) SELECT u.id, f.dokument_id, f.position, 'bestaetigung'
+                   FROM buchung u JOIN kontobewegung_fundstelle f ON f.bewegung_id = u.id""")
     con.execute("COMMIT")
     yield con
     con.close()
@@ -261,13 +280,16 @@ def _plaene(con, p):
 @pytest.mark.parametrize("filter_", [{}, {"konto": "konto:1"}, {"konto": "konto:1,konto:2"}, {"q": "laden 5"}, {"konto": "konto:1", "q": "laden 5"},
                                      {"von": "2010-01-01", "bis": "2012-12-31"}, {"folge": "alt"}, {"ab": "2010-01-01.5"}, {"richtung": "ein", "min": "10"}])
 def test_gross_jede_abfrage_nutzt_ihren_index(gross, filter_):
-    """Die Abfragen, wie sie wirklich laufen: Seite, Summen, Fundstellen, Buchungen; nie eine Tabelle ganz (außer den Bankkonten)."""
+    """Die Abfragen, wie sie wirklich laufen: Seite, Summen, Fundstellen, Buchungen; nie eine Tabelle ganz (außer den Bankkonten und, bei
+    einer Suche, den kleinen Tabellen, in denen sie je Anfrage einmal nachsieht)."""
+    klein = {"bankkonto"} | ({"papier", "papier_kennung", "buchung", "dokument", "kontobuchung"} if "q" in filter_ else set())
     d, plaene = _plaene(gross, filter_)
+    assert "beleg_bezug" in plaene or not any(b["buchungen"] for b in d["bewegungen"])
     assert d["bewegungen"] and {"summen", "seite", "kontobewegung_fundstelle", "extrakt", "kontobewegung_buchung", "pruefpunkt"} <= set(plaene)
     for art in ("summen", "seite"):
         assert any("kontobewegung_liste (konto=?" in z for z in plaene[art]), (art, plaene[art])
     for art, plan in plaene.items():
-        if art != "bankkonto":                                # die Sicht selbst liest nur ihr kleines Zwischenergebnis
+        if art not in klein:                                  # die Sicht selbst liest nur ihr kleines Zwischenergebnis
             assert not [z for z in plan if z.startswith("SCAN") and z != "SCAN kontobewegung_buchung"], (art, plan)
     if not {"q"} & set(filter_):
         assert any("COVERING INDEX" in z for z in plaene["summen"]), plaene["summen"]
@@ -279,17 +301,21 @@ def test_gross_jede_abfrage_nutzt_ihren_index(gross, filter_):
 
 def test_gross_index_feste_abfragen_kleine_seite(gross):
     zaehler = []
+
+    def zaehle(**p):
+        zaehler.clear()
+        return rb.liste(gross, p), len(zaehler)
     gross.set_trace_callback(lambda s: zaehler.append(s) if s.lstrip().upper().startswith(("SELECT", "WITH")) else None)
     try:
-        klein = rb.liste(gross, {"je_seite": "10"})
-        n10 = len(zaehler)
-        zaehler.clear()
-        voll = rb.liste(gross, {"je_seite": "100", "q": "laden 5"})
-        n100 = len(zaehler)
+        (klein, n10), (_, n100) = zaehle(je_seite="10"), zaehle(je_seite="100")
+        (_, q10), (voll, q100), (_, viele) = zaehle(je_seite="10", q="laden 5"), zaehle(je_seite="100", q="laden 5"), zaehle(q="laden einkauf nummer 5")
     finally:
         gross.set_trace_callback(None)
-    assert n10 == n100 and len(klein["bewegungen"]) == 10 and len(voll["bewegungen"]) == 100
+    assert all(b["buchungen"][0]["beleg"] == 1000 for b in klein["bewegungen"])      # mit Buchungen gezählt: auch ihre Abrechnung kostet je Seite eine Abfrage
+    assert n10 == n100 == 9 and q10 == q100 == viele == n10 + 5 and len(klein["bewegungen"]) == 10 and len(voll["bewegungen"]) == 100
     assert klein["anzahl"] == 100_000 and voll["anzahl"] < 100_000
-    seite = rb.liste(gross, {})                             # so, wie die App sie schickt (JSONResponse: ohne Leerzeichen)
-    assert all(b["fundstelle"]["rechteck"] for b in seite["bewegungen"])
-    assert len(json.dumps(seite, ensure_ascii=False, separators=(",", ":")).encode()) < 50_000
+    # so, wie die App sie schickt (JSONResponse: ohne Leerzeichen): Zeilen ohne Buchung und die Seite, die man beim Öffnen sieht (jede Zeile mit Buchung)
+    for filter_, grenze in (({"bis": "2024-12-31"}, 50_000), ({}, 53_000)):
+        seite = rb.liste(gross, filter_)
+        assert len(seite["bewegungen"]) == rb.JE_SEITE and all(b["fundstelle"]["rechteck"] for b in seite["bewegungen"])
+        assert len(json.dumps(seite, ensure_ascii=False, separators=(",", ":")).encode()) < grenze, filter_

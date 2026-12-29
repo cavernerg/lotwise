@@ -1,4 +1,4 @@
-// Bankkonto, Monate: je Währung ein Abschnitt, nie gemischt; ein Monat ohne Kontoauszug steht als eigene Zeile da. Nur erfundene Daten.
+// Konten, Monate: je Währung ein Abschnitt, nie gemischt; ein Monat ohne Kontoauszug steht als eigene Zeile da. Nur erfundene Daten.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helfer.js';

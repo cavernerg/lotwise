@@ -45,6 +45,15 @@ def _fragen(s):
     return [x for x in s.ersatz.echt("/api/pruefliste")["pruefpunkte"] if x["isin"] == ISIN and x["art"] in ("kapitalmassnahme", "bestand_abweichung")]
 
 
+def _splits_oeffnen(s):
+    """Am Handy ist die Kachel zu und nennt den jüngsten Split."""
+    p = s.page
+    if s.breite_px == 390:
+        expect(p.locator(".k-klappt:has(#h-ps) .k-kern")).to_have_text("Split am 10.05.2026")
+        s.aufklappen("#h-ps .k-knopf")
+    return p.locator("section[aria-labelledby=h-ps] li")
+
+
 def _zeile_pruefen(s, zeile):
     p = s.page
     wort = zeile.locator(".wort", has_text="von selbst")
@@ -65,7 +74,7 @@ def test_steht_mit_grund_da_und_laesst_sich_zuruecknehmen(s, wo):
     if wo == "erledigt":
         zeile = p.locator(".fr-erledigt-l li", has_text="Split gebucht")
     else:
-        zeile = p.locator("section[aria-labelledby=h-ps] li")
+        zeile = _splits_oeffnen(s)
         expect(zeile).to_contain_text("10.05.2026: aus 1 Stück werden 4")
     expect(zeile).to_have_count(1)
     knopf = _zeile_pruefen(s, zeile)
@@ -86,7 +95,7 @@ def test_fehler_steht_am_knopf(s):
     p = s.page
     s.oeffne(f"#/papier/{ISIN}")
     p.route(re.compile(r".*/api/pruefliste/wieder_oeffnen$"), lambda r: r.fulfill(status=409, json={"fehler": {"code": "konflikt", "grund": "ueberverkauf", "text": "x"}}))
-    zeile = p.locator("section[aria-labelledby=h-ps] li")
+    zeile = _splits_oeffnen(s)
     zeile.get_by_role("button", name="Zurücknehmen").click()
     expect(zeile.locator("[role=alert]")).to_contain_text("Damit würde mehr verkauft, als im Bestand ist.")
     expect(zeile.get_by_role("button", name="Zurücknehmen")).to_be_enabled()

@@ -9,7 +9,7 @@ import { leseZahl } from '../zahl.js';
 import { S, adresse, gehe, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
 import { erkl, erklAn } from '../ui/erklaerung.js';
-import { haken, knopf, leereAnsicht, linkKnopf } from '../ui/bausteine.js';
+import { aufklapper, haken, knopf, leereAnsicht, linkKnopf } from '../ui/bausteine.js';
 import { belegWeg, seitenBild } from '../ui/beleg.js';
 import { auswahl, fehlerBand, ladeFehler, textFeld, zahlFeld } from '../ui/felder.js';
 import { felderMarkieren, fehlerText, toast } from '../ui/meldung.js';
@@ -145,24 +145,23 @@ export async function nachlauf() {
 }
 
 // Zusammengefasste Fragen: betroffene Stichtage (Bestandsabgleich) bzw. wartende Belege (Überverkauf) zugeklappt
-function betroffenEl(p) {
+function betroffen(p) {
   const d = p.daten || {};
   const tage = Array.isArray(d.stichtage) && d.stichtage.length > 1 ? d.stichtage : null;
   const belege = Array.isArray(d.belege) && d.belege.length > 1 ? d.belege : null;
-  if (!tage && !belege) return null;
-  const liste = el('ul', { class: 'ergebnisse kurz' });
-  const auf = el('details', { class: 'auf gruppe betroffen' }, el('summary', null, tage ? T.pruef.betroffenTage(tage.length, datum(d.von || tage[0]), datum(d.bis || tage[tage.length - 1]))
-    : T.pruef.betroffenBelege(belege.length)), liste);
-  auf.addEventListener('toggle', () => {
-    if (!auf.open || liste.childElementCount) return;
-    if (tage) ersetze(liste, tage.map(t => el('li', null, datum(t))));
-    else ersetze(liste, belege.map(id => {
+  return tage || belege ? { d, tage, belege } : null;
+}
+function betroffenEl(p) {
+  const b = betroffen(p);
+  if (!b) return null;
+  const { d, tage, belege } = b;
+  const kopf = tage ? T.pruef.betroffenTage(tage.length, datum(d.von || tage[0]), datum(d.bis || tage[tage.length - 1])) : T.pruef.betroffenBelege(belege.length);
+  return aufklapper('betroffen/' + p.id, kopf, () => el('ul', { class: 'ergebnisse kurz' }, tage ? tage.map(t => el('li', null, datum(t)))
+    : belege.map(id => {
       const name = el('span', { class: 'datei ende' }, el('bdi', null, T.belege.belegNr(id))), weg = belegWeg(id, { von: T.belege.belegNr(id) });
       liste_(`/api/dokumente/${id}`).then(r => { ersetze(name, el('bdi', null, r.dokument.dateiname)); name.title = r.dokument.dateiname; weg.setAttribute('aria-label', `${T.beleg.ansehen}, ${r.dokument.dateiname}`); }).catch(() => {});
       return el('li', null, name, weg);
-    }));
-  });
-  return auf;
+    })), { class: 'gruppe betroffen' });
 }
 
 // ───── eine Frage zeichnen ─────
@@ -175,7 +174,7 @@ export function aufstellung(r) {
     r.zeilen.map(z => el('tr', { role: 'row', class: z.zwischen ? 'fr-zwischen' : null }, kopf(z), el('td', { class: 'n', role: 'cell' }, el('span', { class: z.kurs ? 'kurs' : 'betrag' }, z.text)))),
     s ? el('tr', { class: 'su', role: 'row' }, kopf(s), el('td', { class: 'n', role: 'cell' }, strichEl({ art: s.art, grund: null }, s.art === 'offen' && s.text ? el('mark', null, s.text) : s.text || el('span', { class: 'platz' })))) : null));
 }
-const auf = (titel, props, ...inhalt) => el('details', { class: 'auf fr-auf', ...props }, el('summary', null, titel), inhalt);
+const auf = (p, id, titel, ...inhalt) => aufklapper(id + '/' + p.id, titel, inhalt, { class: 'fr-auf', id });
 
 // Fertige Vorschläge des Servers zuerst; das Formular und die übrigen Antworten zugeklappt darunter
 // Bei „Welcher Betrag stimmt?“ stehen die zwei Beträge und der eigene schon als Antworten da
@@ -185,7 +184,7 @@ const mitVorschlag = p => !!(p.vorschlaege && p.vorschlaege.length) && !OHNE_VOR
 const OHNE_TEXT = ['neues_depot', 'neues_konto', 'fassung', 'zweimal_gebucht'];
 
 // „Betrifft …“ steht als eigene Aufstellung da; im Satz des Servers fällt es dann weg
-const ohneBetrifft = (p, text) => betroffenEl(p) ? text.replace(/\s*Betrifft [\d.]+ ((?:Stichtage|Depotauszüge), [\d.]+ bis [\d.]+|Belege)\.?\s*$/, '') : text;
+const ohneBetrifft = (p, text) => betroffen(p) ? text.replace(/\s*Betrifft [\d.]+ ((?:Stichtage|Depotauszüge), [\d.]+ bis [\d.]+|Belege)\.?\s*$/, '') : text;
 // dieselbe Frage steht auch im Vergleich mit der Bank: von dort geht es zur nächsten dort
 const hier = () => S.t === 'bank' ? 'bank' : 'pruefen';
 export async function pruefFall(box, p) {
@@ -236,17 +235,17 @@ export async function pruefFall(box, p) {
   const oben = k.oben !== undefined ? k.oben : aufstellung(f.rechnung), rechnung = oben && oben.matches && oben.matches('#probe,.fr-re') ? oben : null;
   // ein Satz Zweifel: Passt ein Split noch nicht, ist es der Grund dafür; wartet die Frage, muss der Nutzer nichts tun
   const wege_ = vorschlag ? [ja, zu, vorschlaegeEl(p, antworte, band, { hauptknopf: !p.wartet && !beleg && p.unterart !== 'ignoriertes_depot', wahl: istWahl(p), nein: beleg }), wege(offenDaneben.map(a => weg(a, ''))), band,
-    antworten.some(Boolean) ? el('details', { class: 'auf fr-auf andere-angaben' }, el('summary', null, T.vorschlag.anders), eigenes) : null, p.wartet ? null : leiseReihe([spaeter()])] : eigenes;
+    antworten.some(Boolean) ? aufklapper('anders/' + p.id, T.vorschlag.anders, eigenes, { class: 'fr-auf andere-angaben' }) : null, p.wartet ? null : leiseReihe([spaeter()])] : eigenes;
   const links = el('div', { class: 'fr-links' }, rechnung ? null : oben,
     wasTun ? kurzEl(wasTun, { class: 'pfall-text', id: 'wasTun' }) : zweifel(ohneBetrifft(p, f.satz), f.mehr), p.wartet && p.wartet_beleg && p.wartet_beleg.antwort_noetig ? el('p', { class: 'pfall-text', id: 'wartetAuf' }, el('a', { href: adresse('belege', '', { t: 'pruefen', p: String(p.wartet_beleg.frage_id), pa: '' }) }, T.fragen.wartetZurFrage))
       : p.wartet ? el('p', { class: 'pfall-text', id: 'wartetAuf' }, T.fragen.wartetSatz, ' ', erkl(T.fragen.mehrDazu, T.fragen.wartetMehr)) : null, ursache && !istWahl(p) ? el('p', null, ursache) : null,
-    p.wartet ? auf(T.fragen.trotzdem, { id: 'trotzdem-jetzt' }, wege_) : wege_);
+    p.wartet ? auf(p, 'trotzdem-jetzt', T.fragen.trotzdem, wege_) : wege_);
   const alle = [hauptA, ...neben, ...leise, ...(k.hier || []), ...alsVorschlag].filter((a, i, l) => a && l.indexOf(a) === i && (geht(a) || dort(a))), weiter = naechsteFrage(p);
   const satz = OHNE_TEXT.includes(p.unterart) || !p.text || p.text === f.satz ? null : el('p', null, ohneBetrifft(p, p.text.replace(/^Beleg ohne Entscheidung:\s*/, '')));
-  ersetze(box, nach ? el('p', { class: 'fr-wieder', role: 'status', id: 'nachAntwort' }, el('mark', null, nach)) : null, titel(f, dok), gleicheFalten(el('div', { class: 'fr-beide' }, quelleEl(p), el('div', null, eintragEl(p, !!rechnung), rechnung))),
-    el('div', { class: k.rechts ? 'fr-fall fr-zwei' : 'fr-fall' }, links, schmal() && k.rechts && k.rechts.matches('.blatt') ? auf(T.pruef.vorschauAuf, { id: 'belegVorschau' }, k.rechts) : k.rechts || null), k.breit && schmal() ? auf(T.pruef.beideAuf, { id: 'belegVorschau' }, k.breit) : k.breit || null,
-    alle.some(a => f.hilfe(a)) ? auf(T.fragen.hilfeTitel, { id: 'antwortHilfe' }, el('dl', { class: 'antwort-hilfe' }, alle.filter(a => f.hilfe(a)).map(a => [el('dt', null, name(a).replace(/ …$/, '')), el('dd', null, f.hilfe(a))]))) : null,
-    auf(T.fragen.einzelheiten, { id: 'einzelheiten' }, satz, k.einzeln || null, betroffenEl(p), el('p', { class: 'muted klein' }, T.pruef.offenSeit(datum((p.erstellt || '').slice(0, 10))))),
+  ersetze(box, nach ? el('p', { class: 'fr-wieder', role: 'status', id: 'nachAntwort' }, el('mark', null, nach)) : null, titel(f, dok), gleicheFalten(el('div', { class: 'fr-beide' }, quelleEl(p), el('div', null, eintragEl(p, !!rechnung), rechnung)), p.id),
+    el('div', { class: k.rechts ? 'fr-fall fr-zwei' : 'fr-fall' }, links, schmal() && k.rechts && k.rechts.matches('.blatt') ? auf(p, 'belegVorschau', T.pruef.vorschauAuf, k.rechts) : k.rechts || null), k.breit && schmal() ? auf(p, 'belegVorschau', T.pruef.beideAuf, k.breit) : k.breit || null,
+    alle.some(a => f.hilfe(a)) ? auf(p, 'antwortHilfe', T.fragen.hilfeTitel, el('dl', { class: 'antwort-hilfe' }, alle.filter(a => f.hilfe(a)).map(a => [el('dt', null, name(a).replace(/ …$/, '')), el('dd', null, f.hilfe(a))]))) : null,
+    auf(p, 'einzelheiten', T.fragen.einzelheiten, satz, k.einzeln || null, betroffenEl(p), el('p', { class: 'muted klein' }, T.pruef.offenSeit(datum((p.erstellt || '').slice(0, 10))))),
     weiter && weiter !== String(p.id) ? el('p', { class: 'nur-schmal fr-weiter' }, el('a', { href: adresse('belege', '', { t: hier(), p: weiter }) }, T.fragen.naechste)) : null);
   for (const [a, w] of Object.entries(k.wahl || {})) anWahl(links.querySelector(`[data-antwort="${a}"]`), w);
   titelFokus(box.querySelector('#h-frage'));
@@ -597,7 +596,7 @@ async function stornoForm({ p, dok, band, f }) {
   const hinweis = el('div'), eine = b => el('label', { class: 'schalter' }, el('input', { type: 'radio', name: 'storno-ziel', value: b.id, checked: kand.length === 1 }),
     el('span', null, T.pruef.kandidat(datum(b.datum), b.stueck == null ? null : stk(b.stueck), eur(b.netto)) + (b.isin ? ', ' + papier(b.isin).name : ''), passt(b) ? [', ', el('span', { class: 'sub' }, T.pruef.storno.passt)] : null));
   const wahl = el('fieldset', { class: 'feldgruppe fr-wahl' }, el('legend', null, T.pruef.storno.welche),
-    kand.length ? (vorn.length ? vorn : kand).map(eine) : el('p', { class: 'muted' }, T.pruef.storno.keine), rest.length ? auf(T.pruef.storno.andere(rest.length), {}, rest.map(eine)) : null);
+    kand.length ? (vorn.length ? vorn : kand).map(eine) : el('p', { class: 'muted' }, T.pruef.storno.keine), rest.length ? auf(p, 'stornoAndere', T.pruef.storno.andere(rest.length), rest.map(eine)) : null);
   const ziel = () => { const i = wahl.querySelector('input:checked'); return i && kand.find(b => b.id === Number(i.value)); }, mitZiel = weiter => () => weiter(ziel().id);
   const erst = T.pruef.storno.erstWaehlen, an = kand.length ? [wahl] : [];
   return { oben: null, form: [wahl, hinweis], rechts: belegBild(dok, []),
@@ -707,9 +706,9 @@ async function ohnePapier({ p, band, f }) {
     el('tbody', null, zeilen.map((z, i) => el('tr', null, el('td', { class: 'wahl' }, boxen[i]), el('td', null, datum(z.umsatz && z.umsatz.buchungstag)),
       el('td', { class: 'n' }, z.umsatz && z.umsatz.betrag != null ? geld(Number(z.umsatz.betrag), z.umsatz.waehrung) : '–'), el('td', null, z.text || ''))))));
   return { oben: null, felder: { depot_zu: depots.length ? el('div', { class: 'formular eng' }, el('label', null, el('span', null, T.pruef.ohnePapier.depot), zu)) : null }, form: [
-    zeilen.length ? auf(T.pruef.ohnePapier.zeilen(zeilen.length), { class: 'auf fr-auf ohne-papier-zeilen' },
+    zeilen.length ? aufklapper('zeilen/' + p.id, T.pruef.ohnePapier.zeilen(zeilen.length), [
       el('div', { class: 'knopfreihe' }, knopf(T.pruef.ohnePapier.alleWaehlen, { onclick: alle(true) }, 'leise mini'), knopf(T.pruef.ohnePapier.keine, { onclick: alle(false) }, 'leise mini')),
-      tabelle, depots.length ? el('div', { class: 'knopfreihe' }, kNur) : null) : null],
+      tabelle, depots.length ? el('div', { class: 'knopfreihe' }, kNur) : null], { class: 'fr-auf ohne-papier-zeilen' }) : null],
   tun: { depot_zu: depots.length ? () => senden(false) : null }, namen: { depot_zu: T.pruef.ohnePapier.alle(zeilen.length, null, summe_) },
     wahl: depots.length ? { depot_zu: { an: [zu], frei: () => zu.value, grund: T.vorschlag.erstDepot, name: () => T.pruef.ohnePapier.alle(zeilen.length, zu.value ? zu.selectedOptions[0].textContent : null, summe_) } } : {} };
 }

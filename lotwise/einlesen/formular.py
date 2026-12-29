@@ -5,6 +5,7 @@ unverändert buchen lassen."""
 import json
 
 from lotwise.einlesen import depots
+from lotwise.kern.buchen import genannt
 
 
 def _depots(c):
@@ -78,6 +79,6 @@ def mit_depot(c, p, werte):
         from lotwise.kern.buchen import Regelverstoss
         alle = _depots(c)
         if len(alle) > 1:
-            raise Regelverstoss("Depot fehlt: bitte ein Depot wählen.", {"depot": "Pflichtfeld: " + ", ".join(x["id"] for x in alle)})
+            raise Regelverstoss("Depot fehlt: bitte ein Depot wählen.", {"depot": "Pflichtfeld: " + ", ".join(genannt(x["id"]) for x in alle)})
         return werte
     return {**werte, "buchung": {**b, "depot": d}}

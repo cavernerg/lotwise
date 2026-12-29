@@ -3,6 +3,7 @@ feindliche Dateien bleiben folgenlos; fehlende PDFs kommen über die SHA-256 wie
 import hashlib
 import io
 import json
+import re
 import zipfile
 
 import pytest
@@ -49,6 +50,18 @@ def bauen(x) -> bytes:
 
 def frisch(tmp_path, name="ziel.sqlite"):
     return db.oeffnen(tmp_path / name)
+
+
+def test_der_eigene_export_kommt_auch_ueber_der_grenze_fuer_csv_dateien_zurueck(export, tmp_path, monkeypatch):
+    """Belege und Einträge von Hand zählen beim Import nicht mit: Ein Konto kann mehr Buchungen haben, als CSV-Dateien ihm geben dürfen."""
+    assert gs.g.MAX_BUCHUNGEN_GESAMT > 1.5 * gs.g.MAX_BUCHUNGEN
+    monkeypatch.setattr(gs.g, "MAX_BUCHUNGEN", 5)
+    c = frisch(tmp_path)
+    assert gs.einspielen(c, export)["tabellen"]["buchung"] > 5
+    c.close()
+    monkeypatch.setattr(gs.g, "MAX_BUCHUNGEN_GESAMT", 5)
+    with pytest.raises(buchen.Regelverstoss, match="mehr als 5"):
+        gs.einspielen(frisch(tmp_path, "zweite.sqlite"), export)
 
 
 def tranchen(con):
@@ -260,6 +273,44 @@ def test_belege_nach_gesamtexport_ueber_sha_anhaengen(tmp_path):
     stand = db.datenstand(c)
     r2 = gs.belege_einspielen(c, roh_zip, ordner, lesen=em.lesen)
     assert r2["angehaengt"] == 0 and {z["ergebnis"] for z in r2["dateien"]} == {"schon_vorhanden"} and db.datenstand(c) == stand
+
+
+def _nur_dokumente(tmp_path, inhalte):
+    """Konto nach einem Gesamtexport, der diese Dateien nennt; die Dateien selbst fehlen noch."""
+    quelle = em.leer(tmp_path / "q.sqlite", papiere=())
+    for i, d in enumerate(inhalte):
+        sha = hashlib.sha256(d).hexdigest()
+        quelle.execute("INSERT INTO dokument(sha256, dateiname, pfad, quelle) VALUES (?, ?, ?, 'upload')", (sha, f"{i}.pdf", f"{sha[:2]}/{sha}.pdf"))
+    c = frisch(tmp_path)
+    gs.einspielen(c, b"".join(export_gesamt.strom(quelle)))
+    return c
+
+
+@pytest.mark.parametrize("trocken", [False, True])
+def test_angehaengte_belege_gehen_durch_denselben_filter_wie_ein_upload(tmp_path, trocken):
+    """Der Gesamtexport nennt die Dateien, geprüft ist damit keine: Nur was auch ein Upload annähme, kommt in den Belegordner."""
+    from tests.muster import pdf
+    from tests.test_lesen_aktive_inhalte import AKTIV, NICHT_PRUEFBAR
+    gut, schlecht = pdf.pdf(pdf.abrechnung()), [AKTIV["im_trailer"], NICHT_PRUEFBAR["sammelobjekt_kaputt"], b"<script>kein PDF</script>"]
+    c, ordner = _nur_dokumente(tmp_path, [gut, *schlecht]), tmp_path / "belege"
+    roh = _zip([("gut.pdf", gut), *((f"x/\u202e{i}.pdf", d) for i, d in enumerate(schlecht))])
+    r = gs.belege_uebernehmen(c, gs.belege_lesen(c, roh, ordner), ordner, trocken=True) if trocken else gs.belege_einspielen(c, roh, ordner)
+    assert [p.read_bytes() for p in ordner.rglob("*.pdf")] == ([] if trocken else [gut])
+    assert r["angehaengt"] == 1 and r["nicht_angehaengt"] == 3 and r["summen"]["abgewiesen"] == 3 and r["summen"]["schon_vorhanden"] == 1
+    assert [z.get("grund") for z in r["dateien"]] == [None, "aktive Inhalte", "nicht prüfbar", "kein PDF"]
+    assert [z["datei"] for z in r["dateien"]] == ["gut.pdf", "0.pdf", "1.pdf", "2.pdf"]
+
+
+def test_datei_die_beim_lesen_noch_da_war_wird_nie_ungeprueft_angehaengt(tmp_path):
+    daten = em.datei(em.abrechnung())
+    c, ordner = _nur_dokumente(tmp_path, [daten]), tmp_path / "belege"
+    gs.belege_einspielen(c, _zip([("a.pdf", daten)]), ordner, lesen=em.lesen)
+    [pfad] = ordner.rglob("*.pdf")
+    vorlagen = gs.belege_lesen(c, _zip([("a.pdf", daten)]), ordner, em.lesen)
+    pfad.unlink()                                       # verschwindet zwischen Lesen und Übernehmen
+    r = gs.belege_uebernehmen(c, vorlagen, ordner)
+    assert not list(ordner.rglob("*.pdf")) and (r["angehaengt"], r["nicht_angehaengt"]) == (0, 1)
+    assert gs.belege_einspielen(c, _zip([("a.pdf", daten)]), ordner, lesen=em.lesen)["angehaengt"] == 1
 
 
 def test_zip_der_belege_haelt_hoechstens_ein_pdf_im_speicher(tmp_path):
@@ -493,3 +544,22 @@ def test_verknuepfter_beleg_kommt_zurueck_und_laesst_sich_loesen(tmp_path):
     gs.einspielen(ziel, b"".join(export_gesamt.strom(c)))
     verknuepfen.loesen(ziel, b, aus["dokument_id"])
     gs.einspielen(frisch(tmp_path, "zwei.sqlite"), b"".join(export_gesamt.strom(ziel)))         # auch die Rücknahme der Verknüpfung
+
+
+@pytest.mark.parametrize("wo", ["kopf", "tabelle"])
+def test_beschaedigter_eintrag_ist_ein_klarer_fehler(export, tmp_path, wo):
+    """Falsche Prüfsumme oder kaputter Datenstrom fallen erst beim Lesen auf: 422 mit Grund, nichts gespeichert."""
+    name = export_gesamt.KOPF if wo == "kopf" else "buchung.jsonl"
+    i = zipfile.ZipFile(io.BytesIO(export)).getinfo(name)
+    anfang = i.header_offset + 30 + len(name) + int.from_bytes(export[i.header_offset + 28:i.header_offset + 30], "little")
+    for art in ("strom", "pruefsumme"):
+        roh = bytearray(export)
+        if art == "strom":
+            roh[anfang:anfang + 8] = b"\xff" * 8
+        else:
+            ab = next(m.start() for m in re.finditer(rb"PK\x01\x02.{42}" + re.escape(name.encode()), export, re.S))      # Eintrag im Verzeichnis am Ende
+            roh[ab + 16] ^= 0xFF
+        c = frisch(tmp_path, art + ".sqlite")
+        with pytest.raises(buchen.Regelverstoss, match="Gesamtexport ungültig"):
+            gs.einspielen(c, bytes(roh))
+        assert c.execute("SELECT count(*) FROM buchung").fetchone()[0] == 0

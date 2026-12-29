@@ -9,7 +9,7 @@ import { kopfZellen, sortWahl, sortiert } from '../ui/sortieren.js';
 import { T } from '../texte.js';
 import { erkl, erklAn } from '../ui/erklaerung.js';
 import { zeilenMenue } from '../ui/menue.js';
-import { knopf, laedtBaender, leereAnsicht, mehrKnopf, reiter } from '../ui/bausteine.js';
+import { aufklapper, hinweis, kachel, kachelFlaeche, kachelReihe, knopf, laedtBaender, leereAnsicht, mehrKnopf, reiter, zeigeStelle } from '../ui/bausteine.js';
 import { belegWeg, selbstAdresse } from '../ui/beleg.js';
 import { schmal } from '../ui/breite.js';
 import { filterChip, leiste, schildchen, suchChip, suchFeld } from '../ui/leiste.js';
@@ -20,7 +20,7 @@ import { senden, sendeKnopf } from '../ui/senden.js';
 import { neuLaden, rueckfrage, selbstZurueck } from './aktionen.js';
 import { nachlauf, pruefFall, titelFokus } from './pruefung.js';
 import { frage, gebuchtAls, geld, zusaetze } from './fragen.js';
-import { paketSenden } from './paket.js';
+import { paketSenden } from '../ui/sammel.js';
 import { papiereDialog } from './papiere.js';
 import { grundVon as splitGrund, passt as splitPasst, splitsDialog } from './splits.js';
 import { ablegbar, ablegenDialog } from './ablegen.js';
@@ -45,9 +45,10 @@ export function belege(box) {
   const inhalt = el('div', { id: 'belegInhalt' }, laedtBaender());
   const r = (k, text, zahl) => ({ k, text, zahl, href: adresse('belege', '', { t: k, p: '', b: '' }) });
   const melden = akt === 'bank' ? meldenKnopf({ arten: ['abgleich'] }) : akt === 'pruefen' ? meldenKnopf({ arten: ['pruefpunkt_neu'] }) : null;
-  const lauf = STATUS && STATUS.eingangsordner && STATUS.eingangsordner.letzter_lauf;
+  const ein = STATUS && STATUS.eingangsordner, lauf = ein && ein.letzter_lauf;
   const seite = el('div', { class: 'fr-seite' }, kopf(T.seiten.belege, lauf ? T.belege.unter(zeitpunkt(lauf)) : null,
     [flaeche ? null : el('div', { class: 'knopfreihe fr-kopf' }, wahlKnoepfe({ ...wahl, art: '' })), melden]),
+  ein && ein.abgewiesen ? hinweis('abstand', 'fe', T.meldung.hinweis, [T.belege.beiseite(ein.abgewiesen), ' ', erkl(T.belege.beiseiteWo, T.belege.beiseiteHilfe)], null, { id: 'beiseite' }) : null,
   laufEl(), reiter(T.seiten.belege, [r('pruefen', wort.zuPruefen, offen), r('alle', wort.alle), r('bank', wort.bank, abweichungen())], akt === 'erledigt' ? 'pruefen' : akt), flaeche, hilfe, inhalt);
   ziehen(seite, flaeche || seite, () => {});
   ersetze(box, seite);
@@ -157,16 +158,16 @@ async function zuPruefen(box, flaeche, hilfe) {
   const listeEl = bereiche.map(({ b, ps, s, einzeln, gruppen }) => {
     const ul = einzeln.length ? el('ul', { class: 'pliste' }, einzeln.map(p => zeilenEl[einzelne.indexOf(p)])) : null;
     const worauf = ps.every(ersteAntwort) ? 'antwort' : ps.some(ersteAntwort) ? 'beides' : 'beleg';
-    if (b === 'wartend') return el('section', { class: 'pbereich', 'data-bereich': b }, el('details', { class: 'auf fr-auf fr-wartend', open: ps.some(p => sel && p === sel.p) ? true : null },
-      el('summary', null, T.belege.wartend(ps.length, worauf)), el('p', { class: 'muted klein' }, T.belege.wartendSatz[worauf]), ul));
+    if (b === 'wartend') return el('section', { class: 'pbereich', 'data-bereich': b }, aufklapper('wartend/' + S.p, T.belege.wartend(ps.length, worauf), [el('p', { class: 'muted klein' }, T.belege.wartendSatz[worauf]), ul], { class: 'fr-auf fr-wartend', offen: ps.some(p => sel && p === sel.p) }));   // die gewählte Frage ist immer zu sehen
     const oben = [s ? zeile('s-' + b, el('b', { class: 't1' }, s.titel), null, ps.length === 1 ? wiederMarke(ps[0]) : null) : null, ...gruppen.map(([k, gs]) => zeile('g-' + k, el('b', { class: 't1' }, gruppenName(k, gs.length)), null))].filter(Boolean);
     return el('section', { class: 'pbereich', 'data-bereich': b, 'aria-label': T.belege.bereich[b] }, oben.length ? el('ul', { class: 'pliste pgruppen' }, oben) : null, ul);
   });
   const filter = sortiert.length >= GRUPPE_AB || pa ? el('label', { class: 'pfilter' }, el('span', null, T.belege.nachArt), el('select', { class: 'feld', onchange: e => gehe({ pa: e.target.value, p: '' }, true) },
     el('option', { value: '' }, `${T.belege.alleArten} (${FOLGE.length})`), BEREICHE.filter(b => zahl[b]).map(b => el('option', { value: b, selected: pa === b }, `${T.belege.bereich[b]} (${zahl[b]})`)))) : null;
   const wartend = STATUS && STATUS.belege && STATUS.belege.wartend, offene = FOLGE.length, getan = Object.values(STATUS && STATUS.pruefliste && STATUS.pruefliste.von_selbst || {}).reduce((a, n) => a + n, 0);
-  const fall = el('section', { class: 'pfall', id: 'pfall' });
-  ersetze(box, el('div', { class: 'pruef fr-raster' }, sortiert.length || wartend ? el('nav', { class: 'pliste-box', 'aria-label': T.belege.zuPruefen }, offene ? el('h2', { class: 'fr-alle nur-schmal' }, T.fragen.alle(offene)) : null,
+  // ohne Liste ist nichts zu fragen: Dann steht die leere Ansicht der ganzen Seite frei auf dem Grund
+  const mitListe = sortiert.length || wartend, fall = mitListe ? kachelFlaeche('section', { class: 'pfall', id: 'pfall' }) : el('section', { class: 'pfall', id: 'pfall' });
+  ersetze(box, kachelReihe('liste', mitListe ? kachelFlaeche('nav', { class: 'pliste-box', 'aria-label': T.belege.zuPruefen }, offene ? el('h2', { class: 'fr-alle nur-schmal' }, T.fragen.alle(offene)) : null,
     wartend ? el('p', { class: 'muted klein fr-laeuft' }, T.belege.laeuftNoch(wartend)) : null, filter, listeEl) : null, fall),
   el('p', { class: 'klein fr-erledigt' }, el('a', { href: adresse('belege', '', { t: 'erledigt', p: '', b: '' }) }, T.belege.erledigtLink), getan ? el('a', { href: selbstAdresse() }, T.belege.selbst.alle(getan)) : null));
   if (!sel && !wartend && !sortiert.length && await ohneBelege()) {
@@ -189,7 +190,7 @@ async function zuPruefen(box, flaeche, hilfe) {
     const k = sel.k.slice(2), gs = sel.gs, s = sel.x.b === 'dateien' ? sel.x.s : null, f = frage(gs[0]);
     ersetze(fall, el('h2', { id: 'h-frage', tabindex: '-1' }, gruppenName(k, gs.length)), el('p', { class: 'pfall-text' }, T.belege.gruppeText(gs.length, gs.every(p => frage(p).titel === f.titel) ? f.titel : null)),
       s ? el('div', { class: 'knopfreihe fr-antworten' }, knopf(s.text, { id: 'naechsterSchritt', 'data-schreibt': '', onclick: s.oeffnen }, 'haupt')) : null, lang(gs), ignorierenKnopf(gs));
-  } else ersetze(fall, sammelFrage(sel.x.b, sel.x.s, sel.x.rechts ? el('details', { class: 'auf fr-auf fr-einzeln' }, el('summary', null, T.belege.einzelnBeantworten), lang(sel.x.ps), ['zuordnung', 'papiere'].includes(sel.x.b) ? null : ignorierenKnopf(sel.x.ps)) : null));
+  } else ersetze(fall, sammelFrage(sel.x.b, sel.x.s, sel.x.rechts ? aufklapper('einzeln/' + S.p, T.belege.einzelnBeantworten, [lang(sel.x.ps), ['zuordnung', 'papiere'].includes(sel.x.b) ? null : ignorierenKnopf(sel.x.ps)], { class: 'fr-auf fr-einzeln' }) : null));
   if (!sel.p) titelFokus($('h-frage'));
   // am Handy steht die Frage oben; wer sie unten in der Liste wählt, landet bei ihr
   if (S.p && innerWidth < 760 && fall.isConnected && fall.getBoundingClientRect().top < 0) fall.scrollIntoView({ block: 'start' });
@@ -257,20 +258,20 @@ const ersteBelege = (satz, titelId = null, flaeche = null) => leereAnsicht('anfa
 // Dazu fällt weg, was erst mit Belegen Sinn hat: Hochladen oben (es steht in der leeren Ansicht), Benachrichtigen und die erledigten Fragen
 export function nurErsteBelege() { for (const n of document.querySelectorAll('.fr-seite :is(.fr-kopf,#meldenBei,.fr-erledigt)')) n.remove(); return null; }
 async function erledigt(box) {
-  const zurueck = el('p', null, el('a', { class: 'fr-zurueck', href: adresse('belege', '', { t: 'pruefen', p: '', b: '', ...(S.pa === 'selbst' ? { pa: '' } : {}) }) }, T.belege.zuOffenen)), h = el('h2', null, T.belege.erledigtTitel);
+  const zurueck = el('p', null, el('a', { class: 'fr-zurueck', href: adresse('belege', '', { t: 'pruefen', p: '', b: '', ...(S.pa === 'selbst' ? { pa: '' } : {}) }) }, T.belege.zuOffenen)), k = (...inhalt) => kachel('h-erledigt', T.belege.erledigtTitel, null, null, inhalt, { klasse: 'fr-erledigt-k' });
   // beantwortet und weggelassen, neueste zuerst
   const { pruefpunkte: alle } = await liste('/api/pruefliste?status=alle');
   const pruefpunkte = alle.filter(p => p.status !== 'offen').sort((a, b) => String(b.erledigt || '').localeCompare(String(a.erledigt || '')));
-  if (S.pa === 'selbst') { await selbstErledigt(box, zurueck, h, pruefpunkte.filter(p => p.selbst)); return; }
-  if (!pruefpunkte.length) { ersetze(box, zurueck, ...(await ohneBelege() ? [nurErsteBelege(), ersteBelege(T.belege.ersteFragen)] : [h, leereAnsicht('klein', { satz: T.belege.erledigtLeer })])); return; }
-  ersetze(box, zurueck, h, await erledigtListe(pruefpunkte));
+  if (S.pa === 'selbst') { await selbstErledigt(box, zurueck, k, pruefpunkte.filter(p => p.selbst)); return; }
+  if (!pruefpunkte.length) { ersetze(box, zurueck, ...(await ohneBelege() ? [nurErsteBelege(), ersteBelege(T.belege.ersteFragen)] : [k(leereAnsicht('klein', { satz: T.belege.erledigtLeer }))])); return; }
+  ersetze(box, zurueck, k(await erledigtListe(pruefpunkte)));
 }
 // Nur was Lotwise von selbst getan hat: Hierher führen das Ergebnis des Hochladens, die Meldung dazu und jede dieser Buchungen (p: ihre Frage)
-async function selbstErledigt(box, zurueck, h, pruefpunkte) {
-  const alle = () => gehe({ pa: '', p: '' });
-  ersetze(box, zurueck, h, schildchen([filterChip(T.belege.selbst.name, T.belege.selbst.marke, alle)], alle), pruefpunkte.length ? await erledigtListe(pruefpunkte) : leereAnsicht('klein', { satz: T.belege.selbst.leer }));
-  const z = S.p && box.querySelector(`[data-frage="${CSS.escape(S.p)}"]`); if (z) { z.scrollIntoView({ block: 'center' }); z.focus({ preventScroll: true }); }
-  else if (h.getBoundingClientRect().top > innerHeight / 2) { h.tabIndex = -1; h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); }   // darüber steht noch das Ergebnis des Hochladens
+async function selbstErledigt(box, zurueck, k, pruefpunkte) {
+  const alle = () => gehe({ pa: '', p: '' }), tafel = k(pruefpunkte.length ? await erledigtListe(pruefpunkte) : leereAnsicht('klein', { satz: T.belege.selbst.leer })), h = tafel.querySelector('h2');
+  ersetze(box, zurueck, schildchen([filterChip(T.belege.selbst.name, T.belege.selbst.marke, alle)], alle), tafel);
+  const z = S.p && box.querySelector(`[data-frage="${CSS.escape(S.p)}"]`); if (z) { zeigeStelle(z).scrollIntoView({ block: 'center' }); z.focus({ preventScroll: true }); }
+  else if (h.getBoundingClientRect().top > innerHeight / 2) { h.tabIndex = -1; box.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); }   // darüber steht noch das Ergebnis des Hochladens
 }
 // Statt der Frage steht da, was Lotwise von selbst getan hat (p.selbst, für alle Arten gleich): was, „von selbst“ mit dem Grund am Wort, der Rückweg
 const SELBST = {
@@ -322,7 +323,7 @@ function suchTeil(q) {
 async function alleBelege(box) {
   const zustand = S.st === 'alle' ? '' : S.st, q = S.q.trim(), docs = [];
   // Die Leiste steht sofort: Wer tippt, während die Antwort noch aussteht, verliert weder Feld noch Buchstaben
-  const suche = suchFeld({ id: 'bsuche', wert: S.q, platz: T.belege.suchePlatz, name: T.belege.sucheAria, suchen: text => { vonVorn(); gehe({ q: text }, true); } });
+  const suche = erklAn(suchFeld({ id: 'bsuche', wert: S.q, platz: T.belege.suchePlatz, name: T.belege.sucheAria, suchen: text => { vonVorn(); gehe({ q: text }, true); } }), T.belege.sucheHilfe);
   const zustaende = el('select', { class: 'feld fr-zustand', id: 'belegeZustand', 'aria-label': T.belege.zustandAria, onchange: e => { vonVorn(); gehe({ st: e.target.value }, true); } },
     Object.entries(T.belege.filter).map(([k, t]) => el('option', { value: k, selected: S.st === k }, t)));
   const chips = alle => schildchen([zustand ? filterChip(T.belege.zustandAria, T.belege.filter[S.st] || S.st, () => { vonVorn(); gehe({ st: STD.st }); }) : null, suchChip(S.q, () => { vonVorn(); gehe({ q: '' }); })],
@@ -344,10 +345,10 @@ async function alleBelege(box) {
     return d.zustand === 'pruefung' && fragen.has(d.id) ? el('a', { href: adresse('belege', '', { t: 'pruefen', p: String(fragen.get(d.id)) }) }, t) : d.zustand === 'fehler' ? el('mark', null, warum ? erkl(t, warum) : t) : warum ? erkl(t, warum) : t; };
   if (gef.length > 1) { const s = sortWahl(o, spalten, 'belegeSortieren', T.belege.zuletztEingelesen); s.dataset.teil = 'sortierung'; reihe.append(s); }
   ersetze(treffer, chips(gef.length > 0),
-  gef.length ? el('table', { class: 't schmal fr-belege', 'aria-label': T.belege.alle }, el('thead', null, el('tr', null, kopfZellen(o, spalten), el('th', { scope: 'col' }, el('span', { class: 'vh' }, T.belege.sp.aktion)))),
+  gef.length ? kachel('h-alle', T.belege.alle, null, null, [el('table', { class: 't schmal fr-belege', 'aria-label': T.belege.alle }, el('thead', null, el('tr', null, kopfZellen(o, spalten), el('th', { scope: 'col' }, el('span', { class: 'vh' }, T.belege.sp.aktion)))),
     el('tbody', null, gef.map(d => el('tr', null, el('th', { scope: 'row' }, belegWeg(d.id, { text: d.dateiname }), el('span', { class: 'sub' }, [artName(d), d.fassungen ? T.belege.fassungen(d.fassungen) : null].filter(Boolean).join(', '))),
-      el('td', null, d.belegdatum ? datum(d.belegdatum) : el('span', { class: 'muted klein' }, T.belege.hochgeladen(datum(d.eingang.slice(0, 10))))), el('td', { class: bezugText(d) ? '' : 'nb' }, bezugText(d) || '–'), el('td', null, status(d)), el('td', { class: 'fr-aktion' }, menueEl(d)))))) : leereAnsicht('treffer', { satz: T.belege.keineText, nurSuche: !zustand, zurueck: () => { vonVorn(); gehe({ q: '', st: 'alle' }, true); } }),
-  anzahl > 50 ? el('p', null, mehrKnopf(docs.length >= anzahl, T.zeigen.weitere(Math.min(50, anzahl - docs.length)), () => { SEITE++; gehe({}, true); }, () => { SEITE = 1; gehe({}, true); }, { id: 'belegeWeiter' })) : null);
+      el('td', null, d.belegdatum ? datum(d.belegdatum) : el('span', { class: 'muted klein' }, T.belege.hochgeladen(datum(d.eingang.slice(0, 10))))), el('td', { class: bezugText(d) ? '' : 'nb' }, bezugText(d) || '–'), el('td', null, status(d)), el('td', { class: 'fr-aktion' }, menueEl(d)))))),
+    anzahl > 50 ? el('p', { class: 'fr-mehr' }, mehrKnopf(docs.length >= anzahl, T.zeigen.weitere(Math.min(50, anzahl - docs.length)), () => { SEITE++; gehe({}, true); }, () => { SEITE = 1; gehe({}, true); }, { id: 'belegeWeiter' })) : null], { stumm: true }) : leereAnsicht('treffer', { satz: T.belege.keineText, nurSuche: !zustand, zurueck: () => { vonVorn(); gehe({ q: '', st: 'alle' }, true); } }));
 }
 // Aktionen eines Belegs; eingelesen am, der gebuchte Betrag und die Fassungen stehen mit darin
 function menueEl(d) {

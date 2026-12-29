@@ -3,7 +3,8 @@
 Aufgaben (Zeiten in LOTWISE_ZEITZONE, alle einstellbar):
   eingang        alle LOTWISE_EINGANG_SEKUNDEN (60): <Konto>/eingang lesen (einlesen.ordner.lauf), Übernehmen unter der Schreibsperre des Kontos;
                  mit LOTWISE_EINGANG_ORDNER liegt er stattdessen in <dieser Ordner>/<Kontonummer> (von außen befüllbar)
-  kurse          täglich LOTWISE_ZEIT_KURSE (23:15): ein Kurslauf über alle Konten, danach wartende Belege erneut versuchen
+  kurse          täglich LOTWISE_ZEIT_KURSE (23:15): ein Kurslauf über alle Konten, danach wartende Belege erneut versuchen;
+                 davor einmal je Termin betrieb.version (gibt es eine neuere Version?)
   sicherung      täglich LOTWISE_ZEIT_SICHERUNG (23:45): betrieb.sicherung
   nachbewertung  täglich LOTWISE_ZEIT_NACHBEWERTUNG (03:30): db.schreibe mit leerer Änderung, damit zeitabhängige Prüfpunkte
                  (14-Tage-Regel, veraltete Kurse) nachziehen
@@ -43,8 +44,8 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from lotwise import db
-from lotwise.betrieb import herzschlag, sicherung
+from lotwise import db, plaetze
+from lotwise.betrieb import herzschlag, sicherung, version
 from lotwise.einlesen import annahme, nachpruefung, nachtragen, ordner
 from lotwise.kurse import nachziehen, quellen
 from lotwise.web import stoerungen
@@ -122,7 +123,7 @@ def nutzer_der_app(app):
 
 class Zeitplan:
     def __init__(self, app, *, env=None, jetzt=time.time, nutzer_liste=None, netz=quellen.holen, schlafen=time.sleep, synchron=False,
-                 netz_tag=None):
+                 netz_tag=None, version_holen=version.abrufen):
         self.app, self.env = app, dict(os.environ if env is None else env)
         self.e = Einstellungen.aus_umgebung(self.env)
         self._eingang_wurzel = Path(self.env["LOTWISE_EINGANG_ORDNER"]) if self.env.get("LOTWISE_EINGANG_ORDNER") else None
@@ -132,6 +133,7 @@ class Zeitplan:
         self.zone = zoneinfo.ZoneInfo(self.konfig.zeitzone)
         self.jetzt, self.netz, self.schlafen, self.synchron = jetzt, netz, schlafen, synchron
         self.nutzer_liste = nutzer_liste or (lambda: nutzer_der_app(app))
+        self.version_holen = version_holen
         self.zaehler, self.gestartet = Counter(), Counter()   # beendete und begonnene Läufe je Aufgabe
         self._laeuft, self._start, self._threads = {}, {}, []
         self._kurse_ziele = {}     # nur im Arbeitsspeicher: eine neue Fassung kann andere Papiere holen, die alte Liste darf nie weitergelten
@@ -285,7 +287,8 @@ class Zeitplan:
         fehler = 0
         for n in self.nutzer_liste():
             try:
-                fn(n)
+                with plaetze.fuer(n.id):
+                    fn(n)
             except Exception as e:
                 fehler += 1
                 if (n.id, type(e).__name__) not in self._gemeldet:   # ein Dauerfehler soll das Log nicht jede Minute füllen
@@ -303,16 +306,22 @@ class Zeitplan:
     def _eingang(self, n=None):
         return (self._eingang_wurzel / n.id) if self._eingang_wurzel else n.ordner / "eingang"
 
+    def abgewiesene(self, n) -> int:
+        """Dateien, die der Eingang dieses Kontos beiseitegelegt hat (für GET /api/status)."""
+        return ordner.abgewiesen(self._eingang(n))
+
     def _eingang_lauf(self):
         def konto(n):
             ein = self._eingang(n)
             start = dt.datetime.fromtimestamp(self.jetzt(), dt.UTC).strftime("%Y-%m-%dT%H:%M:%S")
             con = oeffne(self.app, n)  # vor mkdir: ein gelöschtes Konto bekommt keinen neuen Ordner
             sperre = schreibsperre(self.app, n)
+            vorher = self._stand.get("eingang_versuche", {}).get(n.id, {})       # nur Prüfsummen, auch nach einem Neustart
+            versuche = dict(vorher)
             try:
                 ein.mkdir(mode=0o700, parents=True, exist_ok=True)
                 try:
-                    r = ordner.lauf(con, ein, belege(n), sperre=sperre)  # liest ohne Sperre, übernimmt mit
+                    r = ordner.lauf(con, ein, belege(n), sperre=sperre, versuche=versuche)  # liest ohne Sperre, übernimmt mit
                 except Exception:
                     with sperre:
                         self._lauf_zeile(con, "eingang", start, "fehler")
@@ -321,9 +330,21 @@ class Zeitplan:
                     self._lauf_zeile(con, "eingang", start, "ok", json.dumps(r["summen"]) if r else None)
             finally:
                 con.close()
+                if versuche != vorher:
+                    andere = {k: w for k, w in self._stand.get("eingang_versuche", {}).items() if k != n.id}
+                    self._setze(eingang_versuche={**andere, **({n.id: versuche} if versuche else {})})
         return "fehler" if self._je_konto(konto) else "ok"
 
+    def _version_pruefen(self):
+        """Höchstens einmal je Termin des Kurslaufs, auch wenn dieser wiederholt wird; vor ihm, damit sein Scheitern nichts ändert."""
+        termin = letzter_termin(self._start["kurse"], self.e.kurse, self.zone)
+        if self._stand.get("version_termin") == termin:
+            return
+        self._setze_stand("version_termin", termin)
+        version.pruefen(self.app.state.konten, self.konfig, self.jetzt(), self.version_holen)
+
     def _kurse_taeglich(self):
+        self._version_pruefen()
         erg = self._kurse()
         if self.kurse_tag is not None and erg != "429":       # abgelehnt: der Lauf kommt noch einmal
             self.kurse_tag.abend(letzter_termin(self._start["kurse"], self.e.kurse, self.zone))

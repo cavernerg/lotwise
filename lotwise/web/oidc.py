@@ -3,12 +3,16 @@
 - Einstellung nur über die Umgebung (LOTWISE_OIDC_*), Rücksprung genau <LOTWISE_BASIS_URL>/api/anmeldung/oidc/rueckruf.
 - Discovery, Token und Userinfo nur über https mit Zertifikatsprüfung (eigene CA: LOTWISE_OIDC_CA_DATEI), ohne Umleitungen.
 - Issuer: eingestellt mit oder ohne Schrägstrich am Ende; verglichen wird mit dem Issuer der Discovery, im Token exakt.
-- Fällt der Anbieter aus, versucht Lotwise es AUSFALL Sekunden lang nicht erneut; nur ein Abruf der Discovery zugleich.
+- Fällt der Anbieter aus, versucht Lotwise es AUSFALL Sekunden lang nicht erneut; nur ein Abruf der Discovery zugleich und nach
+  einer unbrauchbaren Antwort erst nach DISCOVERY_PAUSE Sekunden der nächste (jeder darf eine Anmeldung beginnen).
 - Das ID-Token kommt direkt über diese TLS-Verbindung vom Token-Endpunkt; deshalb prüft Lotwise statt der Signatur die
   TLS-Verbindung (OIDC Core 3.1.3.7 Nr. 6) und nimmt aus dem Token nie einen Algorithmus an. Geprüft werden iss, aud,
   azp, exp, iat, nonce und sub.
 - Der Vorgang (state, nonce, PKCE-Verifier, Zweck, Konto) liegt nur im signierten HttpOnly-Cookie dieses Browsers, gilt
-  höchstens ABLAUF Sekunden und wird beim ersten Rücksprung gelöscht; auf dem Server bleibt nichts offen."""
+  höchstens ABLAUF Sekunden und wird beim ersten Rücksprung gelöscht. Der Server merkt sich so lange nur, welche Vorgänge schon
+  zurückgekommen sind (im Speicher): Jeder gilt einmal, auch wenn jemand das Cookie aufgehoben hat.
+- Starten darf jeder, so oft er will. Damit ein langsamer Anbieter nicht alle Threads des Servers festhält, fragen höchstens ABRUFE Rücksprünge
+  zugleich bei ihm nach, je Adresse höchstens ABRUFE_JE_ADRESSE; wer darüber liegt, wartet nicht, sondern fängt noch einmal an."""
 import base64
 import hashlib
 import hmac
@@ -21,6 +25,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -35,6 +41,9 @@ TOKEN_ALTER = 600         # iat höchstens so alt
 GROESSE = 1024 * 1024
 FRIST = 5                 # Sekunden je Anfrage an den Anbieter
 AUSFALL = 30              # so lange nach einem Fehlschlag keine neue Verbindung (andere Anfragen bleiben frei)
+VERBRAUCHT_MAX = 50_000   # so viele zurückgekommene Vorgänge merkt sich der Server (einige MB)
+ABRUFE, ABRUFE_JE_ADRESSE = 8, 4
+DISCOVERY_PAUSE = 5       # nach einer unbrauchbaren Discovery
 AUTH = ("client_secret_basic", "client_secret_post")
 RUECKRUF = "/api/anmeldung/oidc/rueckruf"
 
@@ -68,6 +77,10 @@ class Anbieter:
         self.name, self.gruppe, self.rueckruf_url = name, gruppe, basis_url + RUECKRUF
         self.kontext = ssl.create_default_context(cafile=str(ca_datei) if ca_datei else None)
         self._discovery, self._geholt, self._sperre = None, 0.0, threading.Lock()
+        self._gescheitert = -DISCOVERY_PAUSE
+        self._sperre_verbraucht = threading.Lock()
+        self._laufend, self._sperre_laufend = Counter(), threading.Lock()       # Adresse -> Rücksprünge, die gerade beim Anbieter nachfragen
+        self._verbraucht = {}                      # Hash von state -> wann (monoton), älteste zuerst
 
     @classmethod
     def aus_umgebung(cls, env, basis_url):
@@ -140,6 +153,9 @@ class Anbieter:
         if not self._sperre.acquire(blocking=False):      # ein Abruf zugleich; die anderen warten nicht
             raise Abgelehnt("beschaeftigt")
         try:
+            if time.monotonic() - self._gescheitert < DISCOVERY_PAUSE:
+                raise Abgelehnt("pause")
+            self._gescheitert = time.monotonic()        # gilt, bis der Abruf ganz gelungen ist
             d = self._abruf(self.issuer.rstrip("/") + "/.well-known/openid-configuration")
             if not isinstance(d.get("issuer"), str) or d["issuer"].rstrip("/") != self.issuer.rstrip("/"):
                 raise Abgelehnt("issuer_discovery")
@@ -151,7 +167,7 @@ class Anbieter:
             if "S256" not in d.get("code_challenge_methods_supported", ["S256"]):
                 raise Abgelehnt("kein_pkce")
             self.issuer = d["issuer"]                   # ab jetzt exakt so (Token, Verknüpfungen)
-            self._discovery, self._geholt = d, time.time()
+            self._discovery, self._geholt, self._gescheitert = d, time.time(), -DISCOVERY_PAUSE
             return d
         finally:
             self._sperre.release()
@@ -193,19 +209,44 @@ class Anbieter:
             raise Abgelehnt("state")
         return v
 
-    def rueckruf(self, schluessel, state, code, keks, fehler=None):
-        """Prüft den Rücksprung vollständig. Gibt (Vorgang, Ansprüche). Das Cookie löscht die Route beim ersten Rücksprung;
-        der Code des Anbieters gilt ohnehin nur einmal."""
+    def rueckruf(self, schluessel, state, code, keks, fehler=None, adresse=None):
+        """Prüft den Rücksprung vollständig. Gibt (Vorgang, Ansprüche). Ein Vorgang erreicht den Anbieter höchstens einmal, gleich mit
+        welchem Code; das Cookie löscht die Route."""
         v = self.vorgang(schluessel, keks, state)
+        self._verbrauchen(v["state"])
         if fehler is not None:
             raise Abgelehnt("anbieter")
         if not isinstance(code, str) or not code or len(code) > 2000:
             raise Abgelehnt("code")
-        antwort = self._token(code, v["verifier"])
-        ansprueche = self.pruefe_id_token(antwort.get("id_token"), v["nonce"])
-        if self.gruppe and ("groups" not in ansprueche or "preferred_username" not in ansprueche):
-            ansprueche = {**self._userinfo(antwort.get("access_token"), ansprueche["sub"]), **ansprueche}
+        with self._nachfrage(adresse):
+            antwort = self._token(code, v["verifier"])
+            ansprueche = self.pruefe_id_token(antwort.get("id_token"), v["nonce"])
+            if self.gruppe and ("groups" not in ansprueche or "preferred_username" not in ansprueche):
+                ansprueche = {**self._userinfo(antwort.get("access_token"), ansprueche["sub"]), **ansprueche}
         return v, ansprueche
+
+    @contextmanager
+    def _nachfrage(self, adresse):
+        with self._sperre_laufend:
+            if self._laufend.total() >= ABRUFE or self._laufend[adresse] >= ABRUFE_JE_ADRESSE:
+                raise Abgelehnt("beschaeftigt")
+            self._laufend[adresse] += 1
+        try:
+            yield
+        finally:
+            with self._sperre_laufend:
+                self._laufend[adresse] -= 1
+                if not self._laufend[adresse]:
+                    del self._laufend[adresse]
+
+    def _verbrauchen(self, state):
+        jetzt, k = time.monotonic(), _h(state)
+        with self._sperre_verbraucht:
+            while self._verbraucht and (len(self._verbraucht) >= VERBRAUCHT_MAX or next(iter(self._verbraucht.values())) < jetzt - ABLAUF):
+                del self._verbraucht[next(iter(self._verbraucht))]
+            if k in self._verbraucht:
+                raise Abgelehnt("state")
+            self._verbraucht[k] = jetzt
 
     def _token(self, code, verifier):
         d = self.discovery()

@@ -6,7 +6,7 @@ export class ApiFehler extends Error {
       text: f.text || '', felder: f.felder || {}, kennung: f.kennung || null, daten });
   }
 }
-const hoerer = { gesperrt: () => false, abgelaufen: () => {}, offline: () => {}, online: () => {} };
+const hoerer = { gesperrt: () => false, abgelaufen: () => {}, offline: () => {}, online: () => {}, bleiben: () => false };
 export const beiApi = h => Object.assign(hoerer, h);
 
 // opt: methode, daten (JSON), form (FormData), etag (If-None-Match), antwort (gibt {json, antwort})
@@ -67,5 +67,23 @@ async function anfrage(pfad, opt) {
     throw e;
   }
   return opt.antwort ? { json, antwort: r } : json;
+}
+// Nach dem Abmelden steht in diesem Browser nichts mehr vom Depot: Die Seite verschwindet, bevor die Anmeldung kommt, und jeder andere offene
+// Tab erfährt es (nur, dass es geschah). ersetzen: „Zurück“ führt nicht in den eben verlassenen Eintrag. Wartet im Tab noch etwas, das nur dort
+// steht, geht er nicht weg, sondern verdeckt alles (bleiben in app.js); fremd: abgemeldet hat sich ein anderer Tab.
+const WORT = 'abgemeldet';
+let FUNK = null;   // einer je Tab: Über einen zweiten hörte er sich selbst und ginge zweimal zur Anmeldung
+export function zurAnmeldung(ziel) {
+  document.documentElement.hidden = true;
+  location.replace('/anmeldung/' + (ziel ? '?ziel=' + encodeURIComponent(ziel) : ''));
+}
+export function abschied() {
+  if (FUNK) FUNK.postMessage(WORT);
+  if (!hoerer.bleiben(false)) zurAnmeldung();
+}
+export function abschiedBeachten() {
+  if ('BroadcastChannel' in window) (FUNK = new BroadcastChannel('lotwise')).onmessage = e => { if (e.data === WORT && !hoerer.bleiben(true)) zurAnmeldung(); };
+  // Der Browser holt die Seite mit „Zurück“ aus seinem Speicher, samt allem, was sie zeigte: neu laden, der Server entscheidet
+  addEventListener('pageshow', e => { if (e.persisted) { document.documentElement.hidden = true; location.reload(); } });
 }
 export const sende = (pfad, daten, methode = 'POST') => api(pfad, { methode, daten });

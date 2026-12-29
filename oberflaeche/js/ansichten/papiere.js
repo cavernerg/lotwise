@@ -7,11 +7,10 @@ import { api } from '../api.js';
 import { D } from '../daten.js';
 import { T } from '../texte.js';
 import { fussNachSchritt, knopf, marke } from '../ui/bausteine.js';
-import { alleHaken, auswahlStand, sammelFenster, schliessenFragen } from '../ui/sammel.js';
+import { alleHaken, auswahlStand, sammelFenster, schliessenFragen, paketSenden } from '../ui/sammel.js';
 import { fehlerBand, ladeFehler } from '../ui/felder.js';
 import { fehlerText, toast } from '../ui/meldung.js';
 import { neuLaden } from './aktionen.js';
-import { paketSenden } from './paket.js';
 import { nachlauf, neuGefragt } from './pruefung.js';
 
 const ARTEN = ['Aktie', 'ETF', 'Fonds', 'Anleihe', 'Zertifikat', 'Hebelprodukt'];

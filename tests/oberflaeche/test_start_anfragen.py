@@ -41,7 +41,7 @@ class Zaehler:
 
 
 @pytest.mark.parametrize("breite", [1440, 390])
-@pytest.mark.parametrize("adresse, da", [("#/uebersicht", "#depotwert"), ("#/belege", "#pfall, #belegInhalt .pliste li"), ("#/kaeufe?k=3", "#kaufAuszug"),
+@pytest.mark.parametrize("adresse, da", [("#/uebersicht", "#depotwert"), ("#/belege", "#pfall, #belegInhalt .pliste li"), ("#/kaeufe?k=3", "#kaufAuszug"), ("#/charts/vergleich", "#seite h1"),
                                          ("#/einstellungen", "#seite h1"), ("#/einstellungen/papiere", "#h-pap"),
                                          ("#/einstellungen/benachrichtigungen", "#h-wege"), ("#/umsaetze", "#seite h1"), ("#/meldungen", "#seite h1")])
 def test_wenige_anfragen_gleichzeitig(seite, adresse, da, breite):

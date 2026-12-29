@@ -278,3 +278,29 @@ def test_jede_art_findet_das_papier_beim_namen(seite):
     with p.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/buchungen")) as r:
         dlg.locator("button[type=submit]").click()
     assert json.loads(r.value.post_data)["buchung"]["isin"] == "ZZ00KRAN0005"
+
+
+@BREITEN
+@pytest.mark.parametrize("zahl, text", [(2, "2 Dateien aus dem überwachten Ordner nicht eingelesen."), (1, "1 Datei aus dem überwachten Ordner nicht eingelesen."), (0, None)])
+def test_beiseitegelegte_dateien_stehen_ueber_den_belegen(seite, breite, zahl, text):
+    s = seite(breite)
+    s.page.route(re.compile(r".*/api/status$"), lambda r: r.fulfill(json=(lambda d: {**d, "eingangsordner": {
+        "letzter_lauf": "2026-12-16T09:59:00Z", "ergebnis": "ok", **({"abgewiesen": zahl} if zahl else {})}})(r.fetch().json())))
+    p = s.oeffne("#/belege")
+    kasten = p.locator("#beiseite")
+    if text is None:
+        expect(kasten).to_have_count(0)
+        return
+    expect(kasten).to_contain_text(text)
+    kasten.get_by_role("button", name="Was tun?").click()
+    expect(p.locator("#erkl-blase")).to_contain_text("Unterordner „abgewiesen“")
+    s.foto("beiseite", ganz=False)
+    s.sauber()
+
+
+def test_ergebnis_nennt_belege_deren_datei_weiter_fehlt(seite):
+    p = seite(1440).oeffne("#/belege")
+    texte = p.evaluate("""async () => { const { uploadErgebnis } = await import('./js/ansichten/hinzufuegen.js');
+        const x = n => ({ dateien: [{ datei: 'a.pdf', ergebnis: 'abgewiesen', grund: 'aktive Inhalte' }], summen: {}, von_selbst: {}, nicht_angehaengt: n });
+        return [0, 1, 3].map(n => uploadErgebnis(x(n), () => {}).textContent); }""")
+    assert "fehlt die Datei" not in texte[0] and "Bei 1 Beleg fehlt die Datei weiterhin." in texte[1] and "Bei 3 Belegen fehlt die Datei weiterhin." in texte[2]

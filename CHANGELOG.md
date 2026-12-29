@@ -3,6 +3,123 @@
 All notable changes to Lotwise. Versions follow [Semantic Versioning](https://semver.org/); the version lives in
 `pyproject.toml`.
 
+## 0.3.0 – 2026-12-29
+
+All pages have a new look, the new page „Charts“ compares your securities with each other and with an index, and „Bankkonto“ has become „Konten“ with
+a search that finds far more. Sign-in, reading PDFs and large imports are safer and no longer hold up other users. To update, run
+`docker compose pull` and `docker compose up -d`; if you pinned a version with `LOTWISE_IMAGE`, raise it first. Your data is not converted and no
+setting has to change. New is one anonymous request a day to GitHub, which you can switch off (see „New versions“); if you use your own scripts with
+the AI access, read „Access for AI programs“ below.
+
+**Charts**
+
+- **New page „Charts“** in the menu, right after „Papiere“, for tablets and computers; a phone only shows a note there. The number keys follow the
+  menu: 3 opens „Charts“, and the pages after it moved up by one, up to 7 for „Einstellungen“.
+- Tab „Depot“: your gain next to the index, each calendar year with its statement, the drawdown from the peak, and the share of each security. Times
+  in which you held nothing have no drawdown.
+- Tab „Vergleich“: up to 50 lines in one chart, one per security, purchase, country, industry or region, as return or as gain in euros. The list
+  beside it names the same figures as „Papiere“. Select a line to see your purchases and sales on it and what the same money would have made in the
+  index. Where a purchase is older than the prices of the index, a link next to the note selects the longest period in which every purchase can be
+  compared.
+- You also get there from the overview („Verlauf ansehen“, „Jahr für Jahr“) and with „Im Vergleich ansehen“ from „Papiere“, the page of a security and
+  a single purchase. On a computer the return of each year moved from the explanation on the overview to „Charts“; with a search or filter, and on a
+  phone, it is still there.
+
+**New look**
+
+- Every page, from the sign-in to „Hilfe“, now shows its content in white tiles on a tinted background, light and dark. Apart from what is listed
+  here, everything works as before. Amounts are never split from their currency sign, and with the fonts of Windows „Papiere“ shows all columns
+  without sideways scrolling from a window width of 1181 pixels.
+- The overview starts with the portfolio value and the key figures, now including „Investiertes Kapital“, with the notes on the figures next to them.
+  Below come the history chart, the calculation across the full width, „Gewinn je Papier“ beside the new tile „Zuletzt eingegangen“ with your latest
+  dividend and interest payments, and „Dividenden und Zinsen je Jahr“ beside „Aufteilung nach“.
+- The page of a security has one tile each for today's figures, the price chart, purchases, splits, sales and distributions. A purchase still opens
+  inside its table.
+- On a phone, the tiles of the overview, of „Dividenden & Zinsen“ and of the page of a security fold up. Most start collapsed and show their most
+  important figure; something missing stays visible. Lotwise remembers per device what you have opened, and printing shows every tile.
+
+**„Konten“, search and filters**
+
+- The page „Bankkonto“ is now called „Konten“. Bookmarks keep working.
+- Its search now also finds your notes, the security (name, ISIN, WKN), the file name of the receipt, amounts such as „12,50“ and days such as
+  „03.11.2025“, „3.11.“, „11.2025“ or „2025“. The search field also stands under „Monate“: start typing there and you see the matching transactions as
+  a list; the back button returns to the months, and × removes the search.
+- A bank transaction with a receipt, for example a purchase or a dividend, now has a link „Beleg ansehen“ that opens it directly. A row shows at most
+  two actions; the others are under „Mehr“.
+- The search for receipts now also finds ISIN and WKN, every security on a receipt, receipt and order numbers, and amounts.
+- „Papiere“ can be filtered by region.
+
+**New versions**
+
+- **Lotwise now looks once a day at GitHub (`ghcr.io`) whether there is a newer version** and shows a quiet line „Version … verfügbar“ at the bottom
+  of the menu, on a phone under „Mehr“. It leads to what is new and how to update, and can be hidden for that version on each device. The request is
+  anonymous: no account, no identifier, not your version; GitHub sees the internet address of your server. **To switch it off:** as an administrator
+  under „Einstellungen“ → „Über Lotwise“, „Nach neuen Versionen sehen“, or for the whole server with `LOTWISE_VERSIONSPRUEFUNG=aus` in `.env`.
+
+**Signing in and out**
+
+- Signing in no longer makes you wait for the mistakes of others: if somebody at the same address (office, mobile network, proxy) enters many wrong
+  passwords for other names, you wait at most a few seconds instead of up to 15 minutes. After a correct sign-in the next one is not slowed down
+  either, and the waiting time wears off within hours instead of a day. Guessing the password of an account is no faster than before. Somebody who
+  keeps trying new names from one address is slowed down to one attempt every five minutes after a while. If the clock of the server was ahead and is
+  set back, nobody waits longer than usual.
+- Starting a sign-in through single sign-on or opening an invitation is never blocked because others started one and did not finish it.
+- If a reverse proxy is in front and `LOTWISE_PROXY` does not name it, administrators now see a notice under „Nutzer verwalten“. The guide
+  `docs/anmeldung.md` explains what to do when everybody has to wait at sign-in.
+- After signing out, this browser no longer shows anything of your portfolio: neither with „Zurück“ nor in another open tab. If your session ended
+  elsewhere, for example because you changed the password, a tab goes to the sign-in when you return to it and afterwards back to the same page. If
+  the server does not confirm that you signed out, Lotwise now says so instead of showing the sign-in page.
+- An upload, an import or an unsaved entry that is still open in a tab survives signing out: the tab hides everything about your portfolio and says
+  what to do. Sign in again in a new tab, come back, and it continues. An upload or import also survives a session that has ended.
+- New invitation links keep their code out of server logs. Links you have already sent keep working.
+- Exports and other downloads start only from Lotwise itself, from a bookmark or from a typed address, no longer from a link on another website.
+
+**Receipts, imports and large files**
+
+- Reading PDFs is stricter and better sealed off. Lotwise now looks for active content everywhere in a file and does not store a file it cannot check;
+  your statements are read as before. If reading a file fails, you get a clear answer and the next file is not held up. The process that reads PDFs
+  may do even less on the server; if the system lacks what this needs, the log says so at the start and administrators see it under „Über Lotwise“.
+- Lotwise stays available for everyone while large files are uploaded or imported. Reading receipts, drawing page previews and importing large files
+  share the memory of the container by fixed rules, so the server no longer restarts because it runs out of memory, and the receipts of other accounts
+  are read in between.
+- Files in the watched folder are read one at a time. If you replace a file there while Lotwise is reading it, the new one is read next, and a receipt
+  that could not be checked only because the server was busy is tried again. „Belege“ tells you when files from that folder were not read. When the
+  disk is full, failed attempts no longer leave pieces of files behind.
+- If you close the page while receipts are still being read, Lotwise stops reading and saves nothing of that upload. Upload the files again to
+  continue; receipts that are already there are recognised.
+- An import leads to at most 30,000 entries per account; a full export may contain up to 50,000. A full export that unpacks to an unusually large size
+  is rejected, and a damaged file in it is named. When you import „belege.zip“ afterwards, every file is now checked like an upload and the result
+  says how many receipts still lack their file.
+- The price symbol of a security accepts only characters that real symbols have.
+
+**Access for AI programs (MCP)**
+
+- Names, notes, reasons and other free text now arrive marked as content (`inhalt_aus_dokument`), as text from receipts already did. **If you use your
+  own scripts with the AI access, read the text from that field.** What an error message or a hint quotes from your data or files stands separately
+  under `zitate`.
+- Many large import files at the same time no longer hold up the other users; the AI program is told to try again in a minute.
+
+**Corrections**
+
+- „Gewinn“ on the overview is right again after you remove a filter that matched every purchase: taxes and fees without a security were missing.
+- On the page of a security, the total under „Ausschüttungen“ now adds up only what was paid out, the same figure as under „Dividenden & Zinsen“.
+  Taxes without a payment and securities received instead of money are named beside it.
+- A purchase no longer says „Beleg fehlt“ when only the receipt of its sale is missing. The list of purchases now says „Beleg zum Verkauf fehlt“, and
+  nothing if you have noted that there is none.
+- The numbers beside a chart are never rounded more coarsely than the distance between them: „13 Tsd. €“ no longer stands where 12,500 € is.
+- On 29 February, the periods of 12 months, 3 years and 5 years begin on 1 March instead of on a day that does not exist.
+- What you have opened on a page, for example „Hinweise zu den Zahlen“ or „Einzelheiten“, stays open when you turn the phone, resize the window or
+  save something.
+- A bookmark with a part that is cut off or unknown opens the page without that part instead of staying at „Die Zahlen werden geladen“.
+- The search for a security when you enter a purchase now finds names with capital umlauts such as „Österreich“, also when you type „oesterreich“, and
+  files uploaded from a Mac are found by names with umlauts. „Belege“ no longer finds receipts under the name of a new security whose exchange you
+  have cancelled.
+- „Konten“: „Weniger zeigen“ under the list of transactions shortens the list again, and „Kauf vom …“ also appears when your depot finishes loading
+  after the list.
+- A receipt page that takes too long to draw reports this at once the next time instead of trying again. A page too large to draw now shows a preview,
+  and a large scan no longer appears as an empty page.
+- Names of securities, portfolios and rules appear in notifications exactly as they are written, also in mail, Telegram, Slack and Discord.
+
 ## 0.2.1 – 2026-12-26
 
 First version with a ready-made image: the build of 0.2.0 stopped at a test, so no image of it was published. Nothing changes in your data or in any

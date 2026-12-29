@@ -1,5 +1,6 @@
 """Regeln je Buchungsart: Pflicht- und erlaubte Felder (API-Namen), Gruppe, Beschriftung.
 Speist die Prüfung (buchen.aus_api) und die allgemeine Eingabemaske (GET /api/regeln)."""
+import re
 from dataclasses import dataclass
 
 # API-Feld -> (Spalte in buchung, Typ, Beschriftung). Typen: betrag (Euro), stueck, datum, zeit, text, zahl, papier, buchung, auswahl, ja_nein
@@ -63,6 +64,15 @@ def zu_lang(felder) -> dict:
     """{feld: Meldung} für jeden zu langen Text."""
     return {k: f"höchstens {TEXT_LAENGE.get(k, TEXT_SONST):,} Zeichen".replace(",", ".") for k, v in felder.items()
             if isinstance(v, str) and len(v) > TEXT_LAENGE.get(k, TEXT_SONST)}
+
+
+# Kürzel der Kursquelle, wie Yahoo sie schreibt: SAP.DE, ^GDAXI, EURUSD=X, BRK-B, M&M.NS, GC=F. Es steht als Teil des Pfads in ihrer Adresse.
+SYMBOL = re.compile(r"(?=.*[A-Za-z0-9])[A-Za-z0-9.^=&_-]+")
+SYMBOL_TEXT = "nur Buchstaben ohne Umlaute, Ziffern und . - = ^ & _"
+
+
+def symbol_fehler(symbol) -> dict:
+    return {} if symbol is None or symbol == "" or SYMBOL.fullmatch(symbol) else {"symbol": SYMBOL_TEXT}
 
 
 ALLGEMEIN = ("datum", "notiz", "beleg_erwartet", "storno_von")

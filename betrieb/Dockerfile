@@ -10,6 +10,9 @@ FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a2
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 \
     LOTWISE_PFAD=/daten LOTWISE_HOST=0.0.0.0 LOTWISE_PORT=8000
+# Nach einem großen Import geht der Speicher wirklich zurück ans System (lotwise/plaetze.py, malloc_trim); mit Pythons eigener Verwaltung
+# blieben davon rund 80 MiB liegen, und mem_limit in compose.yml rechnet damit nicht
+ENV PYTHONMALLOC=malloc MALLOC_ARENA_MAX=2
 
 # tzdata für LOTWISE_ZEITZONE; Nutzer ohne Anmeldung und ohne Shell; /daten gehört ihm (ein neues benanntes Volume erbt das)
 RUN apt-get update \

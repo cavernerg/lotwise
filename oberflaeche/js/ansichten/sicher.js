@@ -11,13 +11,12 @@ import { datum, eur, stk } from '../format.js';
 import { adresse, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
 import { fussNachSchritt, knopf, marke } from '../ui/bausteine.js';
-import { alleHaken, auswahlStand, hakenStand, sammelFenster, schliessenFragen } from '../ui/sammel.js';
+import { alleHaken, auswahlStand, hakenStand, sammelFenster, schliessenFragen, paketSenden } from '../ui/sammel.js';
 import { belegWeg } from '../ui/beleg.js';
 import { fehlerBand, ladeFehler } from '../ui/felder.js';
 import { fehlerText, toast } from '../ui/meldung.js';
 import { neuLaden } from './aktionen.js';
 import { verhaeltnisText } from './splits.js';
-import { paketSenden } from './paket.js';
 import { nachlauf, neuGefragt } from './pruefung.js';
 
 const PAKET = 50;

@@ -1,4 +1,4 @@
-"""Einzahlungen und Auszahlungen von Hand in der Oberfläche: Weg im Fenster „Hinzufügen“ und auf der Seite „Bankkonto“, Fehler am Feld,
+"""Einzahlungen und Auszahlungen von Hand in der Oberfläche: Weg im Fenster „Hinzufügen“ und auf der Seite „Konten“, Fehler am Feld,
 Hinweis auf eine schon vorhandene Zahlung, Ändern, Zurücknehmen und „Rückgängig“, die Frage in „Belege“, „Beträge verbergen“ und
 das Handy. Erfundenes kleines Depot (5 Stück für 500 €, zuletzt 130 € je Stück)."""
 import re

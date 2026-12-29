@@ -1,4 +1,4 @@
-"""Bankkonto, Übersicht, Papierseite und Handyrahmen: fehlende Kontoauszüge stimmen in Hinweis und Liste überein, eine leere Übersicht zeigt
+"""Seite „Konten“, Übersicht, Papierseite und Handyrahmen: fehlende Kontoauszüge stimmen in Hinweis und Liste überein, eine leere Übersicht zeigt
 keine Null, eine unbekannte Adresse führt weiter, und die Menüleiste passt auf jedes Handy. Alles erfunden."""
 import re
 
@@ -57,7 +57,7 @@ def test_hinweis_steht_nicht_zwischen_filter_und_liste(seite_konto, breite):
     assert y("#umsAbdeckung") < y("#seite nav.reiter") < y("#umsFilter")
 
 
-# --- Bankkonto, Kleines ---------------------------------------------------------------------------------------------
+# --- Konten, Kleines ---------------------------------------------------------------------------------------------
 def test_warnung_zur_csv_steht_am_verweis(seite_konto):
     s = seite_konto()
     p = s.oeffne(LISTE)

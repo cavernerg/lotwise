@@ -1,13 +1,14 @@
 // Mein Konto (Passwort, Sitzungen, SSO verknüpfen, abmelden) und für Verwalter „Konten“ (Routen in api_formate.md 15).
 import { el, ersetze } from '../dom.js';
-import { api, sende } from '../api.js';
+import { abschied, api, sende } from '../api.js';
 import { zeitpunkt } from '../format.js';
 import { seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
 import { schmal } from '../ui/breite.js';
-import { abschnitt, hinweis, knopf, laedtBaender, mehrKnopf } from '../ui/bausteine.js';
+import { abschnitt, hinweis, kachelFlaeche, knopf, laedtBaender, mehrKnopf } from '../ui/bausteine.js';
 import { erklAn } from '../ui/erklaerung.js';
 import { ladeFehler, textFeld } from '../ui/felder.js';
+import { toast } from '../ui/meldung.js';
 import { schalter } from '../ui/schalter.js';
 import { feldFehler, leerPruefen, mitHilfe } from '../ui/maske.js';
 import { formDialog, rueckfrage, zurueckholen } from './aktionen.js';
@@ -47,8 +48,8 @@ async function laden(box) {
     [T.konto.anmeldung, ([konto.lokal && !lokal_aus ? T.konto.passwort : null, verkn.length ? (sso ? sso.name : T.konto.sso) : null].filter(Boolean).join(', ') || '–')]];
   ersetze(box,
     hinweiseTafel(d.hinweise || [], neuZeichnen, false),
-    el('dl', { class: 'dl2 mk-angaben' }, angaben.map(([t, d]) => el('div', null, el('dt', null, t), el('dd', null, d)))),
     abschnitt('h-anmeldung', T.konto.anmeldungTitel, null,
+      el('dl', { class: 'dl2 mk-angaben' }, angaben.map(([t, d]) => el('div', null, el('dt', null, t), el('dd', null, d)))),
       verkn.length ? el('ul', { class: 'bn-liste' }, verkn.map(v => el('li', null, el('span', { class: 'bn-text' }, el('b', null, T.konto.sso), el('span', { class: 'es-zusatz' }, sso ? sso.name + ', ' : null, T.konto.verknuepftSeit(v.anbieter, zeitpunkt(v.angelegt)))),
         knopf(T.konto.ssoLoesen + ' …', { class: 'knopf leise mini', 'data-schreibt': '', onclick: () => loesenDialog(v, konto.lokal) })))) : null,
       el('div', { class: 'knopfreihe' }, knopf(konto.lokal ? T.konto.pwAendern : T.konto.pwSetzenEigen, { onclick: () => passwortDialog(konto.lokal), 'data-schreibt': '' }),
@@ -61,7 +62,7 @@ async function laden(box) {
         el('td', { class: 'n' }, s.aktuell ? null : knopf(T.konto.beenden + ' …', { class: 'knopf leise mini', 'aria-label': T.konto.beendenZu(geraet(s.geraet)), 'data-schreibt': '', onclick: () => geraetAbmelden(s, neuZeichnen) })))))),
       sitzungen.length > 1 ? el('div', { class: 'knopfreihe' }, knopf(T.konto.andereAbmelden + ' …', { 'data-schreibt': '', onclick: () => andereAbmelden(sitzungen.filter(s => !s.aktuell), neuZeichnen) })) : null),
     verlaufTafel(d.verlauf || []),
-    konto.verwalter ? el('ul', { class: 'es-liste abschnitt' }, el('li', null, el('a', { href: seitenLink('konten') }, T.konto.zuKonten, el('span', { 'aria-hidden': 'true' }, '›')))) : null);
+    konto.verwalter ? kachelFlaeche('nav', { class: 'nur-liste', 'aria-label': T.seiten.konten }, el('ul', { class: 'es-liste' }, el('li', null, el('a', { href: seitenLink('konten') }, T.konto.zuKonten, el('span', { 'aria-hidden': 'true' }, '›'))))) : null);
 }
 // Spur der Zugangsänderungen (neueste zuerst): die letzten 5 offen, der Rest aufklappbar; „durch Verwalter“ hervorgehoben
 function verlaufTafel(l) {
@@ -71,6 +72,7 @@ function verlaufTafel(l) {
   const liste = el('ul', { class: 'bn-liste' }), fuss = el('div');
   const zeige = alle => {
     ersetze(liste, (alle ? l : l.slice(0, 5)).map(z));
+    fuss.hidden = l.length <= 5;
     ersetze(fuss, l.length > 5 ? mehrKnopf(alle, T.zeigen.aeltere(l.length - 5), () => { zeige(true); fuss.firstChild.focus(); }, () => { zeige(false); fuss.firstChild.focus(); }) : null);
   };
   zeige(false);
@@ -142,8 +144,9 @@ function schluesselDialog(n) {
     tun: async () => { await sende('/api/ki/schluessel', undefined, 'DELETE'); return T.konto.kiAlleWiderrufenFertig; } });
 }
 export async function abmelden() {
-  try { await sende('/api/anmeldung/abmelden', {}); } catch (e) { /* abgemeldet ist abgemeldet */ }
-  location.assign('/anmeldung/');
+  try { await sende('/api/anmeldung/abmelden', {}); }
+  catch (e) { if (e.status !== 401) { toast(T.konto.abmeldenOffen, abmelden, T.meldung.nochEinmal); return; } }   // 401: Die Sitzung ist schon beendet
+  abschied();
 }
 
 // Verwaltung: anlegen, sperren, Rolle, Passwort zurücksetzen, Einladung (SSO), löschen, Passwort-Anmeldung abschalten
@@ -153,7 +156,7 @@ export function konten(box) {
   kontenLaden(inhalt).catch(e => ersetze(inhalt, e.status === 403 || e.status === 404 || e.status === 400 ? abschnitt('h-leer', T.konto.nurVerwalterTitel, null, satz(T.konto.nurVerwalter)) : ladeFehler(T.laden.konten, e, () => konten(box))));
 }
 async function kontenLaden(box) {
-  const [{ konten: l, lokal_aus }, zustand] = await Promise.all([api('/api/konten'), api('/api/anmeldung/zustand').catch(() => ({}))]);
+  const [{ konten: l, lokal_aus, proxy_fehlt }, zustand] = await Promise.all([api('/api/konten'), api('/api/anmeldung/zustand').catch(() => ({}))]);
   const neu = () => kontenLaden(box).catch(e => ersetze(box, ladeFehler(T.laden.konten, e, neu)));
   // Rolle und Entsperren lassen sich ganz zurücknehmen: ein Klick, „Rückgängig“ schickt die Umkehrung
   const aendern = (knopfM, k, daten, umgekehrt, text) => senden(knopfM, T.wartet.speichern, async () => {
@@ -163,6 +166,7 @@ async function kontenLaden(box) {
   const passwortErlauben = an => sende('/api/konten/einstellungen', { lokal_aus: !an }, 'PUT');
   const zu = !lokal_aus && !(zustand.sso && l.some(k => k.verwalter && k.sso && !k.gesperrt));   // der Server lehnt es dann auch ab (kein_sso_verwalter)
   ersetze(box,
+    proxy_fehlt ? hinweis('proxy-fehlt', 'fe', T.konto.proxyTitel, [el('p', null, T.konto.proxyFehlt), satz(T.konto.proxyRat, 'folge')]) : null,
     abschnitt('h-nutzerliste', T.konto.listeTitel(l.length), T.konto.kontenUnter, el('div', { class: 'knopfreihe' }, knopf(T.konto.anlegen, { 'data-schreibt': '', onclick: anlegenDialog }, 'haupt')),
       el('table', { class: 't schmal', 'aria-label': T.seiten.konten },
         el('thead', null, el('tr', null, ['name', 'rolle', 'zustand', 'zuletzt'].map(s => el('th', { scope: 'col', class: s === 'zuletzt' || s === 'rolle' ? 'nb' : null }, T.konto.sp[s])), el('th', { scope: 'col' }, el('span', { class: 'vh' }, T.konto.sp.aktion)))),

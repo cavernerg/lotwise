@@ -2,30 +2,30 @@
 /* ═════ GRUNDLAGE: Farben, Schriften, Rahmen, Bausteine ═════ */
 :root{
   color-scheme:light;
-  --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a;
+  --grund:#f2f6fa; --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a;
   --rand:#7d8aa0; --fein:#cfd9e4; --kuli-f:#2f62c4; --rot-f:#c43a2b; --grau-f:#7d8aa0; --papier:#ffffff; --schleier:rgba(22,35,59,.45);
   --z:"Bahnschrift","DIN Alternate","Roboto",system-ui,sans-serif;
   --t:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Roboto",sans-serif;
   --g1:52px; --g2:28px; --g3:20px; --g4:16px; --g5:14px; --g6:12.5px;
-  --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:36px; --a7:44px;
+  --a1:4px; --a2:8px; --a3:12px; --a4:16px; --a5:24px; --a6:36px;
   --schwebt:0 8px 24px rgba(0,0,0,.25); --fenster:0 18px 50px rgba(0,0,0,.3);
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
+  --grund:#0e131d; --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
   --rand:#74829b; --fein:#323e53; --kuli-f:#6a99f2; --rot-f:#e8705f; --grau-f:#6b7993; --papier:#f1f3f6; --schleier:rgba(4,7,12,.62);
 }
 @media (prefers-color-scheme:dark){
   :root:where(:not([data-theme="light"])){
     color-scheme:dark;
-    --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
+    --grund:#0e131d; --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00;
     --rand:#74829b; --fein:#323e53; --kuli-f:#6a99f2; --rot-f:#e8705f; --grau-f:#6b7993; --papier:#f1f3f6; --schleier:rgba(4,7,12,.62);
   }
 }
 @media (max-width:760px){:root{--g1:44px;--g5:15px}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--blatt);color:var(--tinte);font:var(--g5)/1.5 var(--t)}
+body{margin:0;background:var(--grund);color:var(--tinte);font:var(--g5)/1.5 var(--t)}
 button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3{margin:0;font-family:var(--z);font-weight:600;line-height:1.2}
 h1{font-size:var(--g2)}
@@ -66,7 +66,7 @@ mark{background:var(--marker);color:var(--tinte);padding:1px 4px;-webkit-box-dec
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav a{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 12px;border-radius:6px 0 0 6px;text-decoration:none;color:var(--tinte-2)}
 .nav a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
-.nav a[aria-current="page"]{background:var(--blatt);color:var(--tinte);font-weight:600}
+.nav a[aria-current="page"]{background:var(--grund);color:var(--tinte);font-weight:600}
 .nav a:focus-visible,.tabbar a:focus-visible{outline-offset:-3px}
 .stand{min-height:0;overflow:auto;margin-top:auto;padding:0 14px 0 12px;font-size:var(--g6);color:var(--tinte-2);display:flex;flex-direction:column;gap:4px}
 .konto-ecke{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding-right:14px}
@@ -77,6 +77,8 @@ mark{background:var(--marker);color:var(--tinte);padding:1px 4px;-webkit-box-dec
 .konto-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .konto-ecke svg,.mit-symbol svg{flex:none}
 .mit-symbol{display:flex;align-items:center;gap:8px;min-width:0}
+.version-link{padding:6px 0 6px 12px;font-size:var(--g6);line-height:1.4;color:var(--tinte-2)}
+.version-link:hover{color:var(--tinte)}
 .hell-dunkel{display:flex;gap:4px}
 .hell-dunkel button{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:1.5px solid transparent;border-radius:6px;background:none;color:var(--tinte-2);cursor:pointer}
 .hell-dunkel button:hover{color:var(--tinte);border-color:var(--rand)}
@@ -100,7 +102,7 @@ mark{background:var(--marker);color:var(--tinte);padding:1px 4px;-webkit-box-dec
 .baender:not(:empty){margin:-28px -36px 24px;background:var(--tinte);color:var(--blatt);padding:12px 36px}
 .baender :is(.fehlerband,.hinweis){display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:0;padding:0;background:none;color:inherit;border-radius:0;font-size:var(--g5)}
 .baender :is(.fehlerband,.hinweis)>:is(div,span):not(.knopfreihe,.haken){flex:1 1 280px;max-width:70ch}
-.baender :is(.muted,.hilfe,.tafel-k,.begriff,.wort){color:inherit}
+.baender :is(.muted,.hilfe,.begriff,.wort){color:inherit}
 .baender .haken{color:var(--blatt);background:none;box-shadow:none}
 .baender p{margin:0}
 .baender p+p{margin-top:4px}
@@ -135,6 +137,12 @@ body:has(.auswahl) .nach-oben{bottom:90px}
 .knopf.sym{width:36px;padding:0;flex:none;text-decoration:none}
 .knopf.klein,.knopf.mini{min-height:28px;padding:2px 10px;font-size:var(--g6)}
 .knopf.leise:is(.klein,.mini){padding-inline:6px}
+mark+.knopf.leise.mini{padding-inline:0;border-inline-width:0}   /* wie ein Verweis hinter dem gelben Wort; steht er darunter, bündig */
+@media (min-width:761px){   /* ihr Text, nicht ihr unsichtbarer Innenabstand, schließt mit dem Rand der Seite und der Kachel ab und steht auf der Zeile */
+  .seitenkopf .knopf.leise:not(.melden):nth-last-child(1 of .knopf),.werkzeug .rechts>:last-child:is(.knopf.leise),.werkzeug .rechts>:last-child>.knopf.leise{margin-right:-7px}
+  .t>tbody>tr>td .knopf.mini{margin-block:-4px}
+  .t>tbody>tr>td:last-child :is(.knopf.leise.mini,.bn-mehr):last-child{margin-right:-7px}
+}
 .knopf.gross{min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
 .knopf.glocke{position:relative}
 .knopfreihe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -169,7 +177,7 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.5;cursor:default}
 .reiter{display:flex;gap:2px;max-width:100%;margin-bottom:20px;padding-right:1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .reiter a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:8px 14px;border-radius:6px;text-decoration:none;color:var(--tinte-2);white-space:nowrap}
 .reiter a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
-.reiter a[aria-current="page"]{background:var(--durchschlag);color:var(--tinte);font-weight:600}
+:is(.reiter,.es-reiter) a[aria-current="page"]{background:var(--blatt);box-shadow:inset 0 0 0 1px var(--rand);color:var(--tinte);font-weight:600}
 .reiter .zahl{margin-left:6px}
 .reiter a:focus-visible{outline-offset:-3px}
 .reiter::-webkit-scrollbar{display:none}
@@ -185,7 +193,6 @@ input:is([type=checkbox],[type=radio]):disabled{opacity:.5;cursor:default}
 .chip button:hover{color:var(--tinte)}
 .feldgruppe{border:0;padding:0;margin:0;min-width:0}
 .feldgruppe legend{margin-bottom:4px}
-.wahlen{display:flex;flex-wrap:wrap;gap:4px 16px}
 /* Zahlenfelder: Rückfrage bei 1.080 */
 .zahlfeld{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
 .rueckfrage{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--g6);margin-top:2px}
@@ -223,23 +230,17 @@ body.verborgen .nr::before{content:"…"}
 .w-offen{fill:var(--marker);stroke:var(--tinte);stroke-width:1;vector-effect:non-scaling-stroke}
 
 /* ---------- Flächen, Tabellen, Listen ---------- */
-.tafel-k{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
-.tafel-k .muted{font-size:var(--g6)}
-/* Abschnitt einer Seite (abschnitt() in ui/bausteine.js): überall derselbe Abstand. In .es-inhalt setzt ihn das Raster. */
-section.abschnitt,details.abschnitt{margin-top:var(--a7);min-width:0}
-.es-inhalt>.abschnitt{margin-top:0}
-.abschnitt>h2{margin-bottom:var(--a2);overflow-wrap:anywhere}
-.abschnitt h2[tabindex]{scroll-margin-top:16px}
-.abschnitt h2[tabindex="-1"]:focus{outline:none}
+.kachel h2[tabindex]{scroll-margin-top:16px}
+.kachel h2[tabindex="-1"]:focus{outline:none}
 .tab-scroll{overflow-x:auto}
-.sub .kurs{white-space:nowrap}   /* Zahl und Währung bleiben zusammen */
+:is(.eur,.sub .kurs){white-space:nowrap}   /* Zahl und Währung bleiben zusammen */
 /* Bänder ordnen, Linien rechnen. Nur Kindselektoren: eine Rechnung in einer aufgeklappten Zeile bleibt unberührt */
 table.t{width:100%;border-collapse:collapse}
 .t>thead>tr>th{font-weight:400;color:var(--tinte-2);font-size:var(--g6);line-height:1.35;text-align:left;vertical-align:bottom;background:var(--blatt);position:sticky;top:0}
 .t>*>tr>:is(td,th){padding:9px 10px}
 .t>:is(tbody,tfoot)>tr>:is(td,th){vertical-align:top}
 .t>tbody>tr>th{font-weight:600;text-align:left}
-.t>tbody>tr:nth-child(odd)>:is(td,th){background:var(--durchschlag)}
+.t>tbody>tr:nth-child(odd of :where(:not(.vorschau-z)))>:is(td,th){background:var(--durchschlag)}
 .t>*>tr>.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .t>:is(tbody,tfoot)>tr>.n{font-family:var(--z)}
 .t>tbody>tr>.n .knopf{font-family:var(--t)}
@@ -301,15 +302,14 @@ th.n .th-in{justify-content:flex-end}
 ul.merkmale{margin:6px 0 12px;padding-left:20px}
 /* Was fehlt, in Worten (ui/rahmen.js): als Satz oder als aufklappbare Liste */
 .ohne-preis{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;cursor:pointer}
-/* Laden: der Satz, darunter drei leere Bänder */
+/* Laden: der Satz, darunter drei leere Kacheln */
 .geruest p{margin:0 0 12px}
-.geruest-band{height:44px}
+.geruest-band{height:120px;margin-top:var(--kz);background:var(--blatt);border:1px solid var(--fein);border-radius:12px}
 .am-knopf{margin:8px 0 0;white-space:normal;text-align:left}
-.geruest-band:nth-of-type(odd){background:var(--durchschlag)}
 /* Hinweis aus index.html, bis app.js zeichnet; erst nach 2,5 s sichtbar (startet die Oberfläche, ist er vorher weg). Ohne
    dieses Stylesheet steht er sofort und ungestaltet da. */
 .starthinweis{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  padding:24px;text-align:center;background:var(--blatt);animation:starthinweis-ein 0s linear 2.5s both}
+  padding:24px;text-align:center;background:var(--grund);animation:starthinweis-ein 0s linear 2.5s both}
 .starthinweis p{margin:0;max-width:70ch}
 .starthinweis .knopf{margin-top:12px}
 @keyframes starthinweis-ein{from{visibility:hidden}to{visibility:visible}}
@@ -337,7 +337,7 @@ ul.merkmale{margin:6px 0 12px;padding-left:20px}
 .diagramm .marke-punkt{fill:var(--tinte-2);stroke:var(--blatt);stroke-width:1}
 .b-s1{background:var(--kuli-f)} .b-s2{background:var(--tinte-2)}  .b-neutral{background:var(--grau-f)} .b-neg{background:var(--rot-f)}
 .b-muster{background:repeating-linear-gradient(45deg,var(--tinte) 0 1.6px,var(--blatt) 1.6px 5px);box-shadow:inset 0 0 0 1px var(--tinte)}
-.balken{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(110px,max-content);grid-auto-flow:row dense;gap:8px 16px;align-items:center}
+.balken{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr) minmax(110px,max-content);grid-auto-flow:row dense;gap:8px 16px;align-items:center}
 .balken .name{grid-column:1;overflow-wrap:anywhere}
 .balken .name a{text-decoration:none}
 .balken .name a:hover{text-decoration:underline}
@@ -348,12 +348,31 @@ ul.merkmale{margin:6px 0 12px;padding-left:20px}
 .balken .wert{grid-column:3;text-align:right;font-family:var(--z);font-variant-numeric:tabular-nums;white-space:nowrap}
 .balken .null{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--rand)}
 .balken .abschnitt{grid-column:1/-1;font-size:var(--g6);color:var(--tinte-2);margin-top:6px}
+/* ---------- Charts-Bilder: vieleLinien() und Balkenpaare (ui/diagramme.js) ---------- */
+.diagramm :is(.ln-viele,.ln-gesamt,.ln-wahl,.ln-index,.ln-hof,[class^="ln-heft-"]){fill:none;stroke-linejoin:round;stroke-linecap:round}
+.diagramm .ln-viele{stroke:var(--tinte-2);stroke-width:1.2}
+.diagramm .dicht .ln-viele{stroke-opacity:.7}   /* über 20 Linien: Einzelne bleiben im Gedränge zu ahnen */
+.diagramm .gedimmt .ln-viele:not(.hervor){stroke:var(--rand);stroke-width:1;stroke-opacity:.5}   /* sonst ginge die graue Indexlinie darin unter */
+.diagramm .ln-gesamt{stroke:var(--tinte);stroke-width:1.8}
+.diagramm [class^="ln-heft-"]{stroke:var(--tinte);stroke-width:2;stroke-linecap:butt}   /* die Strichart schneidet diagramme.js entlang der Zeit */
+.diagramm .ln-wahl,.diagramm .ln-viele.hervor{stroke:var(--tinte);stroke-width:2.6}
+.diagramm :is(.ln-gesamt,[class^="ln-heft-"]).hervor{stroke-width:2.6}
+.diagramm .ln-index{stroke:var(--grau-f);stroke-width:3}
+.diagramm .ln-hof{stroke:var(--blatt);stroke-width:5}
+.balken.paare{row-gap:2px;margin-top:-8px}
+.balken.paare :is(.name,.name+.wer,.name+.wer+.wert,.name+.wer+.wert+.spur,.name+.wert,.name+.wert+.spur){margin-top:8px}   /* Abstand zwischen den Paaren */
+/* Jahr, Name, Zahl, Balken: Die Zahl steht beim Namen, nicht am anderen Ende der Zeile */
+.balken.paare.benannt{grid-template-columns:max-content max-content max-content minmax(0,1fr)}
+.balken.paare .doppelt{grid-row:span 2;align-self:start}
+.balken.paare.benannt .wer{grid-column:2} .balken.paare.benannt .wert{grid-column:3} .balken.paare.benannt .spur{grid-column:4}
+.balken.paare .null{top:-5px;bottom:-5px}
+/* ---------- Ende Charts-Bilder ---------- */
 
 /* ---------- Erklärung am Wort (ui/erklaerung.js): gepunktet heißt immer „erklärt sich“ ---------- */
 .erkl-text{display:none}
 .wort,.wort-an,.begriff{text-decoration:underline dotted 1.5px;text-decoration-color:var(--tinte-2);text-underline-offset:4px;cursor:help;border-radius:3px}
 .wort-an{cursor:pointer}
-.knopf.wort-an{border-radius:6px}
+:is(.knopf,.feld).wort-an{border-radius:6px}
 .knopf:not(.leise).wort-an,:is(.feld,.ums-art:not(.leise)).wort-an,.konto-ecke>.knopf.leise.wort-an{text-decoration:none}
 .knopf.leise.wort-an{text-decoration:underline var(--rand)}
 a.wort-an{text-decoration:underline;text-decoration-color:var(--kuli)}
@@ -378,6 +397,8 @@ a.wort-an{text-decoration:underline;text-decoration-color:var(--kuli)}
 /* ---------- Fenster ---------- */
 dialog{border:0;padding:0;color:var(--tinte);background:var(--blatt)}
 dialog::backdrop{background:var(--schleier)}
+/* Abgemeldet, aber hier wartet noch etwas (warteblatt): Zu sehen ist nur dieses Fenster */
+html:has(>body>#warteblatt) body>:not(#warteblatt),#warteblatt>#toast{display:none!important}
 dialog.formular{width:min(460px,calc(100vw - 24px));border-radius:12px;box-shadow:var(--fenster)}
 dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .formular form{padding:24px;display:flex;flex-direction:column;gap:12px}
@@ -439,7 +460,7 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .baender:not(:empty){margin:0 -16px;padding:12px 16px}
   .tabbar{display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--durchschlag);padding:0 0 env(safe-area-inset-bottom)}
   .tabbar a{display:flex;align-items:center;justify-content:center;gap:4px;min-height:54px;padding-inline:2px;font-size:var(--g6);color:var(--tinte-2);text-decoration:none}
-  .tabbar a[aria-current="page"]{background:var(--blatt);color:var(--tinte);font-weight:600;border-radius:0 0 6px 6px}
+  .tabbar a[aria-current="page"]{background:var(--grund);color:var(--tinte);font-weight:600;border-radius:0 0 6px 6px}
   .seitenkopf{margin:16px 0}
   .le-seite{padding-top:16px}
   #seite>.zurueck{margin:16px 0 0}
@@ -466,12 +487,12 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .ub-titel .wort::after{z-index:-1;bottom:0}                      /* bricht die Zeile um, liegt keine Tippfläche über dem Wort darüber */
   .ub-wert>.r.wort::after{content:none}                  /* die große Zahl ist selbst hoch genug und läge sonst über den Wörtern darüber */
   /* Verweise, die allein stehen (eigene Zeile oder Zelle): Tippfläche 44 px, die Schrift bleibt, wie sie ist */
-  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a){position:relative;z-index:1;display:inline-block}
+  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a){position:relative;z-index:1;display:inline-block}
   /* Verweise mitten im Satz: 24 px und mehr, die Zeile bleibt so hoch, wie sie ist */
-  #seite :is(p,.block,.unter)>a:not([class],.pa-hinweis a,.ub-satz a,.dv-ohne a,.fr-zurueck a,.fr-erledigt a){position:relative;z-index:1;padding-block:4px}
+  #seite :is(p,.block,.unter)>a:not([class],.ub-satz a,.fr-zurueck a,.fr-erledigt a){position:relative;z-index:1;padding-block:4px}
   .pliste .fr-zuerst{min-height:44px;padding-top:12px}
   #seite .re .sub a{position:relative;display:inline-block}
-  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.pa-hinweis p>a,.dv-ohne a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a)::after{content:"";position:absolute;inset:-14px 0}
+  #seite :is(.zurueck,a.fr-zurueck,.fr-zurueck a,.pa-knopf,.ub-link,.ohne-preis:not(.ub-notiz .ohne-preis),a.wort-an:not(.knopf),.fr-erledigt a,.balken .name a,.fehlt>a,.t.schmal>tbody>tr>th a,.t.schmal>tbody>tr>.dv-papier a,dl.wo dt a)::after{content:"";position:absolute;inset:-14px 0}
   #seite .balken.balken .name.name .sub a{padding:13px 0}
   #seite .wp-tabelle.wp-tabelle>tbody>tr>th .sub :is(a,.wort){padding:13px 0}
   #seite .wp-tabelle.wp-tabelle>tbody>tr>th .sub :is(a,.wort)::after{inset:0}
@@ -492,10 +513,11 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .t.schmal>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .t.schmal,.t.schmal>:is(tbody,tfoot){display:block}
   .t.schmal>:is(tbody,tfoot)>tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 12px}
-  .t.schmal>tbody>tr:nth-child(odd){background:var(--durchschlag)}
+  .t.schmal>tbody>tr:nth-child(odd of :where(:not(.vorschau-z))){background:var(--durchschlag)}
   .t.schmal>:is(tbody,tfoot)>tr>:is(td,th){padding:0;background:none}
   .t.schmal>:is(tbody,tfoot)>tr>:is(td,th):first-child{grid-row:span 2}
   .t.schmal>*>tr>.nb{display:none}
+  .t.schmal>tbody>tr>td:last-child :is(.knopf.leise.mini,.bn-mehr):last-child{margin-right:var(--mini-rand,-7px)}   /* ihr Text endet am Rand der Zeile */
   .t.schmal>*>tr>td[data-wort]::before{content:attr(data-wort) " ";font-size:var(--g6);font-weight:400;color:var(--tinte-2)}   /* sagt, was die Zahl ist: der Spaltenkopf fehlt */
   .t.schmal>tbody>tr.auszug{display:block;padding:20px 0 28px;background:var(--blatt)}
   .nur-breit{display:none!important}
@@ -543,10 +565,93 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .chip button{width:44px;height:42px}
   .formular .schalter{min-height:44px}
 }
+/* ---------- Kacheln (kachel() in ui/bausteine.js) ---------- */
+/* Was die Seite zeigt, liegt in einer Kachel; womit man sie steuert, steht frei auf dem Grund. --kp: Innenabstand, --kz: Abstand dazwischen.
+   Nie overflow an der Kachel: Der Tabellenkopf bliebe nicht stehen, und Menüs in Zeilen wären abgeschnitten.
+   „:where“ hält die Regeln schwach: Was eine Seite in ihrem eigenen Bereich weiter unten schreibt, gilt. */
+:root{--kp:var(--a5);--kz:var(--a5)}
+@media (max-width:760px){:root{--kp:var(--a4);--kz:var(--a3)}}
+@media (max-width:359px){:root{--kp:var(--a3)}}
+.kachel{min-width:0;margin:var(--kz) 0 0;padding:var(--kp);background:var(--blatt);border:1px solid var(--fein);border-radius:12px}
+.k-kopf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:var(--a4)}
+.k-kopf>h2{min-width:0;overflow-wrap:anywhere}
+:is(.k-kopf,.k-daneben)>.knopf.leise{min-height:0;padding-block:0;padding-inline:0;border-block-width:0;border-inline-width:0}   /* bündig am Rand, und die Überschrift rückt nicht nach unten */
+.k-inhalt{min-width:0}
+.k-inhalt>:last-child,.k-rand>:last-child{margin-bottom:0}   /* unten genau der Innenabstand */
+:is(.k-inhalt,.k-rand)>.leere-ansicht[data-lage=klein]:first-child{margin-top:0}
+/* Zwei in einer Reihe (kachelReihe()); klappt darin etwas auf, wächst nur diese Kachel */
+.k-reihe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--kz);margin-top:var(--kz)}
+.k-reihe-links{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.k-reihe-liste{grid-template-columns:260px minmax(0,1fr)}
+.k-reihe:is(.k-reihe-liste,:has(details[open])){align-items:start}
+.k-reihe>.kachel,.es-inhalt>.kachel{margin-top:0}
+.k-reihe>:only-child{grid-column:1/-1}
+@media (max-width:1180px){.k-reihe:not(.k-reihe-liste){grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.k-reihe-liste{grid-template-columns:minmax(0,1fr)}}
+/* Am Handy zugeklappt: Pfeil und Überschrift, darunter Kernzeile und Offenes. Die Tippfläche des Knopfs reicht über alles, bis an den Rand der Kachel;
+   Verweise und erklärte Wörter liegen darüber */
+.k-klappt{position:relative}
+.k-knopf{display:grid;grid-template-columns:18px minmax(0,1fr);width:100%;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.k-knopf::before{content:"";align-self:start;justify-self:start;margin-top:calc(.5lh - 5px);border:solid transparent;border-width:5px 0 5px 8px;border-left-color:currentColor}
+.k-knopf[aria-expanded="true"]::before{transform:rotate(90deg)}
+.k-knopf::after{content:"";position:absolute;inset:calc(-1*var(--kp))}
+.k-knopf[aria-expanded="true"]::after{bottom:-6px}
+.k-klappt :is(a,.knopf,.wort,.begriff){position:relative;z-index:1}
+.k-kern{margin:2px 0 0;padding-left:18px;color:var(--tinte-2);overflow-wrap:anywhere}
+.k-kern>b{font:600 var(--g4)/1.5 var(--z);color:var(--tinte)}
+.k-gelb{margin-top:var(--a2);padding-left:18px}
+.k-gelb>.knopf.leise.mini{min-height:0;padding:0;border:0;font-size:inherit;line-height:inherit;text-decoration-color:var(--kuli)}   /* wie der Verweis an derselben Stelle */
+.k-klappt+.k-inhalt{margin-top:var(--a4)}
+.k-daneben{margin-bottom:var(--a3)}
+.kachel.auf{padding-block:var(--a3)}
+.kachel.auf[open]{padding-bottom:var(--a4)}
+/* Tabellen und Bandlisten gehen bis an den Rand, ihr Text beginnt auf der Höhe der Überschrift. Das gilt für unmittelbare Kinder der Kachel und
+   eines Kastens mit der Klasse k-rand (etwa einer, der erst nach dem Laden gefüllt wird). k-baender: eigene Zeilen als Bänder */
+:is(.kachel,.kachel .k-inhalt,.kachel .k-rand)>:is(.tab-scroll,table.t,.bn-liste,.es-liste,.verlauf,.erledigt-l,.k-baender){max-width:none;margin-inline:calc(-1*var(--kp))}
+:is(.kachel,.k-inhalt,.k-rand)>table.t{width:calc(100% + 2*var(--kp))}
+:where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>.t>*>tr>:first-child{padding-left:var(--kp)}
+:where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>.t>*>tr>:last-child{padding-right:var(--kp)}
+:where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>.t>tbody>tr.auszug>td{padding-inline:var(--kp)}
+:is(.kachel,.k-inhalt,.k-rand)>:is(.bn-liste,.verlauf,.erledigt-l,.es-stand)>li,:is(.kachel,.k-inhalt,.k-rand)>.es-liste:not(.es-stand)>li>:is(a,button),:is(.kachel,.k-inhalt,.k-rand)>.k-baender>*{padding-inline:var(--kp)}
+:is(.k-inhalt,.k-rand)>.fuss-z{padding-inline:0}
+.k-baender{list-style:none;margin-block:0;padding:0}
+.k-baender>*{margin:0;padding-block:8px}
+.k-baender>:nth-child(odd){background:var(--durchschlag)}
+/* Steht zuletzt etwas bis an den Rand, genügen unten 12 px: so ragt kein Band in die runde Ecke. Ebenso oben, wenn die Überschrift stumm ist */
+.kachel:has(>.k-inhalt:not([hidden])>:is(.tab-scroll,.t,.bn-liste,.es-liste,.verlauf,.erledigt-l,.k-baender):nth-last-child(1 of :not([hidden])),>.k-inhalt:not([hidden])>.k-rand:nth-last-child(1 of :not([hidden]))>:is(.tab-scroll,.t,.bn-liste,.es-liste,.verlauf,.erledigt-l,.k-baender):nth-last-child(1 of :not([hidden]))){padding-bottom:var(--a3)}
+.kachel:has(>.k-kopf.vh):has(>.k-inhalt>:is(.tab-scroll,.t,.bn-liste,.es-liste,.verlauf,.erledigt-l,.k-baender):first-child,>.k-inhalt>.k-rand:first-child>:is(.tab-scroll,.t,.bn-liste,.es-liste,.verlauf,.erledigt-l,.k-baender):first-child){padding-top:var(--a3)}
+.kachel :is(.k-inhalt,.k-rand)>:is(.bn-liste,.verlauf):last-child{margin-bottom:0}
+/* Ab hier passt jede Tabelle ohne Rollen (die breiteste braucht 940 px): erst ohne Rollrahmen bleibt ihr Kopf beim Rollen der Seite stehen */
+@media (min-width:1240px){:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll{overflow:visible}}
+@media (max-width:760px){
+  .k-kopf{margin-bottom:var(--a3)}
+  .kachel.auf{padding-block:5px}
+  .k-kern .erkl>.wort::after{inset:0 0 -22px -4px}   /* nach oben beginnt die Tippfläche der Überschrift */
+  :where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>:is(.t.schmal,.stapeln)>:is(tbody,tfoot)>tr{padding-inline:var(--kp)}
+  :where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>.t.schmal>tbody>tr.auszug{padding-inline:0}
+  :where(.kachel,.k-inhalt,.k-rand,:is(.kachel,.k-inhalt,.k-rand)>.tab-scroll)>:is(.t.schmal,.stapeln)>:is(tbody,tfoot)>tr:not(.auszug)>:is(td,th){padding-inline:0}
+}
+@media (max-width:760px),(pointer:coarse){   /* Tippfläche 44 px; der Verweis und der leise Knopf bleiben, wie sie aussehen */
+  :is(.k-kopf,.k-daneben)>:is(a,.knopf.leise),.k-gelb>:is(a,.knopf){position:relative;display:inline-block}
+  :is(.k-kopf,.k-daneben)>:is(a,.knopf.leise)::after{content:"";position:absolute;inset:-12px 0}
+  .k-gelb>:is(a,.knopf)::after{content:"";position:absolute;inset:-5px 0 -17px}   /* nach oben beginnt das Wort der Kernzeile */
+  .k-gelb:has(>br){line-height:44px}   /* zwei Wege untereinander: jeder behält seine Tippfläche */
+  .k-kopf:has(>h2 .wort){row-gap:22px}   /* Verweis oder Umschalter brechen unter die erklärte Überschrift um: Platz für beide Tippflächen */
+}
+/* Was frei auf dem Grund steht: Bänder höben sich dort nicht ab, darum liegt es auf --blatt, Hinweise und das Laden mit Rand */
+body :where(#seite) :is(.hinweis,.fehlerband):where(:not(.kachel *,.auswahl *)){background:var(--blatt);border:1px solid var(--fein);border-radius:6px}
+body :where(#seite) :is(.knopf:not(.leise,.haupt),.segment,.chip):where(:not(.kachel *,.auswahl *)){background:var(--blatt)}
 /* ═════ ENDE GRUNDLAGE ═════ */
 
 /* ═════ ÜBERSICHT, LEERES KONTO ═════ */
-/* Übersicht: der Wert und sein Strich */
+/* Übersicht, frei auf dem Grund: links der Wert und seine Zahlen, rechts die Kachel mit den Hinweisen; ohne sie nimmt links die ganze Breite */
+.ub-oben{display:grid;grid-template-columns:minmax(0,1fr) 278px;gap:var(--kz);align-items:start}
+.ub-oben>:only-child{grid-column:1/-1}
+.ub-oben>div:first-child{container-type:inline-size}
+.ub-oben>.kachel{margin-top:0}
+@media (max-width:1180px){.ub-oben{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:761px){#zahlenHinweise h2{font-size:var(--g4)}}   /* in der schmalen Spalte bräche die Überschrift sonst um */
+/* der Wert und sein Strich */
 .ub-stand-wert{margin-bottom:24px}
 .ub-titel{margin:0;color:var(--tinte-2);position:relative;z-index:1}   /* über der großen Zahl: In manchen Schriften ragen deren Zeichen oben über ihre Zeile hinaus */
 .ub-wert{margin:0;font:600 var(--g1)/1.1 var(--z);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -556,30 +661,43 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .ub-davon{margin:6px 0 0;color:var(--tinte-2)}
 .ub-satz{margin:10px 0 0;max-width:70ch}
 .ub-satz a{white-space:nowrap}
-/* Rechnung und Notizen daneben */
-.ub-rechnung{max-width:860px}
-.ub-rechnung h2{margin-bottom:10px}
 .ub-fuss,p.ub-fuss{margin:10px 0 0;color:var(--tinte-2);font-size:var(--g6);max-width:70ch}
 .ub-fuss p{margin:0 0 4px}
 .ub-fuss{overflow-wrap:anywhere}
-.ub-notizen{margin-bottom:var(--a7)}
-.ub-zahlen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 48px;align-items:start}
+.ub-fuss:empty{display:none}
+/* Die Zahlen darunter: zu zweit, wo Platz ist alle vier in einer Reihe; dazwischen eine feine Linie */
+.ub-zahlen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a4) 0}
+.ub-zahlen>div{padding-inline:var(--a3);border-left:1px solid var(--fein)}
+.ub-zahlen>div:nth-child(odd){padding-left:0;border-left:0}
+.ub-index-satz{grid-column:1/-1;color:var(--tinte-2)}
+@container (min-width:720px){
+  .ub-zahlen{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ub-zahlen>div{padding-inline:var(--a4)}
+  .ub-zahlen>div:nth-child(3){padding-left:var(--a4);border-left:1px solid var(--fein)}
+}
 .ub-notizen>*+*{margin-top:16px}
-.ub-notizen .auf p{color:var(--tinte-2)}
-.ub-notizen .auf p+p{margin-top:8px}
 .ub-notizen p{margin-bottom:0;max-width:70ch;overflow-wrap:anywhere}
 .ub-notiz .ohne-preis{display:inline;white-space:normal;overflow-wrap:anywhere}
 .ub-zahl{white-space:nowrap}
 .ub-zahl{font:600 var(--g3)/1.4 var(--z);font-variant-numeric:tabular-nums}
+@media (max-width:359px){.ub-zahlen>div:nth-child(even){padding-right:0}.ub-zahl{font-size:var(--g4)}}   /* sonst ragt ein fünfstelliger Betrag in breiter Schrift hinaus */
 .ub-notiz .erkl>.wort{font-weight:600}
-.ub-stand{color:var(--tinte-2)}
+.ub-wort{white-space:nowrap}
+.ub-wort .erkl>.wort{display:inline;white-space:normal}   /* bricht wie Text um, damit das Komma am Wort bleibt */
+.ub-stand{margin:0;color:var(--tinte-2)}
+#n-bank{margin:0}
 .ub-link,.ub-notiz .ohne-preis{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;cursor:pointer}
 .ub-link:hover,.ub-notiz .ohne-preis:hover{text-decoration-thickness:2px}
-#index-wahl{display:block;margin-top:8px}
-/* Abschnitte darunter */
-.ub-kopf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.ub-paar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}
-.ub-paar .balken{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) max-content}
+.ub-notiz #index-wahl{display:block;margin-top:8px}
+:is(#zuJahren,#zumVerlauf){white-space:nowrap}   /* kurze Verweise bleiben ganz */
+/* Kacheln darunter. In der Rechnung steht der Zusatz neben dem Namen, wo beide Platz haben */
+@media (min-width:761px){.ub-rechnung .re>tbody>tr:not(.su)>th{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}}
+.ub-zuletzt>li{display:flex;justify-content:space-between;gap:12px}
+.ub-zuletzt>li>:first-child{min-width:0;overflow-wrap:anywhere}
+.ub-zuletzt .sub{display:block;font-size:var(--g6);color:var(--tinte-2)}
+.ub-zuletzt a:not(.selbst-weg){text-decoration-color:var(--rand)}
+.ub-zahlung{white-space:nowrap}
+#cAuf{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) max-content}
 .ub-fehlt{font-family:var(--t);color:var(--tinte-2)}
 .ub-betrag{display:block;font-size:var(--g6);color:var(--tinte-2)}
 .erkl-jahre{border-collapse:collapse;margin:0 0 8px;font-variant-numeric:tabular-nums}
@@ -590,43 +708,64 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .le-seite{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start;min-height:70vh}
 .le-seite h1{margin-bottom:12px}
 .le-seite h2{font-size:var(--g4);margin:28px 0 4px}
-.le-seite>section h2{font-size:var(--g3);margin:4px 0 10px}
+.le-seite>.kachel{margin-top:0}
+.le-seite>.kachel h2{font-size:var(--g3);margin:0}
 .le-seite p{max-width:70ch;margin-bottom:0}
 .le-text{font-size:var(--g4);line-height:1.55}
 .le-fragen{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:24px}
 .le-fragen p{margin:0}
-@media (max-width:1180px){.ub-paar,.le-seite{grid-template-columns:minmax(0,1fr)}.le-seite{min-height:0}}
+@media (max-width:1180px){.le-seite{grid-template-columns:minmax(0,1fr)}.le-seite{min-height:0}}
 @media (max-width:760px){
-  .ub-zahlen{grid-template-columns:minmax(0,1fr)}
-  .ub-notiz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start}
-  .ub-notiz>.ub-zahl{grid-column:2;grid-row:1;text-align:right}
-  .ub-notizen .auf p+p{margin-top:24px}
-  .ub-paar .balken{grid-template-columns:minmax(0,1fr) auto}
+  .ub-oben>div:first-child{padding-bottom:var(--a2)}
+  /* „Index wechseln“ steht gleich unter dem erklärten Index: Dessen Tippfläche reicht nach oben, die des Verweises nach unten */
+  #n-index .erkl>.wort{z-index:2}
+  #n-index .erkl>.wort::after{inset:-22px 0 -5px -4px}
+  #seite #n-index p>a{padding-block:0 14px}
+  #seite #n-index .ub-link::after{inset:0 0 -20px}
+  #cAuf{grid-template-columns:minmax(0,1fr) auto}
+}
+@media (max-width:760px),(pointer:coarse){   /* „Zuletzt eingegangen“: Der Name ist der Weg zum Papier; „Beleg anhängen“ darunter liegt über seiner Tippfläche */
+  .ub-zuletzt a:not(.selbst-weg){display:inline-block;position:relative;z-index:1}
+  .ub-zuletzt a:not(.selbst-weg)::after{content:"";position:absolute;inset:-8px 0 -16px}
+  .ub-zuletzt .knopf{position:relative;z-index:2}
 }
 @media (pointer:coarse){   /* Verweise, die allein stehen, bekommen eine größere Tippfläche; mitten im Satz lägen sie übereinander */
   .idx-wahl{min-height:44px}
-  :is(.ub-kopf>a,.ub-satz a){position:relative}
-  :is(.ub-kopf>a,.ub-satz a)::after{content:"";position:absolute;inset:-12px -4px}
+  .ub-satz a{position:relative}
+  .ub-satz a::after{content:"";position:absolute;inset:-12px -4px}
 }
 /* ═════ ENDE ÜBERSICHT, LEERES KONTO ═════ */
 
 /* ═════ WERTPAPIERE, PAPIER, KAUF ═════ */
 /* Wertpapiere: Werkzeugzeile, Tabelle mit Stufen, Filter */
 .wp-werkzeug select.feld{width:auto}
-.wp-tabelle{min-width:940px}
-.wp-koepfe{gap:3px 12px;flex-wrap:wrap}
+.wp-tabelle{min-width:900px;--wp-rand:7px;--wp-kopf:6.5em}   /* eng: ab 1181 px passen alle Spalten, darunter rollt die Tabelle in ihrer Kachel */
+@media (min-width:1240px){.wp-tabelle{min-width:940px;--wp-rand:10px;--wp-kopf:9.5em}}
+@media (min-width:761px){
+  .wp-tabelle>*>tr>.n{padding-left:var(--wp-rand)}
+  .wp-tabelle>*>tr>.n:not(:last-child){padding-right:var(--wp-rand)}
+  .wp-tabelle .th-in>button{max-width:var(--wp-kopf)}
+}
+.wp-koepfe{flex-direction:column;align-items:flex-end}   /* zwei Namen untereinander wie ihre Zahlen, auch wo die Spalte breit ist */
+/* Ein langer Name bricht um: In der Kachel rollt die Tabelle ab 1240 px nicht mehr, sie machte sonst die ganze Seite breit */
+.wp-tabelle>thead>tr>th:not([class]){width:30%}
+.wp-tabelle>tbody>tr>th{overflow-wrap:anywhere}
 .t .sub.wp-eng{white-space:normal;max-width:11em;margin-left:auto}   /* bricht um, damit die Spalte schmal bleibt: „davon im Gewinn gezählt 960,00 €“ */
 .wp-name{display:flex;gap:10px;align-items:flex-start}
+@media (max-width:359px){   /* mit breiter Schrift rückt eher „Gewinn“ über seine Zahl, als dass ein langes Wort im Namen zerreißt */
+  .wp-tabelle.t.schmal>:is(tbody,tfoot)>tr{grid-template-columns:minmax(132px,1fr) minmax(0,max-content);column-gap:6px}
+  .wp-tabelle.t.schmal>:is(tbody,tfoot)>tr>.n{white-space:normal}
+}
 .wp-name>div{min-width:0}
 .wp-auf{flex:none;width:24px;height:24px;margin-top:-1px;padding:0;border:1px solid var(--rand);border-radius:4px;background:transparent;color:inherit;line-height:20px;cursor:pointer}
 .wp-auf:hover{border-color:var(--tinte)}
 .wp-tabelle>tbody>tr>th a.wp-haupt{text-decoration-color:var(--rand)}
 .wp-tabelle>tbody>tr>th a.wp-haupt:hover{text-decoration-color:var(--kuli)}
-.wp-tabelle>tbody>.wp-stufe-1>th{padding-left:44px}
-.wp-tabelle>tbody>.wp-stufe-2>th{padding-left:78px}
+.wp-tabelle>tbody>.wp-stufe-1>th{padding-left:calc(var(--kp) + 34px)}   /* eingerückt ab dem Innenabstand der Kachel */
+.wp-tabelle>tbody>.wp-stufe-2>th{padding-left:calc(var(--kp) + 68px)}
 .wp-tabelle>tbody>tr[class*="wp-stufe"]:not(.gruppe)>th>a{font-weight:400}
 .wp-platz{display:inline-block;width:72px;height:1em;border-bottom:2px dashed var(--rand)}
-.wp-auszug{margin:0 0 24px;padding:20px 0 24px;border-block:1.5px solid var(--tinte);scroll-margin-top:16px}
+.wp-auszug{scroll-margin-top:16px}
 .wp-auszug-kopf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .auswahl{position:sticky;bottom:16px;z-index:15;margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;background:var(--tinte);color:var(--blatt);border-radius:12px;padding:10px 12px 10px 18px;box-shadow:var(--schwebt)}
 .auswahl .knopf{background:transparent;color:var(--blatt);border-color:var(--blatt)}
@@ -646,8 +785,7 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .fehlt p{margin:0;max-width:70ch}
 .ka-hinweise .fehlt{margin:0}
 .pa-stand{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px 60px;align-items:start}
-.pa-stand h2{margin-bottom:8px}
-.pa-notiz{padding-top:36px}
+.pa-notiz{padding-top:6px}
 .pa-notiz p,.ka-notiz p{margin:0 0 10px;max-width:70ch}
 .pa-notiz .sub{display:block;font-size:var(--g6);color:var(--tinte-2)}
 .pa-gross,.ka-gross{font:600 var(--g3)/1.3 var(--z);font-variant-numeric:tabular-nums}
@@ -658,7 +796,12 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 :is(.wp-tabelle,.pa-kaeufe) mark{white-space:nowrap}
 .pa-kauf::before{content:"▸\00a0";display:inline-block}
 .pa-kauf[aria-expanded="true"]::before{content:"▾\00a0"}
-.pa-frei{margin:0 0 24px;padding:16px 0;border-block:1.5px solid var(--tinte);scroll-margin-top:16px}
+.pa-frei{scroll-margin-top:16px}
+.pa-frei>.k-inhalt>.knopf{margin-top:var(--a4)}
+.pa-frei .leere-ansicht{margin-block:0}
+.pa-splits>.k-inhalt>.erledigt-l{margin-top:0}
+.k-inhalt>#alleErtraege{margin-top:var(--a3)}
+@media (max-width:359px){.k-inhalt>.werkzeug>#sortierung{max-width:calc(100% + 8px);margin-right:-8px;padding-inline:4px}}   /* mit breiter Schrift reicht „Nach Kaufdatum, aufsteigend“ sonst nicht hinein */
 
 /* Ein Kauf als Auszug */
 .ka-spalten{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 48px;align-items:start}
@@ -673,7 +816,7 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .ka-hinweise{margin-top:16px}
 .ka-hinweise li{margin-bottom:12px;max-width:70ch}
 .ka-angaben{margin-top:16px}
-.ka-angaben dl{margin:8px 0 0}
+.ka-angaben dl{margin:8px -8px 0}   /* die Bänder ragen hinaus, der Text beginnt auf der Höhe der Überschrift */
 .ka-angaben dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 12px;padding:5px 8px}
 .ka-angaben dl>div:nth-child(odd){background:var(--durchschlag)}
 .ka-angaben dt{color:var(--tinte-2)}
@@ -693,6 +836,42 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
   .pa-kauf,.ka-link{position:relative}
   :is(.pa-kauf,.ka-link)::after{content:"";position:absolute;inset:-12px -4px}   /* Tippfläche 44 px, die Schrift bleibt klein */
 }
+/* ---------- Seite Charts: Rahmen ---------- */
+.ch-index{margin:var(--a2) 0 0;color:var(--tinte-2)}
+/* ---------- Seite Charts: Reiter „Depot“ ---------- */
+#chartsInhalt .diagramm+p,#cJahre>p,#cAnteil>p{margin:var(--a3) 0 0}
+#chBalken{margin-bottom:var(--a2)}
+#cJahre .fehlt{margin:var(--a3) 0 0}
+.ch-rechnung{margin-top:var(--a4)}
+#chBalken .name .sub{color:var(--tinte-2)}
+/* bis 1181 px passen die Jahresrechnung (bis zu zehn Spalten) und die zwei Kacheln nebeneinander nur mit umbrechenden Köpfen und engeren Spalten */
+#chRechnung thead th,#cRueckgang thead th{white-space:normal}
+#chRechnung>*>tr>*:not(:first-child):not(:last-child),#cRueckgang .k-rand .t>*>tr>*:not(:first-child):not(:last-child){padding-inline:6px}
+#chRechnung .sub{white-space:nowrap}
+#chAnteil{grid-template-columns:minmax(0,1.6fr) minmax(48px,1fr) max-content}
+/* ---------- Seite Charts: Reiter „Vergleich“ ---------- */
+/* Bild und Liste nebeneinander, bis 1180 px untereinander. Nur diese Liste rollt in ihrer Kachel: Bild und Zeile sind zugleich zu sehen */
+.ch-vergleich{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,36%,420px);gap:var(--a5);margin:0}
+.ch-bild,.ch-seite{min-width:0}
+#chBild{min-height:420px}
+.ch-bild .zusatzzeile{margin:var(--a2) 0 0}
+.ch-stand{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--a2);margin-bottom:var(--a1)}
+.ch-stand .zusatzzeile{flex-basis:100%;margin:0 0 var(--a1)}
+.ch-stand [aria-disabled]{color:var(--tinte-2);text-decoration:none;cursor:default}
+.ch-rolle{position:relative;max-height:440px;overflow-y:auto;scroll-padding-block:44px}
+.ch-rolle>.t>thead>tr>th{z-index:1}
+.ch-rolle>.t>*>tr>:is(td,th){padding-inline:var(--a2)}
+.ch-rolle>.t>thead>tr>.n{white-space:normal}
+.ch-vergleich.euro{grid-template-columns:minmax(0,1fr) clamp(384px,38%,440px)}     /* Platz für „1.087 € weniger“ in einer Zeile */
+.ch-rolle tr.hervor:not(.aktiv){outline:1px solid var(--tinte);outline-offset:-1px}
+.ch-rolle input[aria-disabled]{opacity:.5;cursor:default}
+.ch-name{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+span.ch-name{cursor:default;color:var(--tinte-2)}
+.t .ch-heft:not([hidden]){display:flex;align-items:center;gap:var(--a2)}
+.ch-heft .knopf.leise{padding-inline:0}
+.ch-strich{width:64px;flex:none}
+@media (max-width:1180px){.ch-vergleich,.ch-vergleich.euro{grid-template-columns:minmax(0,1fr)} .ch-rolle{max-height:340px}}
+/* ---------- Ende Seite Charts ---------- */
 /* ═════ ENDE WERTPAPIERE, PAPIER, KAUF ═════ */
 
 /* ═════ BELEGE, FRAGEN, HINZUFÜGEN, VERGLEICH ═════ */
@@ -707,13 +886,13 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .fr-seite .ablage+p{margin:0 0 24px}
 .fr-seite.drueber{outline:2px dashed var(--tinte);outline-offset:12px}
 .seitenkopf .fr-kopf{margin:0}
-/* Liste links, Frage rechts; am Handy zuerst die Frage */
-.fr-raster{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start}
-.fr-raster>.pfall:only-child{grid-column:1/-1}
-.pliste-box{min-width:0}
-.pbereich{margin-bottom:12px}
+/* Liste links, Frage rechts, je eine Kachel; am Handy zuerst die Frage. Die Zeilen der Liste gehen bis an den Rand ihrer Kachel */
+.fr-seite .k-reihe{margin-top:0}
+.fr-seite :is(.pliste-box,.fr-berichte){padding:var(--a3) 0}
+.pliste-box>:is(.fr-alle,.fr-laeuft,.pfilter),.fr-wartend>summary{margin-inline:var(--kp)}
+.pbereich:not(:last-child){margin-bottom:12px}
 .pliste{list-style:none;margin:0;padding:0}
-.pliste a{display:block;min-height:44px;padding:10px 12px;text-decoration:none}
+.pliste a{display:block;min-height:44px;padding:10px var(--kp);text-decoration:none}
 .pliste li:nth-child(odd) a{background:var(--durchschlag)}
 .pliste a:hover .t1{text-decoration:underline;text-decoration-color:var(--rand);text-underline-offset:3px}
 .pliste a[aria-current="true"]{outline:2px solid var(--tinte);outline-offset:-2px}
@@ -725,17 +904,23 @@ dialog.formular.breit{width:min(640px,calc(100vw - 24px))}
 .pfilter .feld{width:100%;color:var(--tinte)}
 .fr-auf{margin-top:12px}
 .fr-wartend>summary{color:var(--tinte-2)}
-.fr-wartend .muted{padding:0 12px}
-.fr-erledigt{margin-top:24px;display:flex;flex-wrap:wrap;gap:var(--a4) var(--a5)}
-.pliste .fr-zuerst{min-height:0;padding:0 12px 10px;font-size:var(--g6);text-decoration:underline;text-underline-offset:3px}
-.erledigt-l.fr-erledigt-l{max-width:820px;margin-top:12px}
+.fr-wartend .muted{padding:0 var(--kp)}
+.fr-erledigt{margin-top:var(--a4);display:flex;flex-wrap:wrap;gap:var(--a4) var(--a5)}
+.pliste .fr-zuerst{min-height:0;padding:0 var(--kp) 10px;font-size:var(--g6);text-decoration:underline;text-underline-offset:3px}
+.fr-erledigt-k{max-width:820px}
 .erledigt-l.fr-erledigt-l li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.fr-seite h2+.chips{margin-top:12px}
+.fr-seite p+.chips{margin-top:12px}
+.fr-mehr{margin:var(--a4) 0 0}
 .fr-erledigt-l b{font-weight:600}
+.fr-erledigt-l .knopf.leise{padding-inline:0;border-inline-width:0}
 .fr-erledigt-l .sub{display:block;font-size:var(--g6);color:var(--tinte-2);overflow-wrap:anywhere}
 .fr-erledigt-l li>.am-knopf{grid-column:1/-1;margin:0}
 @media (max-width:760px){.erledigt-l.fr-erledigt-l li{grid-template-columns:minmax(0,1fr);justify-items:start}}
-/* Eine Frage */
+/* Eine Frage. In ihrer Kachel beginnt jeder Text auf der Höhe der Frage: Bänder ragen am Rechner um ihren Innenabstand hinaus, eine
+   ganze Spalte breit geht es dort nicht; am Handy und in Listen gehen sie bis an den Rand */
+.kachel.pfall .fr-angaben{width:calc(100% + 16px);max-width:none;margin-inline:-8px}
+.kachel.pfall .vorschlag{margin-inline:-8px;padding-inline:8px}
+.kachel.pfall .pliste{margin-inline:calc(-1*var(--kp))}
 .pfall h2{font-size:var(--g2);margin:0 0 8px;max-width:26em;overflow-wrap:anywhere}
 .pfall h2:focus{outline:none}
 .pfall-text{max-width:70ch;margin-bottom:8px}
@@ -843,14 +1028,14 @@ table.vergleich td.diff{font-weight:600}
 .fr-belege .fr-aktion{width:1%;white-space:nowrap;text-align:right}
 .fr-belege .am-knopf{min-width:32ch}
 /* Vergleich mit der Bank */
-.fr-abgl{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;align-items:start}
+.fr-abgl{min-width:0}
+.fr-abgl>.kachel:first-child{margin-top:0}
 .berichte{list-style:none;margin:0;padding:0}
 .berichte li:nth-child(odd) a{background:var(--durchschlag)}
-.berichte a{display:block;min-height:44px;padding:10px 12px;text-decoration:none;font-weight:600}
+.berichte a{display:block;min-height:44px;padding:10px var(--kp);text-decoration:none;font-weight:600}
 .berichte a:hover{text-decoration:underline;text-decoration-color:var(--rand)}
 .berichte a[aria-current="true"]{outline:2px solid var(--tinte);outline-offset:-2px}
 .berichte .t2{display:block;font-size:var(--g6);font-weight:400;color:var(--tinte-2)}
-.fr-abgl h2{font-size:var(--g2);margin-bottom:8px}
 .fr-abgl .t-abgl td a{white-space:nowrap}
 .fr-abgl .t-abgl tbody th{overflow-wrap:anywhere}
 /* Sammelfenster: Liste zum Ankreuzen, unten die Leiste mit Zahl und Knopf */
@@ -884,17 +1069,20 @@ table.papiere .feld.kurz{min-width:5.5em;width:5.5em;text-transform:uppercase}
 table.ablegen>tbody>tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--durchschlag)}
 @media (max-width:1180px){.fr-fall.fr-zwei{grid-template-columns:minmax(0,1fr);gap:24px}}
 @media (max-width:760px){
-  .fr-raster,.fr-abgl{grid-template-columns:minmax(0,1fr);gap:24px}
-  .fr-raster>.pfall{order:-1}
+  .fr-seite .k-reihe>.pfall{order:-1}
   .fassungen,.zuo-zeile{grid-template-columns:minmax(0,1fr)}
-  .pfall h2,.fr-abgl h2{font-size:24px}
-  .fr-raster .fr-alle{margin-bottom:12px}
+  .pfall h2{font-size:24px}
+  .pliste-box .fr-alle{margin-bottom:12px}
+  .kachel.pfall .fr-angaben{width:calc(100% + 2*var(--kp));margin-inline:calc(-1*var(--kp))}
+  .kachel.pfall .fr-angaben :is(th,td):first-child{padding-left:var(--kp)}
+  .kachel.pfall .fr-angaben td{padding-right:var(--kp)}
+  .kachel.pfall .vorschlag{margin-inline:calc(-1*var(--kp));padding-inline:var(--kp)}
   .seitenkopf .fr-kopf .knopf{flex:1}
   .pfall .fr-antworten{margin-top:var(--a4)}
   .fr-antworten .knopf,.pfall .vorschlag .knopf,.fr-weg .knopf{flex:1 1 100%;width:100%}
   .pfall .fr-leise .knopf{justify-content:flex-start;text-align:left}
-  .berichte{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
-  .berichte a{white-space:nowrap}
+  .berichte{display:flex;overflow-x:auto;gap:6px;padding:0 var(--kp) 4px}
+  .berichte a{white-space:nowrap;padding-inline:12px}
   .fr-abgl .t-abgl.t.schmal>tbody>tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
   .fr-abgl .t-abgl.t.schmal>tbody>tr>th:first-child{grid-column:1/-1;grid-row:auto}
   .fr-abgl .t-abgl.t.schmal>tbody>tr>td.n{text-align:left}
@@ -906,6 +1094,7 @@ table.ablegen>tbody>tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--du
   .fr-belege.t.schmal>tbody>tr>td.fr-aktion{grid-column:2;grid-row:2/span 3;align-self:end;width:auto}
   .fr-belege.t.schmal>tbody>tr>td.fr-aktion:has(.am-knopf){grid-column:1/-1;grid-row:auto}      /* die Meldung nimmt die ganze Breite, nicht die des Knopfs */
   .fr-belege .am-knopf{min-width:0}
+  .fr-seite .leiste>.suche{flex-basis:230px}      /* der ganze Hinweis im leeren Feld passt auch in breiter Schrift */
   .fr-zustand{flex:1 1 140px}
   .blatt-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* Belegausschnitt in lesbarer Größe, waagerecht verschiebbar */
   .blatt-scroll .blatt-bild{width:660px;max-width:none}
@@ -927,8 +1116,6 @@ table.ablegen>tbody>tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--du
   .t.papiere>tbody>tr>td[data-sp]:has(>.feld){padding:4px 0}
   .t.papiere>tbody>tr>td[data-sp]:has(>.feld)::before{content:attr(data-sp);display:block;font-size:var(--g6)}
   .t.papiere .sub{overflow-wrap:anywhere}
-}
-@media (max-width:389px){
 }
 /* --- Ende Belege und Fragen --- */
 
@@ -954,7 +1141,8 @@ table.ablegen>tbody>tr:is(:nth-child(4n+1),:nth-child(4n+2)){background:var(--du
 .auf[open]>summary::before{transform:rotate(90deg)}
 .auf[open]>summary{margin-bottom:8px}
 .auf>summary>h2{display:inline;margin:0}
-.auf>summary:has(>h2)::before,.auf.gruppe>summary::before{top:calc(50% - 4px)}
+.auf>summary:has(>h2)::before{top:calc(var(--pad) + .5*1.2*var(--g3) - 4px)}   /* neben der ersten Zeile der Überschrift */
+.auf.gruppe>summary::before{top:calc(50% - 4px)}
 @media (max-width:760px),(pointer:coarse){.auf{--pad:11px}.auf>summary{min-height:44px}}
 details.gruppe{padding:6px 0}
 details.gruppe>summary{display:flex;gap:8px;align-items:center;width:auto}
@@ -967,8 +1155,6 @@ details.gruppe>summary>.haken{flex:none}
 .nachlauf{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:40;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;padding:6px 14px;box-shadow:var(--schwebt)}
 .ohne-papier td{overflow-wrap:anywhere}
 .ohne-papier-zeilen .knopfreihe{margin:6px 0}
-.fraglich-belege{margin:12px 0}
-@media (pointer:coarse){.fraglich-belege a{display:inline-block;padding:10px 0}}
 .alle-ignorieren{display:block;margin-top:4px;color:var(--tinte-2)}
 .vorschlaege .zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
 .vorschlaege .zwei label,.vorschlaege .depotfeld{display:flex;flex-direction:column;gap:4px;color:var(--tinte-2)}
@@ -1009,11 +1195,16 @@ dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 
 }
 /* Hochladen: Lauf und Ergebnis über den Reitern */
 .er-lauf{display:grid;gap:12px;margin:0 0 36px}
+#lauf{margin:0 0 var(--a5)}   /* auf „Belege“ eine Kachel über den Reitern */
+#lauf>.er-lauf{margin:0}
 .er-lauf>*{min-width:0}
 .er-lauf :is(h2,p){margin:0}
 .er-lauf>p{max-width:70ch}
+#lauf .er-liste{margin-inline:calc(-1*var(--kp))}
+#lauf .er-liste>li{padding-inline:var(--kp)}
 .er-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
 .er-kopf .knopfreihe{margin:0;align-items:center}
+.er-kopf .knopf.leise{padding-inline:0;border-inline-width:0}
 .er-balken{height:6px;background:var(--durchschlag)}
 .er-balken i{display:block;height:100%;background:var(--tinte)}
 .er-lauf .er-liste>li{display:flex;justify-content:space-between;align-items:center;gap:4px 16px;padding:9px 10px}
@@ -1037,13 +1228,13 @@ dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 
 /* ═════ ENDE BELEGE, FRAGEN, HINZUFÜGEN, VERGLEICH ═════ */
 
 /* ═════ BANKKONTO, DIVIDENDEN, EINSTELLUNGEN, HILFE, KONTO ═════ */
-/* Bankkonto und Dividenden */
-.dv-rechnung{max-width:640px}
+/* Konten und Dividenden */
 #ertrSach{margin-top:16px}
-.dv-legende{color:var(--tinte-2);margin:0 0 12px}
 .dv-zahlen{margin-top:12px}
-.dv-zahlen>.tab-scroll{margin-top:8px}
-#ertrPapiere{max-width:900px}
+.dv-zahlen>.tab-scroll{margin:8px calc(-1*var(--kp)) 0}   /* bis an den Rand der Kachel, wie jede Tabelle */
+.dv-zahlen .t>*>tr>:first-child{padding-left:var(--kp)}
+.dv-zahlen .t>*>tr>:last-child{padding-right:var(--kp)}
+@media (max-width:760px){.dv-zahlen .t.stapeln>tbody>tr{padding-inline:var(--kp)}.dv-zahlen .t.stapeln>tbody>tr>:is(th,td){padding-inline:0}}
 #ertrAllePapiere,#ertrAeltere{margin-top:12px}
 .dv-tag{white-space:nowrap;font-variant-numeric:tabular-nums}
 .t.dv-zuletzt .dv-papier{font-weight:400;overflow-wrap:anywhere}
@@ -1055,8 +1246,10 @@ dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 
 }
 @media (pointer:coarse){.t.dv-zuletzt .dv-beleg a,#ertrPapiere .name a{display:inline-block;padding:11px 0}}
 .bk-luecken .bk-mehr{text-decoration:underline;text-decoration-color:var(--kuli);text-underline-offset:3px;white-space:nowrap}
-.bk-luecken li .knopf{margin-left:4px}
-#umsAbdeckung:not(:empty){margin-bottom:20px}
+.bk-luecken li .knopf{padding-inline:0;border-inline-width:0}
+#umsAbdeckung:not(:empty){margin-bottom:var(--kz)}
+#umsEinordnen:last-child{margin-bottom:0}
+@media (max-width:760px){.k-kopf+.k-inhalt>#umsEinordnen{margin-top:var(--a4)}}   /* unter der Tippfläche der erklärten Überschrift */
 .t.bk-monate .bk-balken{width:34%;vertical-align:middle}
 .bk-balken svg{display:block;width:100%;height:14px}
 .bk-mitte{fill:var(--tinte)}
@@ -1066,6 +1259,8 @@ dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 
 .t.bk-tab>tbody>tr>.bk-tag{font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bk-zusatz{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:2px;font-size:var(--g6);color:var(--tinte-2)}
 .bk-zusatz mark{font-size:var(--g5)}
+.bk-zusatz .bn-menue{left:0;right:auto}
+@media (max-width:760px){.bk-zusatz{position:relative}.bk-zusatz .bn-mehr{position:static}}   /* der Knopf kann überall in der Zeile stehen, das Menü beginnt links */
 .t.ums-t>tbody>tr>.bk-betrag{font-weight:600}
 @media (max-width:760px){
   .t.bk-monate>*>tr>.bk-netto{grid-area:1/2/span 2}
@@ -1078,9 +1273,8 @@ dialog.formular.hz-fenster,dialog.formular.hz-form{width:min(560px,calc(100vw - 
   .t.bk-monate th a,.bk-zusatz>a,.bk-luecken li a{display:inline-block;padding:11px 0}
 }
 .formular .ums-vor label .num{color:var(--tinte)}
-#umsAbgleich.bk-vergleich{margin-top:44px}
 @media (max-width:760px){.stapeln>tbody>tr>.bk-nr{display:block;padding:1px 0}}
-/* Ende Bankkonto und Dividenden */
+/* Ende Konten und Dividenden */
 
 /* Hilfe, Berechnung, Benachrichtigungen, Kontobewegungen: Teile je Seite */
 .hilfeseite ol.schritte{margin:0;padding-left:22px}
@@ -1132,7 +1326,6 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 /* Seite „Umsätze“ (ansichten/umsaetze.js) */
 .ums-mehr .ums-werkzeug{margin-bottom:12px}
 .ums-mehr+.chips{margin-top:0}
-.ums-luecken-auf{margin-bottom:12px}
 .ums-luecken-auf .ums-abdeckung{margin-top:8px}
 .ums-wahl select{max-width:22em}
 @media (max-width:760px){.ums-wahl,.ums-wahl select{width:100%;max-width:none}}
@@ -1153,8 +1346,9 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 .ums-spanne .feldfehler:not(:empty){flex-basis:100%}
 @media (min-width:761px){.ums-werkzeug .suche{min-width:17em}}
 .ums-verborgen{font-style:italic}
-.ums-fuss{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 4px;font-size:var(--g5);color:var(--tinte-2)}
+.ums-fuss{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 0 10px;font-size:var(--g5);color:var(--tinte-2)}
 .ums-fuss .ums-summe b{color:var(--tinte)}
+@media (min-width:761px){.ums-fuss{margin-top:calc(-1*var(--a3))}}   /* die Überschrift darüber hören nur Vorleseprogramme */
 .ums-belegdlg .blatt{max-width:100%}
 /* Einordnen und Abgleich (ansichten/einordnen.js) */
 .bk-tab>tbody>:is(.bk-fehlt,.bk-still)>th{font-weight:400;color:var(--tinte-2)}
@@ -1164,7 +1358,7 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 .ums-art:hover .marke-s{text-decoration:underline}
 @media (max-width:760px){   /* bündig am Rand der Zeile, auch nach einem Umbruch */
   .ums-artzelle{column-gap:12px}
-  .bk-zusatz .knopf.leise,#seite :is(a[download],#csvBtn,#umsVonHand,.tafel-k>.knopf,.ka-handlungen .knopf,.chips>.knopf).knopf.leise{padding-inline:0;border-inline-width:0}
+  .bk-zusatz .knopf.leise,#seite :is(a[download],#csvBtn,#umsVonHand,.ka-handlungen .knopf,.chips>.knopf).knopf.leise{padding-inline:0;border-inline-width:0}
 }
 .ums-geheim:not(:focus){-webkit-text-security:disc}
 .ums-vor,.ums-regeln{list-style:none;padding:0}
@@ -1187,19 +1381,20 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 }
 @media (max-width:760px){dl.wo>div{grid-template-columns:minmax(0,1fr)}}
 /* Einstellungen und Konto (ansichten/einstellungen.js, meldungen.js, kurse_tag.js, hilfe.js, konto.js) */
-.es-inhalt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--a7);max-width:820px;align-content:start}
-@media (max-width:760px){.abschnitt>h2:has(.wort),.ub-kopf:has(.wort){margin-bottom:20px;row-gap:22px} :is(.pa-notiz,.ka-notiz) p{margin-bottom:22px}}   /* die Tippfläche des Worts reicht 14 px nach unten */
+.es-inhalt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--kz);max-width:820px;align-content:start}
+@media (max-width:760px){:is(.pa-notiz,.ka-notiz) p{margin-bottom:22px}}   /* die Tippfläche des Worts reicht 14 px nach unten */
 /* Ein Satz im Abschnitt, den man vor dem Bedienen wissen muss (satz() in ansichten/kurse_tag.js) */
 .satz{margin:0 0 var(--a3);color:var(--tinte-2);max-width:70ch}
 .satz:last-child{margin-bottom:0}
 :not(p,h2)+.satz{margin-top:var(--a3)}
+.befehle{margin:0 0 var(--a3);font-family:ui-monospace,Consolas,monospace;font-size:var(--g5);line-height:1.6;white-space:pre-wrap;user-select:all}
+[aria-labelledby="h-version"] :is(.dl2,.knopfreihe){margin-bottom:var(--a4)}
 .es-zusatz{display:block;color:var(--tinte-2)}
 .es-inhalt .optionen+.schalter{margin-top:var(--a4)}
 .es-zwei{display:grid;grid-template-columns:230px minmax(0,1fr);gap:var(--a6);align-items:start}
 .es-reiter{position:sticky;top:var(--a5);display:flex;flex-direction:column;gap:2px}
 .es-reiter a{padding:9px 12px;border-radius:6px;text-decoration:none;color:var(--tinte-2);white-space:nowrap}
 .es-reiter a:hover{color:var(--tinte);text-decoration:underline;text-decoration-color:var(--rand)}
-.es-reiter a[aria-current="page"]{background:var(--durchschlag);color:var(--tinte);font-weight:600}
 @media (max-width:1180px){.es-zwei{grid-template-columns:180px minmax(0,1fr);gap:var(--a5)}}
 .es-liste{list-style:none;margin:0;padding:0}
 .es-liste li:nth-child(odd){background:var(--durchschlag)}
@@ -1221,7 +1416,7 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
   .es-depots.t.schmal>tbody>tr{grid-template-columns:minmax(min-content,1fr) auto}
   .es-depots.t.schmal>tbody>tr:has(.knopf+.knopf){grid-template-columns:minmax(0,1fr)}
   .es-inhalt .es-depots>tbody>tr>th{overflow-wrap:break-word}
-  .es-inhalt .t.schmal>tbody>tr>td{align-self:center}
+  .es-inhalt .t.schmal>tbody>tr>td{align-self:center;text-align:right}
   .es-inhalt .t.schmal>tbody>tr>td:last-child:nth-child(n+4){grid-column:1/-1;text-align:right}
   .es-inhalt .t.schmal>tbody>tr>td:empty{display:none}
   .t[aria-labelledby=h-pap]>tbody>tr>td[data-wort]>.sub{max-width:9.5em;margin-left:auto;white-space:normal}   /* sonst nimmt „nicht im Bestand“ dem Namen den Platz */
@@ -1244,7 +1439,8 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 .bn-liste,.es-inhalt .verlauf{list-style:none;margin:0 0 var(--a4);padding:0}
 .bn-liste li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a3);align-items:center;padding:10px 12px}
 .bn-liste li:nth-child(odd){background:var(--durchschlag)}
-.bn-liste .knopfreihe{margin:0}
+.bn-liste .knopfreihe{margin:0 -7px 0 0}   /* der Text des letzten Knopfs endet am Rand der Zeile */
+@media (pointer:coarse){.t.schmal{--mini-rand:-12px}.bn-liste .knopfreihe{margin-right:-13px}}
 .bn-text{overflow-wrap:anywhere}
 .bn-mehr{position:relative;display:inline-block}
 .bn-menue{position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:190px;padding:4px;background:var(--blatt);border:1px solid var(--rand);border-radius:6px;box-shadow:var(--schwebt)}
@@ -1254,25 +1450,29 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 .bn-menue p{margin:0;padding:7px 10px;white-space:normal}
 .meldungen-band p{margin:0 0 var(--a2)}
 .es-inhalt .ruhe .zwei{margin:0}
+.es-inhalt .ruhe .zwei+.zwei{margin-top:var(--a4)}
 .es-inhalt .ruhe .knopfreihe{margin-top:var(--a4)}
 @media (pointer:coarse){.bn-menue :is(button,a){min-height:44px}}
-@media (max-width:760px){.bn-liste li.meldeweg{grid-template-columns:minmax(0,1fr)}.bn-liste li.meldeweg .knopfreihe{justify-content:space-between}}
-.hilfeseite{max-width:70ch}
+@media (max-width:760px){.bn-liste li.meldeweg{grid-template-columns:minmax(0,1fr)}.bn-liste li.meldeweg .knopfreihe{justify-content:space-between;margin-left:-7px}}
+@media (max-width:760px) and (pointer:coarse){.bn-liste li.meldeweg .knopfreihe{margin-left:-13px}}
+.hilfeseite :is(p,ol,dl,details){max-width:70ch}
 .hilfeseite p{margin:0}
-.hilfeseite .abschnitt>:is(p,details)+:is(p,details){margin-top:var(--a3)}
+.hilfeseite .k-inhalt>:is(p,details)+:is(p,details){margin-top:var(--a3)}
 .hilfeseite p.satz{margin-bottom:var(--a3)}
 .hilfeseite details>p{margin-top:var(--a2);color:var(--tinte-2)}
 .hf-beispiel{margin:0 0 var(--a5)}
 .hf-beispiel .re{max-width:380px}
 .hf-beispiel figcaption{margin-top:var(--a2);color:var(--tinte-2)}
 .hf-tasten{max-width:480px}
-.hf-tasten kbd{font:inherit;font-weight:600}
+.hf-tasten kbd{font:inherit;font-weight:600;white-space:nowrap}
 .mk-angaben{margin:0;color:var(--tinte-2)}
-.es-inhalt .abschnitt>.knopfreihe:not(:last-child){margin-bottom:var(--a4)}
+.es-inhalt .k-inhalt>.knopfreihe:not(:last-child){margin-bottom:var(--a4)}
 .mk-angaben b{color:var(--tinte)}
 /* KI-Zugang (ansichten/ki.js) */
 .es-ki .schalter input{flex:none}
 .es-ki .hinweis{margin:0 0 var(--a3)}
+.es-ki .kachel details>.bn-liste{margin-inline:calc(-1*var(--kp))}
+.es-ki .kachel details>.bn-liste>li{padding-inline:var(--kp)}
 .es-inhalt .es-ki-t td>.knopf.mini{display:flex;width:fit-content;margin:-4px 0 -4px -6px}
 .es-ki-kopie{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--a1) var(--a2);margin:var(--a3) 0}
 .es-ki-kopie label{grid-column:1/-1;color:var(--tinte-2)}
@@ -1285,15 +1485,36 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
 @media (max-width:760px){
   .es-inhalt .schalter{min-height:44px}
   .es-ki-t.t.schmal>tbody>tr>td{text-align:right}
-  .es-inhalt .es-ki-t td>.knopf.mini{margin:0 -12px 0 auto}
+  .es-inhalt .es-ki-t td>.knopf.mini{margin:0 var(--mini-rand,-7px) 0 auto}
   .es-ki-laden a,.es-ki-ziele>*{display:inline-block;padding:14px 0}
 }
 /* schmales Fenster am Rechner: neben den Reitern ist kein Platz für fünf Spalten, die Angaben stehen wie am Handy unter dem Namen */
 @media (min-width:761px) and (max-width:1180px){
   .es-ki-t.t.schmal>*>tr>.nb{display:none}
   .es-ki-t.t .sub.nur-schmal{display:block}
+  .es-inhalt .es-ki-t td>.knopf.mini{white-space:normal;text-align:left}   /* der Platz gehört dem Namen und den Angaben darunter */
 }
+/* Paket 11: Einstellungen in Kacheln (ohne die Reiter Benachrichtigungen und MCP) */
+.es-inhalt>div>.kachel{margin-top:0}                                  /* die Tafel „Namen fehlen“ steckt in einem Kasten */
+.es-wege{padding-block:var(--a3)}                                     /* kein Band ragt in die runde Ecke */
+@media (max-width:359px){.es-inhalt #exportFormat{max-width:calc(100% + 8px);margin-right:-8px;padding-inline:4px}}   /* mit breiter Schrift reicht der Platz sonst nicht */
+.es-bereich-depots .k-rand>p{margin-block:var(--a3) 0}
+#importVorschau:not(:empty){margin-top:var(--a3)}
+#importVorschau>.er-lauf{margin:var(--a4) 0 0}
+#importVorschau .er-liste{margin-inline:calc(-1*var(--kp))}
+#importVorschau .er-liste>li{padding-inline:var(--kp)}
 /* Ende Einstellungen und Konto */
+
+/* Kacheln: Benachrichtigungen, KI-Zugang, Mein Konto, Nutzer, Mehr */
+#seite .meldungen-band{margin:0;padding:var(--a3);background:var(--blatt);border:1px solid var(--fein);border-radius:6px}
+#seite .meldungen-band>p:last-child{margin-bottom:0}
+.es-ki>div>.kachel{margin-top:0}
+.kachel .mk-angaben{margin-bottom:var(--a4)}
+#seite .kachel.nur-liste{padding-block:var(--a3)}
+.nur-liste .es-liste{margin-block:0}
+#mehrKonto{margin-top:var(--a4)}
+@media (max-width:760px){.k-kopf:has(#h-nutzerliste)+.k-inhalt>.knopfreihe{margin-top:var(--a4)}}   /* unter der Tippfläche der erklärten Überschrift */
+/* Ende Kacheln: Benachrichtigungen, KI-Zugang, Mein Konto, Nutzer, Mehr */
 /* ═════ ENDE BANKKONTO, DIVIDENDEN, EINSTELLUNGEN, HILFE, KONTO ═════ */
 
 /* ═════ DRUCK, KONTRAST, BEWEGUNG ═════ */
@@ -1312,10 +1533,11 @@ dl.wo dd{margin:0;color:var(--tinte-2)}
   :is(.nav,.tabbar,.reiter,.es-reiter) a[aria-current="page"],.segment [aria-pressed="true"],.pillen [aria-pressed="true"],.hell-dunkel [aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
 }
 @media print{
-  :root,:root[data-theme="dark"]{color-scheme:light;--blatt:#ffffff;--durchschlag:#e8eff6;--tinte:#16233b;--tinte-2:#4a5872;--kuli:#1c4fae;--rot:#b42318;--marker:#ffe26a;--rand:#7d8aa0;--fein:#cfd9e4;--kuli-f:#2f62c4;--rot-f:#c43a2b;--grau-f:#7d8aa0}
+  :root,:root[data-theme="dark"]{color-scheme:light;--grund:#ffffff;--blatt:#ffffff;--durchschlag:#e8eff6;--tinte:#16233b;--tinte-2:#4a5872;--kuli:#1c4fae;--rot:#b42318;--marker:#ffe26a;--rand:#7d8aa0;--fein:#cfd9e4;--kuli-f:#2f62c4;--rot-f:#c43a2b;--grau-f:#7d8aa0}
   .rail,.tabbar,.mobilkopf,.werkzeug,.auswahl,.nach-oben,.baender,.erkl-blase{display:none!important}
   .app{display:block;background:none}
   .main{padding:0;max-width:none}
+  .ch-rolle{max-height:none;overflow:visible}
   .t>tbody>tr>*,.re rect,.balken .spur i,mark,.zahl,.diagramm path{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 /* ═════ ENDE DRUCK, KONTRAST, BEWEGUNG ═════ */

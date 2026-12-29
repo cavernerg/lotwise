@@ -16,9 +16,9 @@ Inhalt: [Grundsätze](#1-grundsätze) · [Sichtbar oder im Darüberfahren](#2-si
 
 1. **Ruhig.** Sichtbar sind Zahlen, Namen, Zustände und Handlungen. Erklärungen kommen beim Darüberfahren.
 2. **Überall gleich.** Dieselbe Sache sieht auf jeder Seite gleich aus, heißt gleich und lässt sich gleich bedienen.
-3. **Die Rechnung.** Lotwise zeigt, wie eine Zahl zustande kommt: als Aufstellung mit einem Strich unter der Summe, nicht als Kacheln.
+3. **Die Rechnung.** Lotwise zeigt, wie eine Zahl zustande kommt: als Aufstellung mit einem Strich unter der Summe.
 4. **Ehrlich.** Was fehlt, geschätzt ist oder nur einen Teil zeigt, ist an der Zahl zu erkennen.
-5. **Bänder statt Karten.** Zeilen wechseln zwischen `--blatt` und `--durchschlag`. Es gibt keine Rahmen, keine Schatten und keine Kästen um Inhalte.
+5. **Bänder in Kacheln.** Jeder Inhalt liegt in einer [Kachel](#kacheln) auf getöntem Grund. Darin wechseln Zeilen zwischen `--blatt` und `--durchschlag`. Andere Kästen, Rahmen und Schatten um Inhalte gibt es nicht.
 6. **Farbe hat Bedeutung.** Blau heißt Gewinn, Rot heißt Verlust, Gelb heißt offen. Sonst ist alles Tinte.
 7. **Alltagssprache.** Eine Sache hat ein Wort, und jeder versteht es ohne Vorwissen.
 8. **Nichts geht verloren.** Gestaltung nimmt keine Funktion und keinen Komfort weg. Was von der Fläche verschwindet, bleibt erreichbar.
@@ -35,7 +35,7 @@ Eine Frage entscheidet: **Muss jemand das lesen, um jetzt richtig zu handeln?** 
 |---|---|
 | Zahl und ihr Name | „Investiertes Kapital 29.033,54 €“ |
 | Bezug der Zahl, höchstens sechs Wörter | „142 Stück zu 98,00 €“, „71 Zahlungen“ |
-| Was fehlt, mit dem Weg dorthin | „Kaufpreis fehlt. Kaufpreis eintragen“ |
+| Was fehlt, mit dem Weg dorthin | „Kaufpreis fehlt“ im Marker, dahinter „Kaufpreis eintragen“ |
 | Folge, die man vor dem Klick kennen muss | „Das lässt sich nicht rückgängig machen.“ |
 | Was private Daten hinausgibt | „Die Datei enthält auch Verwendungszwecke und Namen.“ |
 | Fehler und wie es weitergeht | „Trag die Stückzahl ein.“ |
@@ -96,18 +96,19 @@ Was länger ist, gehört auf die Seite Hilfe. Selten gebrauchte Angaben und Feld
 - **Wann:** auf jeder Seite einmal, mit `kopf(titel, unter, rechts, wahl)` aus `ui/rahmen.js`.
 - **Aufbau:** links die `h1`, darunter eine Unterzeile, rechts die Bedienung. Die `h1` heißt wie der Punkt in der Leiste. Die Papierseite zeigt den Namen des Papiers und darüber den Link „Alle Papiere“.
 - **Unterzeile:** Sie nennt den Umfang: „Eigenes Depot, 30 Käufe, seit Kauf“. Sie erklärt die Seite nicht. Ohne Umfang bleibt sie weg.
-- **Rechts, in dieser Reihenfolge:** Zeitraum (`zeitraumWahl()`), Handlung der Seite, zuletzt als leiser Knopf „Benachrichtigen, wenn …“ (`meldenKnopf()` aus `laden.js`). Dieser Knopf steht auf jeder Seite, die ihn hat, an dieser Stelle und mit diesem Wort. Am Handy steht er auf Kauf- und Papierseite unter den Zahlen, nicht darüber.
+- **Rechts, in dieser Reihenfolge:** Zeitraum (`zeitraumWahl()`), Handlung der Seite, zuletzt als leiser Knopf „Benachrichtigen, wenn …“ (`meldenKnopf()` aus `laden.js`). Dieser Knopf steht auf jeder Seite, die ihn hat, an dieser Stelle und mit diesem Wort. Am Handy steht er auf Übersicht, Kauf- und Papierseite unter den Zahlen, nicht darüber.
 - **Darunter:** gesetzte Filter mit `chips()`. Jeder lässt sich einzeln wegnehmen, siehe [Leiste für Suche und Filter](#leiste-für-suche-und-filter).
 
 ### Navigation
-- **Leiste:** 196 px breit, gebaut in `navigation()`. Punkte und Reihenfolge stehen in `SEITEN`: Übersicht, Papiere, Dividenden & Zinsen, Bankkonto, Belege, Einstellungen. Unten links stehen Sonne und Mond, „Beträge verbergen“, „Hilfe“ und zuletzt das eigene Konto: ein Personen-Symbol und der Name des angemeldeten Nutzers, vorgelesen „Mein Konto, angemeldet als …“. Ohne Namen steht dort „Mein Konto“, und die Seite heißt immer so.
-- **Handy:** fünf Plätze unten, bei 320 px mit gleich viel Luft um jedes Wort: Übersicht, Papiere, Dividenden, Belege, Mehr. Die Wörter berühren sich auch bei 320 px nicht, und Symbole gibt es nicht. Alles Weitere steht unter „Mehr“, auch Sonne und Mond (rechts neben dem Titel) und das eigene Konto in derselben Form.
+- **Leiste:** 196 px breit, gebaut in `navigation()`. Punkte und Reihenfolge stehen in `SEITEN`: Übersicht, Papiere, Charts, Dividenden & Zinsen, Konten, Belege, Einstellungen. Unten links stehen Sonne und Mond, „Beträge verbergen“, „Hilfe“ und zuletzt das eigene Konto: ein Personen-Symbol und der Name des angemeldeten Nutzers, vorgelesen „Mein Konto, angemeldet als …“. Ohne Namen steht dort „Mein Konto“, und die Seite heißt immer so.
+- **Neue Version:** Gibt es eine, steht über Sonne und Mond eine leise Zeile „Version X.Y.Z verfügbar“, am Handy unter „Mehr“ als erste Zeile über dem eigenen Konto. Sie ist ein Verweis zu Einstellungen › Über Lotwise, ohne Farbe und nie ein Band. Dort lässt sie sich je Gerät für diese Version ausblenden.
+- **Handy:** fünf Plätze unten, bei 320 px mit gleich viel Luft um jedes Wort: Übersicht, Papiere, Dividenden, Belege, Mehr. Die Wörter berühren sich auch bei 320 px nicht, und Symbole gibt es nicht. Alles Weitere steht unter „Mehr“, auch „Charts“ sowie Sonne und Mond (rechts neben dem Titel) und das eigene Konto in derselben Form.
 - **Das Logo** ist ein Link zur Übersicht, in der Leiste und im Kopf am Handy, ohne Unterstreichung; vorgelesen „Lotwise, zur Übersicht“. Auf der Übersicht geht es nur nach oben. „Beispiel“ steht daneben, nicht darin, und ist auf jeder Breite zu sehen.
-- **Der gewählte Punkt** liegt als `--blatt` in der Leiste und trägt `aria-current="page"`.
+- **Der gewählte Punkt** hat in der Leiste die Farbe `--grund`, ist halbfett und trägt `aria-current="page"`.
 - **Die gelbe Zahl** steht nur an „Belege“ und zählt Fragen, die du beantworten musst.
 - **Eine Sache, eine Seite:** Die Benachrichtigungen stehen nur unter den Einstellungen; jede Adresse und jeder Verweis dazu führt dorthin.
 - **Neue Seite:** nur, wenn die Sache zu keiner vorhandenen passt. Sonst wird es ein Reiter oder ein Abschnitt.
-- **Tasten:** 1 bis 6 öffnen die Seiten, `/` springt in die Suche, V verbirgt Beträge, N öffnet „Hinzufügen“. Neue Tasten stehen auch in der Hilfe.
+- **Tasten:** 1 bis 7 öffnen die Seiten, `/` springt in die Suche, V verbirgt Beträge, N öffnet „Hinzufügen“. Neue Tasten stehen auch in der Hilfe.
 
 ### Reiter und Umschalter
 | | Reiter `reiter()` | Umschalter `segment()` | Auswahlfeld `auswahl()` |
@@ -120,6 +121,8 @@ Was länger ist, gehört auf die Seite Hilfe. Selten gebrauchte Angaben und Feld
 Reiter stehen direkt unter dem Seitenkopf, und nie gibt es Reiter in Reitern. Am Handy tragen sie kurze Namen („Fragen“, „Alle“, „Bankvergleich“), damit alle zu sehen sind; sonst lassen sie sich seitlich verschieben.
 Die Einstellungen haben am Rechner eine Spalte mit Bereichen, am Handy eine Liste.
 
+Reiter stehen frei auf dem Grund. Der gewählte liegt auf `--blatt` mit einem Rand in `--rand` und ist halbfett. Das gilt auch für die Spalte der Bereiche in den Einstellungen.
+
 **Der Reiter „MCP“** (KI-Zugang) zeigt genau drei kurze Dinge: Gelesenes geht an den Anbieter des KI-Programms; die Warnung, wenn die Adresse
 ohne https läuft; beim Anlegen eines Schlüssels, was das gewählte Recht erlaubt. Alles Weitere steht im Darüberfahren und in der Hilfe,
 Anleitungen je Programm bleiben zugeklappt.
@@ -131,17 +134,18 @@ Weitere liegen hinter einem Aufklapper. Werbung, Tipps und Neuigkeiten kommen ni
 ## 4. Die Rechnung und ihr Strich
 
 **Wann:** immer, wenn eine Zahl aus anderen Zahlen entsteht und es höchstens zehn Zeilen sind. **Wann nicht:** bei gleichartigen Zeilen (Tabelle)
-und bei einer einzelnen Zahl. Kacheln mit Kennzahlen gibt es nie.
+und bei einer einzelnen Zahl. Eine Kachel, die nur aus Kennzahlen besteht, gibt es nie.
 
 **Name im Code:** `rechnung({ zeilen, summe, balken, farbig, name })` aus `ui/rechnung.js`. `name` ist Pflicht, Vorleseprogramme brauchen ihn.
 
-- **Zeile:** links der Name, darunter in `--g6` eine Zusatzzeile mit höchstens sechs Wörtern, rechts der Betrag. Die Betragsspalte ist mindestens 128 px breit.
+- **Zeile:** links der Name, darunter in `--g6` eine Zusatzzeile mit höchstens sechs Wörtern, rechts der Betrag. Die Betragsspalte ist mindestens 128 px breit. In der Rechnung mit Balken steht die Zusatzzeile neben dem Namen, wo beide Platz haben, sonst darunter.
 - **Reihenfolge:** wie man rechnet. Die Summe steht zuletzt. Zeilen mit 0 € bleiben weg.
 - **Sie geht auf.** Die sichtbaren Zeilen ergeben auf den Cent die Summe. `geprueft()` nimmt sonst den Doppelstrich weg.
 - **Balken:** nur in „So kommt der Wert zustande“ auf der Übersicht, sonst `balken: false`.
 - **Farbe:** Eine Zeile ist nur farbig, wenn sie für sich schon Gewinn oder Verlust ist: Kursgewinn, Gewinn aus Verkäufen, Dividenden. Gebühren und Steuern in der Rechnung der Übersicht sind rot mit Minus, denn sie mindern den Gewinn. Geld, das nur den Platz wechselt, bleibt Tinte und bekommt `art: 'neutral'`: Investiertes Kapital, Kaufpreis, Zurückbekommen. Auch Steuern zwischen „Vor Steuern“ und „Ausgezahlt“ bleiben Tinte.
-- **Nebenzahlen** stehen rechts daneben, 20 px groß, mit dem Namen dahinter: „+4,8 % im Jahr“. Es sind höchstens drei. Am Handy stehen sie darunter.
-- **Auf der Übersicht** stehen Gewinn, Rendite und der Vergleich mit dem Index direkt unter dem Depotwert, vor der Rechnung. Was geschätzt, veraltet oder nicht verglichen ist, steht darunter zugeklappt in einer Zeile mit seiner Anzahl: „4 Hinweise zu den Zahlen“ (`#zahlenHinweise`). Ohne Hinweis fehlt die Zeile.
+- **Nebenzahlen** stehen rechts neben der Rechnung in derselben Kachel, 20 px groß, mit dem Namen dahinter: „+4,8 % im Jahr“. Es sind höchstens drei. Am Handy stehen sie darunter. Für die Übersicht gilt der nächste Punkt.
+- **Auf der Übersicht** stehen vier Kennzahlen direkt unter dem Depotwert, vor der Rechnung: Investiertes Kapital, Gewinn, Rendite im Jahr und der Vergleich mit dem Index. Depotwert und Kennzahlen stehen frei auf dem Grund, am Handy zu zweit nebeneinander. Investiertes Kapital und seine Zeile in der Rechnung kommen aus derselben Quelle und tragen denselben Zusatz.
+- **Hinweise zu den Zahlen** (`#zahlenHinweise`): Was geschätzt, veraltet oder nicht verglichen ist, steht in einer eigenen Kachel mit seiner Anzahl: „4 Hinweise zu den Zahlen“. Sie steht am Rechner rechts neben Wert und Kennzahlen und ist offen, am Handy darunter und zu. Ohne Hinweis fehlt sie. Stimmt der Vergleich mit der Bank, steht das unter den Kennzahlen und zählt nicht als Hinweis.
 
 ### Der Strich
 Welcher Strich gilt, entscheidet nur `strich()` in `rechnen.js`. Keine Ansicht setzt ihn selbst, und ohne Zahl gibt es keinen Strich.
@@ -163,9 +167,46 @@ Welcher Strich gilt, entscheidet nur `strich()` in `rechnen.js`. Keine Ansicht s
 
 ## 5. Tabellen, Listen, Diagramme
 
+### Kacheln
+**Pflicht** für jeden Inhalt einer Seite: `kachel(id, titel, erklaerung, daneben, …)` aus `ui/bausteine.js`; `abschnitt()` ist dieselbe Kachel ohne etwas daneben. Eine zweite Form gibt es nicht.
+
+| Frei auf dem Grund | In einer Kachel |
+|---|---|
+| Seitenkopf mit Zeitraum, Depotwahl und Handlungen | Rechnung mit ihren Nebenzahlen |
+| Depotwert und Kennzahlen der Übersicht | Diagramm |
+| Reiter und die Spalte der Bereiche | Tabelle, Liste, Bandliste |
+| Leiste für Suche und Filter mit ihren Schildchen | Formular, Einstellung, Schalter |
+| Fläche „Belege hochladen“ | eine Frage mit Quelle, Eintrag und Antworten |
+| Hinweis, Fehler und leere Ansicht der ganzen Seite | Text der Hilfe, je Thema eine |
+
+- **Aussehen:** Fläche `--blatt` auf dem Grund `--grund`, Rand 1 px in `--fein`, Radius 12 px, kein Schatten.
+- **Abstand:** innen und zwischen den Kacheln `--a5`. Am Handy innen `--a4`, dazwischen `--a3`; unter 360 px Breite auch innen `--a3`.
+- **Ein Thema je Kachel,** mit einer `h2` und der Erklärung am Wort. Rechts daneben steht höchstens eins: ein Link, ein Knopf oder ein Umschalter. Hat die Seite nur eine Kachel, bleibt deren Überschrift unsichtbar (Klasse `vh`), denn die `h1` sagt schon, worum es geht.
+- **Je Reihe höchstens zwei.** Tabellen, Rechnungen mit Balken und Verläufe stehen allein. Kacheln einer Reihe sind gleich hoch, außer bei einer Liste neben ihrem Inhalt. Klappt darin etwas auf, wächst nur diese Kachel. Bis 1180 px Breite steht jede allein; nur die Liste der Fragen bleibt bis 760 px daneben.
+- **Reihenfolge:** am Handy, beim Vorlesen und mit Tab dieselbe wie am Rechner. Auf „Belege“ steht am Handy die Frage vor der Liste.
+- **Keine Kachel in einer Kachel.** Was aufklappt, etwa ein Kauf in seiner Tabelle, öffnet sich in derselben Kachel zwischen den Zeilen. Quelle und Eintrag einer Frage sind zwei Spalten, keine Kacheln.
+- **Leer oder misslungen:** Eine Kachel ohne Werte zeigt `leereAnsicht('klein', …)`. Scheitert eine, steht der Fehler mit „Noch einmal“ in ihr, und alle anderen erscheinen.
+
+**Tabellen und Listen in der Kachel**
+- Tabellen, Bandlisten und Bänder gehen links und rechts **bis an den Rand** der Kachel. Ihr Text beginnt auf der Höhe der Überschrift. Rechnungen, Diagramme und Text halten den Innenabstand ein.
+- Die Leiste für Suche und Filter steht frei über der Kachel, wenn sie für die ganze Seite gilt. Gilt sie nur für eine von mehreren Kacheln, steht sie in dieser unter der Überschrift.
+- Lange Listen (Papiere, Kontobewegungen, Belege) sind **eine** Kachel, so lang wie ihre Zeilen. Sie rollt nie in sich. Einzige Ausnahme ist die Liste der Linien neben dem Bild unter „Charts“ ([Seite „Charts“](#seite-charts)). „Alle 71 zeigen“ steht als Letztes in ihr. Der Tabellenkopf bleibt beim Rollen oben stehen.
+- Summen und Anzahl einer Liste stehen in ihrer Kachel, nicht darüber.
+
+**Ränder in der Kachel**
+- Der Text eines leisen Knopfs am Ende einer Zeile, im Seitenkopf oder in der Leiste schließt mit dem Rand ab, nicht sein unsichtbarer Innenabstand. Hinter einem gelben Wort steht der Weg wie ein Verweis, auch wenn er ein Knopf ist.
+- Unten bleibt genau der Innenabstand, nach einem Band 12 px. Zahlen an der Achse eines Bildes ragen nicht in den Rand.
+- Bänder in einem Aufklapper gehen bis an den Rand wie jede Tabelle.
+
+**Formulare und Einstellungen**
+- Je Einstellung mit eigener Überschrift eine Kachel, höchstens 820 px breit. Mehrere kleine Schalter zu einem Thema teilen sich eine.
+- „Speichern“ steht in der Kachel, deren Felder es speichert.
+
+**Fenster** bleiben, wie sie sind: eine Fläche in `--blatt`, darin nie Kacheln, nur Bänder. Das gilt auch für Rückfragen, Sammelfenster und Filter.
+
 ### Tabellen
 - **Wann:** ab drei gleichartigen Zeilen mit mehreren Werten. **Name:** Klasse `t`, am Handy zusätzlich `schmal`. Jede Tabelle hat eine `caption`, notfalls mit Klasse `vh`.
-- **Maße:** Bänder im Wechsel, 9 px oben und unten, 10 px seitlich. Der Kopf hat `--g6` in `--tinte-2` und bleibt beim Rollen stehen. Über der Summe steht eine Linie von 1,5 px.
+- **Maße:** Bänder im Wechsel, 9 px oben und unten, 10 px seitlich, an den Außenkanten der Kachel so viel wie ihr Innenabstand. Der Kopf hat `--g6` in `--tinte-2` und bleibt beim Rollen stehen. Über der Summe steht eine Linie von 1,5 px.
 - **Spalten:** Text links, Zahlen rechts (Klasse `n`). Zuerst steht, worum es geht, zuletzt die Handlung. Zwei Werte in einer Zelle stehen untereinander, der zweite in `.sub`.
 - **Gleiche Spalte, gleicher Name, gleiche Erklärung** in jeder Tabelle. In der Spalte „Beleg“ heißt der Link „Beleg ansehen“, am Handy „Beleg“. Tage stehen unter „Tag“, nicht unter „Datum“.
 - **Gestapelt am Handy:** Fallen die Spaltenköpfe weg, trägt jede Zahl ihr Wort (`data-wort` an der Zelle): „Wert 1.250,00 €“. Nichts Wichtiges liegt nur hinter seitlichem Schieben.
@@ -174,14 +215,15 @@ Welcher Strich gilt, entscheidet nur `strich()` in `rechnen.js`. Keine Ansicht s
 - **Aufklappen einer Zeile:** Der Pfeil ▸ steht vor dem Namen und trägt `aria-expanded`. Ein Klick auf die Zeile tut dasselbe.
 
 ### Leiste für Suche und Filter
-**Pflicht** über jeder Liste mit Suche: `leiste({ ansicht, suche, filter, mehr, sortierung, ausgabe })` aus `ui/leiste.js`. Filtern tut die Seite selbst.
+**Pflicht** über jeder Liste mit Suche (wo sie liegt, steht unter [Kacheln](#kacheln)): `leiste({ ansicht, suche, filter, mehr, sortierung, ausgabe })` aus `ui/leiste.js`. Filtern tut die Seite selbst.
 
 - **Reihenfolge, immer gleich:** Ansicht oder Zeitraum, Suchfeld (`suchFeld()`), höchstens zwei offene Filter, Knopf „Filter“ für alles Weitere (`filterKnopf()`), Sortierung. Ausgaben wie „Als CSV laden“ stehen leise rechts. Was eine Liste nicht hat, bleibt weg.
 - **Darunter** steht jeder gesetzte Filter als Schildchen mit × (`filterChip()`, die Suche mit `suchChip()`), dahinter „Filter zurücksetzen“. Das Wort heißt überall so und nimmt alles weg, was als Schildchen dasteht. Depot, Bankkonto und „vor Steuern“ sind eine Ansicht und kein Filter: Sie bekommen kein Schildchen und bleiben. Passt nichts, steht der Weg zurück nur in der leeren Ansicht, und die Schildchen bleiben.
 - **Die Taste `/`** springt ins Suchfeld. Suche und Filter stehen in der Adresse und überleben Neuladen und Zurück-Taste.
 - **Filterfelder bleiben zu,** auch wenn ein Filter gesetzt ist; die Schildchen zeigen ihn. Das Suchfeld steht immer da, auch über kurzen Listen.
 - **Gesucht** wird immer in allen Einträgen, nicht nur in den gezeigten.
-- **Am Bankkonto** stehen am Handy nur Suche und „Filter“ offen; Monat und Reihenfolge liegen in den Feldern, die Datei unter der Liste.
+- **Unter „Monate“ auf „Konten“** steht das Suchfeld ebenfalls: Wer dort tippt, sieht die Treffer als Liste, „Zurück“ zeigt wieder die Monate, und × nimmt die Suche weg.
+- **Auf der Seite „Konten“** stehen am Handy nur Suche und „Filter“ offen; Monat und Reihenfolge liegen in den Feldern, die Datei unter der Liste.
 - **Zwischen Filter und Ergebnis** steht kein Hinweis. Er steht über den Reitern.
 
 ### Gleiche Zahl an zwei Stellen
@@ -199,23 +241,44 @@ Dafür gibt es `.bn-liste`. Lege keine weitere Klasse dafür an.
 
 ### Aufklapper
 Ein `details` mit `summary` und der Klasse `auf` nimmt auf, was selten gebraucht wird: „Weitere Angaben“, „Einzelheiten“. Das Dreieck steht links, der Text ist nicht unterstrichen.
-Die Aufschrift nennt den Inhalt und bei Listen die Zahl: „1 früherer Schlüssel“. Was offen ist oder Aufmerksamkeit braucht, liegt nie zugeklappt.
+Die Aufschrift nennt den Inhalt und bei Listen die Zahl: „1 früherer Schlüssel“. Was offen ist oder Aufmerksamkeit braucht, liegt nie zugeklappt. Für Kacheln am Handy gilt [Zugeklappte Kacheln](#zugeklappte-kacheln).
+
+**Der Zustand bleibt.** Was jemand auf- oder zugeklappt hat, bleibt so, wenn sich die Seite neu aufbaut, etwa nach dem Speichern, beim Drehen des Handys oder beim Ändern der Fenstergröße. Jeder Aufklapper einer Seite kommt darum aus `aufklapper(schluessel, aufschrift, …)`. Er vergisst seinen Zustand erst beim Neuladen.
 
 ### Diagramme
 | Baustein in `ui/diagramme.js` | Wann | Beispiel |
 |---|---|---|
 | `linien()` | Verlauf über die Zeit | Depotwert und Investiertes Kapital |
+| `vieleLinien()` | bis zu 50 Linien zum Vergleichen, mit einer Liste daneben | Charts, „Vergleich“ |
 | `saeulen()` | Summen je Jahr | Dividenden und Zinsen |
 | `jahresBild()` und `jahresTabelle()` aus `ui/jahresbild.js` | Dividenden und Zinsen je Jahr, auf jeder Seite gleich | Übersicht, Dividenden |
-| `balken()` | Vergleich benannter Dinge, höchstens zwölf | Gewinn je Papier, Aufteilung |
+| `balken()` | Vergleich benannter Dinge, höchstens zwölf; mit `paare: true` zwei Werte je Ding | Gewinn je Papier, Aufteilung; dein Depot und der Index je Jahr |
 
 - **Wann nicht:** bei weniger als drei Werten. Kreisdiagramme, räumliche Effekte und Bewegung beim Laden gibt es nicht.
-- **Höhe:** Verlauf 260 px, Säulen 240 px, am Handy 200 px. Neben einem zweiten Bild sind 170 px erlaubt.
+- **Höhe:** Verlauf 260 px, Säulen 240 px, am Handy 200 px. Neben einem zweiten Bild sind 170 px erlaubt. `vieleLinien()` ist 420 px hoch, sonst lägen die Linien zu dicht.
 - **Beschriftung:** Der Name steht am Ende der Linie oder neben dem Balken. Nur wo das nicht geht, steht ein Wort am Zeichen. Einen Satz, der Farben erklärt, gibt es nicht.
-- **Unterscheidbar ohne Farbe:** durch Strichstärke, Schraffur, Beschriftung oder Vorzeichen. Jede Datenfarbe hat mindestens 3 : 1 zum Grund.
+- **Unterscheidbar ohne Farbe:** durch Strichstärke, Schraffur, Beschriftung oder Vorzeichen. Jede Datenfarbe hat mindestens 3 : 1 zu `--blatt`. Ausgenommen sind Linien, die in `vieleLinien()` zurücktreten, solange eine andere hervorgehoben ist: Mit vollem Kontrast ginge die graue Indexlinie zwischen ihnen unter, und ihre Werte stehen in der Liste.
+- **Achse:** Ihre Zahlen sind nie gröber gerundet als ihr Abstand. Dafür sorgt `diagramme.js`, auch bei einem neuen `fmt`.
 - **Ablesen:** mit Maus, Finger und Tastatur. In `linien()` bewegen die Pfeile das Fadenkreuz um 5 Tage, mit Umschalt um 20, Bild auf und ab um 21. Pos1 und Ende springen, Esc schließt.
 - **Dieselben Zahlen als Text:** Unter Säulen steht ein Aufklapper „Zahlen zeigen“ mit einer Tabelle. `aria-label` nennt Zeitraum, ersten und letzten Wert.
 - **Dasselbe Bild auf zwei Seiten** hat dieselbe Form und dieselben Wörter, nur eine andere Größe.
+
+### Seite „Charts“
+- **Zwei Reiter:** „Depot“ zeigt das ganze oder das gewählte Depot; Filter und Suche gelten dort nicht. „Vergleich“ stellt Papiere, Käufe oder Gruppen nebeneinander. Zeitraum, Depot und Index stehen im Seitenkopf und gelten für beide.
+- **Rechenweise:** immer nach Steuern und mit Dividenden und Zinsen. Ist unter „Papiere“ etwas anderes gewählt, sagt es ein Satz unter den Kacheln.
+- **Höchstens 50 Linien.** Der Vergleich beginnt mit den zehn größten Papieren. Eine Linie bekommt nie eine eigene Farbe: Stärke, Strichart, Name am Ende und die Liste unterscheiden sie.
+- **Was fehlt, steht einmal:** „Kaufpreis fehlt“ mit Weg steht über der Jahresrechnung, die Spalte „Ohne Kaufpreis“ nennt nur die Werte. Jahre ohne Indexbalken nennt ein gemeinsamer Satz. „Neu investiert“ bleibt Tinte.
+- **Fehlt ein Indexkurs,** steht hinter dem Satz ein leiser Verweis zum längsten Zeitraum, in dem alle Käufe einen haben: „Zeitraum „5 Jahre“ wählen“ (`indexWeg()` aus `ui/rahmen.js`). Gibt es keinen, steht nur der Satz.
+- **Ohne Bestand** gibt es keine Zahl: Die Linie hat dort eine Lücke, das Jahr fehlt unter „Zahlen zeigen“, und der Satz zum Index gilt für den letzten Tag mit Wert.
+- **Stricharten** angehefteter Linien laufen entlang der Zeit (`strichProbe()` zeigt dieselbe in der Liste). Lange Namen am Linienende stehen in zwei Zeilen.
+- **Die Liste neben dem Bild** nennt dieselben Zahlen als Text und rollt in ihrer Kachel. Das ist die einzige Liste, die das darf, denn Bild und Zeile müssen zugleich zu sehen sein.
+- **Die Kachel im Vergleich** zeigt ihre Überschrift, obwohl sie allein steht: „Rendite gesamt im Verlauf“ oder „Gewinn im Verlauf“. Der Spaltenkopf der Liste heißt wie auf „Papiere“, darum steht dort nicht dasselbe.
+- **Reiter „Depot“:** vier Kacheln: „Gewinn gegen den Index“, „Jahr für Jahr“ (Balken und Jahresrechnung), „Rückgang vom Höchststand“, „Anteil je Papier“.
+- **Reiter „Vergleich“:** eine Kachel mit Bild (`vieleLinien()`) und Liste; darüber die Leiste mit „Linien“, Filter und „Prozent / Euro“.
+- **Hin führen** neben Leiste und Taste je ein leiser Verweis: auf der Übersicht „Verlauf ansehen“ am Index und „Jahr für Jahr“ an der Rendite; auf „Papiere“ „Im Vergleich ansehen“ neben der Datei (dieselbe Aufteilung, Suche und Filter); auf der Seite eines Papiers unter dem Kurs und im Auszug eines Kaufs unter dem Bild „Im Vergleich ansehen“ (diese Linie ausgewählt neben „Alles zusammen“). Nie ein Hauptknopf.
+- **Die Rendite je Kalenderjahr** steht am Rechner hier. In der Erklärung an der Rendite der Übersicht steht sie nur, wo die Charts sie nicht zeigen: am Handy und bei Suche oder Filter.
+- **Die Kacheln klappen nie zu** und stehen darum nicht in der Tabelle unter [Zugeklappte Kacheln](#zugeklappte-kacheln).
+- **Am Handy** (bis 760 px) steht statt der Charts nur ein Platzhalter aus `leereAnsicht('anfang', …)`: ein Satz, dass die Seite einen größeren Bildschirm braucht, und „Zur Übersicht“. Hin führen dort nur „Mehr“ und die Hilfe, keine Verweise in den Seiten.
 
 ## 6. Handeln
 
@@ -315,7 +378,7 @@ Es ist ein `fieldset` mit `legend`. Je Zeile stehen der Punkt, der Name in norma
 - Ist die Wirkung nicht zu sehen, kommt eine Meldung, mit „Rückgängig“, wo es das gibt.
 - Bei einem Fehler springt die Wahl zurück, und der Grund steht daneben.
 - Lässt sich etwas gerade nicht umschalten, ist der Schalter gesperrt, und daneben steht, was dafür fehlt.
-- Eine Tafel hat entweder sofort geltende Haken oder Felder mit „Speichern“, nie beides.
+- Eine Kachel hat entweder sofort geltende Haken oder Felder mit „Speichern“, nie beides.
 
 ### Sammelfenster
 Für viele gleiche Fälle auf einmal: Papiere, Splits, sichere Vorschläge, Dateien, Kontobewegungen. Die gemeinsamen Teile stehen in `ui/sammel.js`.
@@ -346,6 +409,8 @@ Sie steht 6 Sekunden, mit Knopf 9 Sekunden, und wartet, solange Maus oder Fokus 
 | `nachtragen(wort, erklaerung, folge, wege)` | etwas fehlt, und du kannst es nachtragen | gelbes Wort, ein Satz mit der Folge, dahinter der Weg |
 | `hinweis(art, zeichen, titel, inhalt, knoepfe)` | etwas ist geschehen oder gestört | blauer Kasten mit Zeichen, Satz und Knopf |
 
+Auf dem Grund liegen `hinweis()` und Fehlerbänder auf `--blatt` mit einem Rand in `--fein` und Radius 6 px, in einer Kachel auf `--durchschlag`.
+
 - **Der Weg** ist ein Link, wenn er zu einer anderen Stelle führt, und ein gewöhnlicher Knopf, wenn er ein Fenster öffnet. Es sind höchstens zwei.
 - Die lange Erklärung steht am Wort. Dieselbe Sache sieht überall gleich aus: „Kaufpreis fehlt“ am Papier und am aufgeklappten Kauf.
 
@@ -355,7 +420,7 @@ Sie steht 6 Sekunden, mit Knopf 9 Sekunden, und wartet, solange Maus oder Fokus 
 
 - Er heißt „Beleg ansehen“; nur in einer Spalte „Beleg“ am Handy genügt „Beleg“. In „Alle Belege“ ist der Dateiname der Verweis. Fällt die Spalte am Handy weg, steht „Beleg ansehen“ unter dem Tag. Vorleseprogramme hören Papier und Tag dazu.
 - Er öffnet immer die Datei in einem neuen Tab. Sind Beträge verborgen, fragt `ui/dateischutz.js` vorher; darum bleibt er ein echter Link.
-- Das Fenster am Bankkonto zeigt nur eine Stelle und heißt „Stelle im Auszug“.
+- Das Fenster auf der Seite „Konten“ zeigt nur eine Stelle und heißt „Stelle im Auszug“.
 - **Fehlt der Beleg,** steht gelb „Beleg fehlt“ und daneben „Beleg anhängen“ (`belegOder()`, `belegAnhaengen()`).
 - **Von selbst gebucht:** Was Lotwise ohne Abrechnung aus dem Kontoauszug bucht, trägt dahinter den Verweis „von selbst gebucht“ (`selbstWeg()`). Er führt zur erledigten Frage.
 
@@ -381,7 +446,7 @@ Jede Ansicht hat diese Zustände. Baue sie mit und sieh sie dir an.
 
 | Zustand | Was dasteht | Baustein |
 |---|---|---|
-| **lädt, ganze Seite** | sofort Titel und drei graue Bänder; dauert es lange, ein Satz dazu | `laedtBaender()` aus `ui/bausteine.js`; vor dem ersten Laden `geruest()` in `app.js` |
+| **lädt, ganze Seite** | sofort Titel und drei leere Kacheln; dauert es lange, ein Satz dazu | `laedtBaender()` aus `ui/bausteine.js`; vor dem ersten Laden `geruest()` in `app.js` |
 | **lädt, ein Teil** | „Lädt …“ an der Stelle des Inhalts | `laedtText()` aus `ui/bausteine.js`; Vorleseprogramme sagen es an |
 | **leer, noch nichts da** | Überschrift ohne Punkt, ein Satz, ein Hauptknopf | `leereAnsicht('anfang', …)` |
 | **leer durch Suche oder Filter** | „Kein Beleg passt dazu.“ und der Weg zurück | `leereAnsicht('treffer', …)` |
@@ -417,6 +482,12 @@ Ohne Verbindung oder Anmeldung bleibt alles lesbar, und das Band sagt den Grund.
 Alles mit `data-schreibt` ist dann gesperrt, und zwar **für Maus, Finger und Tastatur**: blass, `aria-disabled="true"`, ohne Wirkung bei Enter, Leertaste und Pfeiltasten.
 Auch Ablegen von Dateien und die Taste N sind gesperrt. Getipptes bleibt stehen und lässt sich später speichern.
 
+### Abgemeldet
+- Nach dem Abmelden zeigt kein Tab mehr etwas vom Depot. Jeder geht zur Anmeldung.
+- Wartet in einem Tab noch etwas, das nur dort steht (Rest eines Uploads, Vorschau eines Imports, in einem anderen Tab auch eine Eingabe), bleibt er offen: `warteblatt()` in `ui/dialogschutz.js` verdeckt alles, sagt es und führt in einem neuen Tab zur Anmeldung. Meldet sich derselbe Nutzer wieder an, geht es dort weiter, bei einem anderen beginnt der Tab von vorn.
+- Was im Speicher eines Moduls wartet, meldet es mit `wartendes()` aus `ui/dialogschutz.js` an.
+- Hat der Server das Abmelden nicht bestätigt, bleibt die Seite, und eine Meldung mit „Noch einmal“ sagt es.
+
 ### Verborgene Beträge
 - Der Schalter „Beträge verbergen“ ersetzt Beträge und Stückzahlen durch „•••••“. Prozente, Kurse je Stück, Daten und Namen bleiben.
 - Beträge schreibst du darum nur mit `B()`, `BF()`, `eur()` und `betrag()`, Stückzahlen nur mit `stk()`. Dann verbergen sie sich von selbst, auch im `aria-label`.
@@ -432,18 +503,19 @@ Farben und Größen kommen nur aus den Namen in `oberflaeche/app.css`. Feste Wer
 ### Farben
 | Name | Hell | Dunkel | Wofür | Kontrast zu `--blatt` / `--durchschlag`, hell |
 |---|---|---|---|---|
-| `--blatt` | `#ffffff` | `#141a26` | Grund der Seite | – |
-| `--durchschlag` | `#e8eff6` | `#1e2737` | Band, Leiste, gewählter Reiter | – |
+| `--grund` | `#f2f6fa` | `#0e131d` | Grund jeder Seite | Tinte darauf 14,5 |
+| `--blatt` | `#ffffff` | `#141a26` | Kachel, Fenster, Felder | – |
+| `--durchschlag` | `#e8eff6` | `#1e2737` | Band in einer Kachel, Leiste | – |
 | `--tinte` | `#16233b` | `#eaf0f8` | Text, Beträge, Hauptknopf | 15,7 / 13,5 |
 | `--tinte-2` | `#4a5872` | `#a9b6ca` | Zusätze, Tabellenköpfe | 7,2 / 6,2 |
 | `--kuli` | `#1c4fae` | `#8db6ff` | Gewinn; Unterstrich von Links; Fokusring | 7,6 / 6,5 |
 | `--rot` | `#b42318` | `#ff9a8a` | Verlust; Fehler | 6,6 / 5,7 |
 | `--marker` | `#ffe26a` | `#5c4b00` | nur Offenes, das du klären kannst | Tinte darauf 12,2 |
 | `--rand` | `#7d8aa0` | `#74829b` | Rand von Feldern und Knöpfen | 3,5 / 3,0 |
-| `--fein` | `#cfd9e4` | `#323e53` | feine Linien im Diagramm, nie allein wichtig | 1,4 |
+| `--fein` | `#cfd9e4` | `#323e53` | Rand der Kachel, feine Linien im Diagramm; nie allein wichtig | 1,4 |
 | `--kuli-f` | `#2f62c4` | `#6a99f2` | Flächen im Diagramm: Gewinn, Ausgezahltes | 5,7 / 4,9 |
 | `--rot-f` | `#c43a2b` | `#e8705f` | Flächen im Diagramm: Verlust | 5,3 / 4,5 |
-| `--grau-f` | `#9aa6b8` | `#6b7993` | Flächen ohne Wertung: Investiertes Kapital, Anteile | 2,5; soll mindestens 3 haben |
+| `--grau-f` | `#7d8aa0` | `#6b7993` | Flächen ohne Wertung: Investiertes Kapital, Anteile | 3,5 / 3,0 |
 
 - **Blau und Rot** stehen nur für Gewinn und Verlust und nie allein: Das Vorzeichen steht immer dabei. Rot darf außerdem Fehler zeigen, dann mit Satz.
 - **Beim Unterschied zum Index** gilt dasselbe: vorn ist blau, hinten ist rot, mit Vorzeichen.
@@ -473,13 +545,12 @@ Der Titel einer Frage auf „Belege“ hat 24 px. Weitere Größen kommen nicht 
 | `--a1` | 4 | Name zu Zusatzzeile |
 | `--a2` | 8 | zwischen Knöpfen, Feld zu Hilfe |
 | `--a3` | 12 | Überschrift zu Inhalt |
-| `--a4` | 16 | zwischen Feldern; Seitenrand am Handy |
-| `--a5` | 24 | zwischen Gruppen |
+| `--a4` | 16 | zwischen Feldern; Seitenrand am Handy; am Handy in der Kachel |
+| `--a5` | 24 | zwischen Gruppen; in und zwischen Kacheln |
 | `--a6` | 36 | Seitenrand am Rechner |
-| `--a7` | 44 | zwischen Abschnitten |
 
 - **Breiten:** Inhalt höchstens 1252 px, Einstellungen 820 px, Text höchstens `70ch`.
-- **Radius:** 6 px, Fenster 12 px. **Schatten** nur an Schwebendem: `--schwebt` für Menüs, `--fenster` für Fenster.
+- **Radius:** 6 px, Fenster und Kacheln 12 px. **Schatten** nur an Schwebendem: `--schwebt` für Menüs, `--fenster` für Fenster.
 - **Umbrüche:** 760 px für das Handy (`schmal()` in `ui/breite.js`) und 1180 px für schmale Rechner. Neue Grenzen kommen nicht dazu.
 - **Bewegung:** höchstens 120 ms und nur an Rand und Blase. Bei `prefers-reduced-motion` entfällt sie ganz.
 - **Ebenen (`z-index`):** Auswahl 15, Kopf am Handy 30, Leiste unten und Menüs 40, Werte im Diagramm 80, Meldung 90, Erklärung 95.
@@ -541,7 +612,7 @@ Der Titel einer Frage auf „Belege“ hat 24 px. Weitere Größen kommen nicht 
 | zuordnen | verknüpfen, umhängen |
 | von Hand eintragen, Kurs von Hand | manuell, Handkurs |
 | einlesen | importieren |
-| Benachrichtigung, Empfänger; „Regel“ nur beim Bankkonto | Kursregel, Meldeweg, Alarm |
+| Benachrichtigung, Empfänger; „Regel“ nur auf der Seite „Konten“ | Kursregel, Meldeweg, Alarm |
 | Konto (Anmeldung), Bankkonto, Depot | Account |
 | Verwalter | Admin |
 | MCP als Name des Reiters; im Text „KI-Programm“ und „Zugangsschlüssel“ | Token, Client |
@@ -563,12 +634,45 @@ Ein neues Fachwort kommt zuerst mit einer Erklärung in `T.woerter`. Fremde Name
 Gebaut wird für 390 px, geprüft auch bei 320 px.
 
 - **Eine Spalte.** Nichts läuft seitlich über, außer Reitern und breiten Zahlentabellen in `.tab-scroll`.
-- **Dieselben Zahlen und Handlungen** wie am Rechner. Anders ist nur die Anordnung.
+- **Dieselben Zahlen und Handlungen** wie am Rechner. Anders sind nur die Anordnung und was zugeklappt ist. Einzige Ausnahme ist die [Seite „Charts“](#seite-charts), die dort nur einen Platzhalter zeigt.
 - **Tabellen** zeigen links Name und Zusätze, rechts höchstens zwei bis drei Werte untereinander (`.schmal`, `.nb`, `.nur-schmal`). Der Rest steht nach dem Antippen.
 - **Tippflächen:** 44 px für Knöpfe, Felder, Reiter und Zeilen. Ein erklärtes Wort, das allein steht, bekommt dieselbe Fläche, ohne größer auszusehen. Mitten im Satz sind 24 px genug.
 - **Leiste unten:** Der Inhalt endet 128 px darüber. Ein Feld oder Knopf mit Fokus liegt nie unter der Leiste oder dem Kopf.
 - **Nichts nur beim Darüberfahren:** Es gibt keine Knöpfe, die erst mit der Maus erscheinen.
 - **Nur am Rechner** darf es das Ziehen von Dateien und Tasten geben. Der Text dazu trägt `.nur-breit`.
+
+### Zugeklappte Kacheln
+Zugeklappt wird nur am Handy und nur auf Übersicht, Papierseite und „Dividenden & Zinsen“. Am Rechner sind alle Kacheln offen, ohne Pfeil und ohne Kernzeile.
+Auf allen anderen Seiten klappt keine Kachel zu, denn dort kommt man zum Arbeiten oder Nachschlagen. Die Listen unter „Papiere“, „Konten“ und „Belege“ bleiben so immer offen.
+
+Die wichtigste Kachel einer Seite ist immer offen und **hat keinen Pfeil**. Ein Pfeil heißt immer: lässt sich auf- und zuklappen.
+
+| Seite | Immer offen, ohne Pfeil | Anfangs offen | Anfangs zu, mit dieser Kernzeile |
+|---|---|---|---|
+| Übersicht | Verlauf | – | Hinweise: die Anzahl steht in der Überschrift |
+| | | | So kommt der Wert zustande: „+10.846,85 € Kursgewinn“ |
+| | | | Gewinn je Papier: „+8.363 € Gewinn, Weltaktien ETF (Beispiel)“ |
+| | | | Zuletzt eingegangen: „46,38 € am 10.06.2026“ |
+| | | | Dividenden und Zinsen je Jahr: „780 € ausgezahlt 2026“ |
+| | | | Aufteilung nach Land: „51,4 % Anteil, Deutschland“ |
+| Papier | Stand heute | Deine Käufe | Kurs: „98,00 € am 15.12.2026“ |
+| | | | Verkäufe: „5.212,35 € ausgezahlt“ |
+| | | | Ausschüttungen: „903,91 € ausgezahlt“; gab es nur Abzüge, „nichts ausgezahlt, nur Steuern und Gebühren“ |
+| | | | Splits: „Split am …“, der jüngste |
+| Dividenden & Zinsen | die Rechnung | Zuletzt | Je Jahr: „780 € ausgezahlt 2026“ |
+| | | | Je Papier: „2.484,81 € ausgezahlt, Kupferberg 2,5 % Anleihe 2016/2030“, das Papier mit dem größten Betrag |
+
+- **Aussehen:** Pfeil ▸ und Überschrift, darunter die **Kernzeile**: eine Zahl mit höchstens sechs Wörtern. Sie nennt, was die Kachel am ehesten beantwortet, und keine Zahl, die schon frei auf der Seite steht. Es ist dieselbe Zahl wie in der offenen Kachel und auf den anderen Seiten. Links und Umschalter der Kachel erscheinen erst, wenn sie offen ist.
+- **Offen** bleiben Überschrift und Kernzeile stehen, damit nichts springt.
+- **Die Erklärung** hängt am Handy am Wort in der Kernzeile und nicht an der Überschrift, denn diese klappt auf und zu.
+- **Offenes wird nie versteckt:** Enthält eine zugeklappte Kachel etwas Gelbes, steht es unter der Kernzeile, mit dem Weg dahinter: „Kaufpreis fehlt“, „Kaufpreis eintragen“. Ist sie offen, entfällt diese Zeile, denn es steht dann im Inhalt.
+- **Antippen:** Die ganze Zeile klappt auf und zu, außer auf Links und erklärten Wörtern. Sie ist mindestens 44 px hoch.
+- **Merken:** Lotwise merkt sich je Gerät, welche Kacheln offen sind, auch nach dem Neuladen. Gemerkt wird nur auf oder zu, nie eine Zahl.
+- **Drehen:** Quer ist das Handy meist breiter als 760 px und zeigt die Ansicht für den Rechner mit allen Kacheln. Zurück im Hochformat steht alles wieder wie vorher.
+- **Tastatur und Vorlesen:** Die Überschrift ist eine `h2` mit einem Knopf darin, mit `aria-expanded` und `aria-controls`. Enter und Leertaste klappen, der Fokus bleibt auf dem Knopf. Was zu ist, ist `hidden` und mit Tab nicht erreichbar.
+- **Sprungziele:** Führt ein Link oder eine Adresse in eine zugeklappte Kachel, geht sie auf.
+- **Diagramme** werden erst beim Aufklappen gezeichnet, vorher haben sie keine Breite.
+- **Drucken:** Auf Papier steht jede Kachel offen, mit ihrem Bild. Danach ist wieder zu, was zu war.
 
 ## 12. Barrierefreiheit
 
@@ -579,7 +683,7 @@ Gebaut wird für 390 px, geprüft auch bei 320 px.
 - **Echte Elemente:** Was handelt, ist `button`. Was zu einer Adresse führt, ist `a`.
 - **Ansagen:** Fehler mit `role="alert"`, Fortschritt mit `role="status"`. Zeichen wie ▸ und ▲ sind `aria-hidden`, daneben steht der Zustand im Attribut.
 - **Nie allein Farbe,** nie allein Form, nie allein Ort. Der Strich hat für Vorleseprogramme immer einen Satz.
-- **Vergrößern:** Bei 200 % Zoom bleibt alles lesbar und bedienbar.
+- **Vergrößern:** Bei 200 % Zoom bleibt alles lesbar und bedienbar. Bleiben dabei höchstens 760 px Breite, zeigen die Charts ihren Platzhalter.
 
 ## 13. Prüfliste
 
@@ -589,7 +693,7 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 - [ ] Kein sichtbarer Satz hat mehr als 12 Wörter; Ausnahmen stehen in Abschnitt 2.
 - [ ] Unter keiner Überschrift steht ein Satz, der nur erklärt.
 - [ ] Jede Erklärung kommt aus `erkl`, `erklAn` oder `T.woerter`; `title` erklärt nichts.
-- [ ] Jede Tatsache steht auf der Seite nur einmal.
+- [ ] Jede Tatsache steht auf der Seite nur einmal. Ausgenommen sind Depotwert, Investiertes Kapital und die Kernzeile einer Kachel.
 - [ ] Keine Überschrift wiederholt nur das Wort des Knopfs oder Schalters darunter.
 
 **Bausteine**
@@ -598,7 +702,9 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 - [ ] Jede Summe ist auf den Cent die Summe ihrer Zeilen; ihr Strich kommt aus `strich()`.
 - [ ] Am Doppelstrich und am einfachen Strich steht kein sichtbarer Satz; am gestrichelten stehen Grund und Weg.
 - [ ] Es gibt keine neue Klasse für Liste, Aufklapper, Menü, Linkknopf oder leere Ansicht.
-- [ ] Abschnitte kommen aus `abschnitt()`, „Lädt …“ aus `laedtText()`, „Mehr zeigen“ aus `mehrKnopf()`.
+- [ ] Jeder Inhalt liegt in einer Kachel aus `kachel()` oder `abschnitt()`; Steuerndes steht frei. Keine Kachel liegt in einer anderen, und keine besteht nur aus Kennzahlen.
+- [ ] Tabellen und Bänder gehen bis an den Rand der Kachel. Auf dem Grund liegt kein Band aus Zeilen.
+- [ ] „Lädt …“ kommt aus `laedtText()`, „Mehr zeigen“ aus `mehrKnopf()`.
 - [ ] Ein Knopf, der sofort sendet, kommt aus `sendeKnopf()` oder `senden()`.
 - [ ] Leiste, Hinweis, Auswahl, Schalter, Belegverweis, Ablage und Sammelfenster kommen aus ihrem Baustein (Abschnitte 5 und 6).
 - [ ] Dieselbe Sache heißt und sieht aus wie auf den anderen Seiten (Wortliste, Spaltennamen, Ort der Knöpfe).
@@ -611,6 +717,7 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 
 **Zustände**
 - [ ] „Lädt“, leer, leer durch Filter und Laden misslungen sind gebaut und angesehen; alles Leere kommt aus `leereAnsicht()`.
+- [ ] Auf- und Zugeklapptes bleibt beim Neuzeichnen und beim Drehen, wie es war.
 - [ ] Ein Fehler beim Speichern steht am Feld oder Knopf, und die Eingaben sind noch da.
 - [ ] Alles Schreibende trägt `data-schreibt`; bei „nur lesen“ senden Klick, Enter, Leertaste und Pfeiltasten nichts.
 - [ ] Bei „Beträge verbergen“ ist kein Betrag und keine Stückzahl zu lesen, auch nicht in Blase, `aria-label` und Achse.
@@ -621,13 +728,15 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 - [ ] Alles geht nur mit Tab, Enter, Leertaste, Pfeilen und Esc.
 - [ ] Der Fokus ist immer sichtbar, am Handy auch nicht von der Leiste verdeckt, und nach dem Schließen wieder am Auslöser.
 - [ ] Jedes Diagramm lässt sich mit der Tastatur ablesen oder hat eine Tabelle.
+- [ ] Ein Bild mit vielen Linien kommt aus `vieleLinien()`, zeigt höchstens 50 und hat seine Liste daneben; keine Linie hat eine eigene Farbe.
 - [ ] Es gibt genau eine `h1` und keine übersprungene Überschrift.
 
 **Handy**
 - [ ] Bei 320 und 390 px rollt die Seite nicht seitlich, kein Wort ist abgeschnitten oder mitten im Wort getrennt (`test_schmal.py`).
 - [ ] Knöpfe, Felder und Zeilen sind mindestens 44 px hoch.
 - [ ] In gestapelten Listen trägt jede Zahl ihr Wort.
-- [ ] Alles, was am Rechner geht, geht auch hier.
+- [ ] Alles, was am Rechner geht, geht auch hier; nur „Charts“ zeigt den Platzhalter.
+- [ ] Jede zugeklappte Kachel hat eine Kernzeile, und Gelbes darin ist auch zugeklappt zu sehen.
 
 **Fragen und Klärungen** (Abschnitt 15)
 - [ ] Quelle, Eintrag, Zweifel und Antworten stehen in dieser Reihenfolge da und kommen aus `fragebild.js`.
@@ -660,6 +769,8 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 | Rechnungen gehen auf | `tests/js/rechnung.test.js`, `tests/oberflaeche/test_zahlen_gehen_auf.py` |
 | Leiste, Handyleiste, Bänder, „Hinzufügen“ | `tests/oberflaeche/test_rahmen.py` |
 | Seitliches Rollen | `tests/oberflaeche/test_breite.py` |
+| Kacheln auf jeder Seite: nichts frei auf dem Grund, keine in einer anderen, höchstens zwei je Reihe, Tabellen bis an den Rand | `tests/oberflaeche/test_kacheln.py` |
+| Überall gleich: Knöpfe bündig am Rand, Bänder im Wechsel, Beträge ungeteilt, Achsen im Bild, leere Kacheln beim Laden | `tests/oberflaeche/test_kacheln_einheitlich.py` |
 | Gleiche Zahlen und Tage in jeder Browsersprache | `tests/oberflaeche/test_browsersprache.py`, `tests/js/sprache.test.js` |
 | Abgeschnittene und getrennte Wörter am Handy, auch in breiter Schrift | `tests/oberflaeche/test_schmal.py` |
 | Tippflächen und Bedienung am Handy | `tests/oberflaeche/test_handy_bedienung.py`, `tests/oberflaeche/test_handy_links.py` |
@@ -669,6 +780,7 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 | Knopf, der sofort sendet: einmal senden, Fokus, Fehler am Knopf | `tests/oberflaeche/test_sendeknopf.py` |
 | Laden, keine Verbindung, leere Seite | `tests/oberflaeche/test_leere_seite.py`, `tests/oberflaeche/test_verbindung.py` |
 | Eingaben gehen nicht verloren | `tests/oberflaeche/test_eingaben_sicher.py` |
+| Hinweis auf eine neue Version, Ausblenden, Schalter des Verwalters | `tests/oberflaeche/test_version_hinweis.py` |
 | Suche über alle Belege | `tests/oberflaeche/test_belege_suche.py` |
 | Alle Rückfragen nach der Vorlage | `tests/oberflaeche/test_rueckfragen.py`, Liste in `tests/oberflaeche/fenster.py` |
 | Alle Eingabefenster nach der Vorlage; jedes Fenster nur mit der Tastatur; Knöpfe am Handy in einer Reihe | `tests/oberflaeche/test_eingabefenster.py`, Liste in `tests/oberflaeche/fenster.py` |
@@ -677,6 +789,9 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 | Wörter | `tests/js/woerter.test.js`, `tests/test_woerter_server.py`, `tests/oberflaeche/test_neuling_woerter.py`, `tests/oberflaeche/test_fragen_alltagssprache.py` |
 | Von selbst Getanes, alle Arten gleich, mit Grund und Rückweg | `tests/oberflaeche/test_split_von_selbst.py`, `tests/oberflaeche/test_von_selbst.py`, `tests/oberflaeche/test_selbst_gebucht.py` |
 | Diagramme | `tests/js/diagramme.test.js` |
+| Seite „Charts“: Leiste, Taste, Reiter, Adresse, leere Zustände, Platzhalter am Handy | `tests/oberflaeche/test_charts.py`, `tests/js/charts_adresse.test.js` |
+| Charts, Reiter „Depot“ und „Vergleich“, ihre Rechnung und die Verweise dorthin | `tests/oberflaeche/test_charts_depot.py`, `tests/oberflaeche/test_charts_vergleich.py`, `tests/oberflaeche/test_charts_verweise.py`, `tests/js/charts.test.js` |
+| Suche unter „Monate“ auf „Konten“ | `tests/oberflaeche/test_umsaetze_gestaltung.py` |
 | Wörter an gestapelten Zahlen, Split in der Zeile, „12 von 71“ | `tests/oberflaeche/test_kaufliste_klar.py`, `tests/oberflaeche/test_dividenden_klar.py` |
 | Überschrift ungleich Knopf auf jeder Seite, eine Seite für Benachrichtigungen, Importvorschau, gesperrter Schalter | `tests/oberflaeche/test_einstellungen_klar.py` |
 | Handyleiste auf jeder Seite, „Beispiel“ bei 320 px, fehlende Auszüge in der Liste, leere Haken im Dunkeln | `tests/oberflaeche/test_seiten_klar.py` |
@@ -691,12 +806,12 @@ Für jede neue und jede geänderte Seite. Sieh sie dir in der laufenden App an, 
 
 **Über alle Seiten:** `tests/oberflaeche/test_richtlinie.py` läuft über die Liste in `tests/oberflaeche/seiten.py`. Fehlt dort eine Seite oder ein Reiter, wird ein Test rot; eine neue Seite prüft er von selbst mit:
 „nur lesen“ sperrt Maus, Tastatur und Vorleseprogramm; der Fokus ist nie verdeckt; misslungenes Laden bietet „Noch einmal“; kein `title` als Erklärung; sichtbare Sätze haben höchstens zwölf Wörter; höchstens ein Hauptknopf je Ansicht.
-Der Server dieser Tests hat zu den Musterdaten Kontoauszüge und Buchungen von Hand (`konto_einrichten` in `seiten.py`); die leere Seite „Bankkonto“ misst ein eigener Test.
+Der Server dieser Tests hat zu den Musterdaten Kontoauszüge und Buchungen von Hand (`konto_einrichten` in `seiten.py`); die leere Seite „Konten“ misst ein eigener Test.
 Was erst eine Handlung zeigt, etwa die Vorschau einer Datei, steht dort unter `SCHRITTE`, die Fenster unter `FENSTER`.
 `test_handy_links.py` misst auf denselben Seiten die 44 px, `tests/test_farben.py` die Umbrüche und die Textbreite.
 
 **Ausnahmen von der Satzlänge** nennt der Code selbst: `satz(text, art)` aus `ansichten/kurse_tag.js` setzt `data-satz` mit `einwilligung`, `folge`, `fehler`, `frage` oder `warnung`.
-Ein Abschnitt entsteht auf jeder Seite mit `abschnitt(id, titel, erklaerung, …)` aus `ui/bausteine.js`; so hängt die Erklärung an der Überschrift, und der Abstand ist überall gleich.
+Eine Kachel entsteht auf jeder Seite mit `kachel()` oder `abschnitt(id, titel, erklaerung, …)` aus `ui/bausteine.js`; so hängt die Erklärung an der Überschrift, und der Abstand ist überall gleich.
 
 **Noch ohne Test,** also von Hand prüfen: feste Abstände in `app.css` und ob ein Satz überhaupt nötig ist. Wer eine dieser Stellen anfasst, schreibt den Test dazu.
 
@@ -846,10 +961,14 @@ Wo es zwei gute Lösungen gab, gilt diese. Der Grund steht dabei, damit die Frag
 | Überschrift und Knopf mit demselben Wort | nie; die Überschrift nennt den Bereich | „Anmeldung“ über „Passwort ändern“ hilft, „Abmelden“ über „Abmelden“ nicht. |
 | Eintrag des eigenen Kontos | Personen-Symbol und Name des Nutzers, vorgelesen „Mein Konto, angemeldet als …“ | Man sieht, wer angemeldet ist; Seite und Menüpunkt heißen weiter „Mein Konto“. |
 | Hell und dunkel in der Leiste | Sonne und Mond ohne Wort, das geltende umrandet | Beide Zeichen kennt jeder; die einzige Schnellwahl, die ohne Wort auskommt. |
-| Haken und Auswahlpunkte | Fläche der Seite mit Rand, wie Textfelder | Im Dunkeln füllte der Browser leere Haken graubraun; sie sahen gewählt aus. |
+| Haken und Auswahlpunkte | Fläche `--blatt` mit Rand, wie Textfelder | Im Dunkeln füllte der Browser leere Haken graubraun; sie sahen gewählt aus. |
 | Längere Listen | Knopf mit Zahl | Die Zahl sagt, ob sich das Aufklappen lohnt. |
 | `h1` am Handy | 28 px | So steht es in `app.css`, und lange Papiernamen passen. |
 | Rendite unter einem Jahr | „unter 1 Jahr“ | Das sagt, warum keine Zahl dasteht. |
 | Anzeige beim Laden | sofort | Der Seitenaufbau springt dann nicht. |
 | Länge von Texten | 12 Wörter sichtbar, 45 in der Blase | Diese Grenzen lassen sich zählen. |
 | Unterschied zum Index farbig | ja, mit Vorzeichen | Vorn oder hinten zu liegen ist Gewinn oder Verlust gegenüber dem Index. |
+| Kacheln oder Bänder | Kacheln auf allen Seiten, Bänder darin | Der Besitzer hat es am 28.12.2026 so entschieden. Eine App, ein Aussehen. |
+| Tabelle in der Kachel eingerückt | nein, bis an den Rand | Sonst fehlen am Rechner rund 50 px und am Handy 32 px. |
+| Überschrift einer zugeklappten Kachel | klappt auf und erklärt nichts | Zwei Wirkungen an einem Wort versteht niemand. |
+| Investiertes Kapital zweimal auf der Übersicht | ja, als Kennzahl und in der Rechnung | Die Kennzahl sagt, wie viel es ist, die Rechnung, was daraus wurde. |

@@ -132,7 +132,8 @@ def test_csv_der_umsaetze_erst_nach_rueckfrage(neu):
 def test_beleg_mit_rand_und_einem_weg_zum_original(neu, breite):
     s = neu(breite)
     p = _umsaetze(s)
-    p.locator(".ums-beleg").first.click()
+    stelle = p.locator(".ums-beleg").filter(visible=True).first
+    stelle.click()
     dlg = p.locator("#formular")
     expect(dlg.locator("img")).to_be_visible()
     s.ruhig()
@@ -145,10 +146,10 @@ def test_beleg_mit_rand_und_einem_weg_zum_original(neu, breite):
     k, d = zu.bounding_box(), dlg.bounding_box()
     assert k["y"] + k["height"] <= d["y"] + d["height"], "„Schließen“ erst nach dem Blättern zu sehen"
     zu.click()
-    expect(p.locator(".ums-beleg").first).to_be_focused()
+    expect(stelle).to_be_focused()
     p.keyboard.press("v")                                                    # verborgen: kein Bild, der Weg zum Original bleibt (mit Rückfrage)
     s.ruhig()
-    p.locator(".ums-beleg").first.click()
+    stelle.click()
     dlg.locator("a[href$='/datei']").click()
     expect(p.locator("#nachfrage[open]")).to_be_visible()
     s.sauber()
@@ -311,7 +312,7 @@ def test_handy_tippflaechen(neu):
 
 @pytest.mark.parametrize("ansicht", ["", "?uf=a%3Dliste", "?uf=a%3Dkonten"])
 def test_richtlinie_auch_mit_kontobewegungen(neu, ansicht):
-    """test_richtlinie.py sieht „Bankkonto“ nur leer (die Musterdaten haben keine Kontoauszüge): dieselben Regeln hier mit Daten."""
+    """test_richtlinie.py sieht die Seite „Konten“ nur leer (die Musterdaten haben keine Kontoauszüge): dieselben Regeln hier mit Daten."""
     s = neu(1440)
     p = s.oeffne("#/umsaetze" + ansicht)
     p.locator("#umsInhalt table").first.wait_for()
@@ -320,3 +321,166 @@ def test_richtlinie_auch_mit_kontobewegungen(neu, ansicht):
     assert not funde, " | ".join(funde)
     haupt = p.evaluate("() => [...document.querySelectorAll('#seite .knopf.haupt')].filter(k => k.checkVisibility()).map(k => k.textContent.trim())")
     assert len(haupt) <= 1, haupt
+
+
+# --- Kacheln und Suche -----------------------------------------------------------------------------------------------
+LISTE, KONTEN = "#/umsaetze?uf=a%3Dliste", "#/umsaetze?uf=a%3Dkonten"
+FREI = "wo => [...document.querySelectorAll(wo)].filter(n => n.closest('.kachel')).map(n => n.id || n.className)"
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_was_in_kacheln_steht_und_was_frei_bleibt(seite_konto, breite):
+    s = seite_konto(breite)
+    for adresse, warten, kacheln in (("#/umsaetze", ".bk-monate", ["In Euro", "In US-Dollar"]), (LISTE, ".ums-t", ["Kontobewegungen"]),
+                                     (KONTEN, "#kbTafel", ["Bankkonten", "Buchungen von Hand", "So ordnet Lotwise Bewegungen ein", "Passen Kontobewegungen und Buchungen zusammen?"])):
+        p = s.oeffne(adresse)
+        p.locator(warten).first.wait_for()
+        assert p.locator("#umsInhalt .kachel h2").evaluate_all("l => l.map(h => h.innerText.trim())") == kacheln, adresse
+        assert p.locator(".k-knopf").count() == 0, adresse                    # hier klappt am Handy keine Kachel zu
+        luecken = p.locator("#umsAbdeckung > details.kachel")
+        expect(luecken).to_have_count(1)
+        assert luecken.get_attribute("open") is None
+        assert p.evaluate(FREI, "#umsWahl, #seite nav.reiter, #umsFilter .leiste, #umsFilter .chips, #umsWerkzeuge > *") == [], adresse
+    p = s.oeffne(LISTE)
+    expect(p.locator(".kachel #umsFuss")).to_be_visible()                     # Anzahl und Summen gehören zur Liste
+    expect(p.locator("#h-liste")).to_have_text("Kontobewegungen")
+    assert p.locator(".k-kopf.vh > #h-liste").count() == 1                    # die einzige Kachel: Ihre Überschrift hören nur Vorleseprogramme
+    s.sauber()
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_suche_aus_den_monaten(seite_konto, breite):
+    """Wer unter „Monate“ sucht, sieht die Treffer als Liste; das Feld behält Fokus und Text. „Zurück“ zeigt wieder die Monate, × nimmt die Suche weg."""
+    s = seite_konto(breite)
+    p = s.oeffne("#/umsaetze")
+    p.locator(".bk-monate").first.wait_for()
+    feld, reiter = p.locator("#umsSuche"), p.locator("#seite nav.reiter [aria-current=page]")
+    expect(p.locator("#umsMehr")).to_have_count(0)
+    p.keyboard.press("/")
+    expect(feld).to_be_focused()
+    p.keyboard.type("gutsch", delay=30)
+    expect(p.locator("#umsFuss")).to_contain_text("7 Kontobewegungen")
+    expect(reiter).to_have_text(re.compile("ewegungen$"))
+    expect(feld).to_be_focused()
+    p.keyboard.type("rift", delay=30)                                         # weitertippen ohne neuen Griff
+    expect(p.locator("#umsFilter .chip")).to_contain_text("gutschrift")
+    expect(feld).to_have_value("gutschrift")
+    expect(feld).to_be_focused()
+    s.ruhig()
+    p.go_back()                                                              # die ganze Suche ist ein Schritt im Verlauf
+    expect(p.locator(".bk-monate").first).to_be_visible()
+    expect(reiter).to_have_text("Monate")
+    expect(feld).to_have_value("")
+    feld.fill("dividende.pdf")                                               # Dateiname der Abrechnung
+    expect(p.locator("#umsFuss")).to_contain_text("1 Kontobewegung")
+    p.get_by_role("button", name="Suche entfernen").click()
+    expect(p.locator("#umsFuss")).to_contain_text("27 Kontobewegungen")
+    expect(feld).to_have_value("")
+    s.sauber()
+
+
+def test_monate_behalten_die_kontowahl_bei_der_suche(seite_konto):
+    s = seite_konto()
+    p = s.oeffne("#/umsaetze")
+    giro = p.locator("#umsKonto option", has_text="…05").get_attribute("value")
+    p.locator("#umsKonto").select_option(giro)
+    expect(p.locator("#umsInhalt h2")).to_have_count(1)
+    s.ruhig()
+    p.locator("#umsSuche").fill("miete")
+    expect(p.locator("#umsFuss")).to_contain_text("2 Kontobewegungen")
+    expect(p.locator("#umsKonto")).to_have_value(giro)
+    p.locator("#seite nav.reiter").get_by_role("link", name="Monate").click()        # auch die Reiter behalten sie; die Suche ist dann weg
+    expect(p.locator("#umsInhalt h2")).to_have_count(1)
+    expect(p.locator("#umsKonto")).to_have_value(giro)
+    expect(p.locator("#umsSuche")).to_have_value("")
+    s.sauber()
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_weg_zur_abrechnung_an_der_zeile(seite_konto, breite):
+    s = seite_konto(breite)
+    p = s.oeffne("#/uebersicht")                                              # erst das Depot: Ohne es kennt die Zeile ihren Kauf noch nicht
+    p.evaluate("h => { location.hash = h; }", LISTE)
+    p.locator("#umsFuss").wait_for()
+    s.ruhig()
+    zeile = lambda text: p.locator("#umsInhalt tbody tr[data-id]", has_text=text)
+    kauf, ertrag = zeile("WERTPAPIER-KAUF"), zeile("ZINSEN/DIVIDENDEN")
+    for z in (kauf, ertrag):
+        weg = z.locator("a.ums-abrechnung")
+        expect(weg).to_have_text("Beleg ansehen")
+        r = p.request.get(s.basis + weg.get_attribute("href"))
+        assert r.ok and r.body().startswith(b"%PDF")
+    namen = {b["art"]: b["buchungen"][0]["beleg"] for b in p.request.get(s.basis + "/api/bewegungen?je_seite=500").json()["bewegungen"] if b["buchungen"]}
+    assert kauf.locator("a.ums-abrechnung").get_attribute("href") == f"/api/dokumente/{namen['wertpapier']}/datei"
+    expect(zeile("Wertpapier-Depot").locator("a.ums-abrechnung")).to_have_count(0)      # der Auszug hat selbst gebucht: keine Abrechnung
+    expect(ertrag.locator(".bn-mehr")).to_have_count(0)                       # zwei Wege: beide sichtbar
+    # beim Kauf sind es drei: der dritte liegt im Menü, und nach dem Fenster steht der Fokus wieder dort
+    mehr = kauf.locator(".bn-mehr > button")
+    expect(kauf.locator(".ums-beleg")).to_be_hidden()
+    mehr.click()
+    kasten = kauf.locator(".bn-menue").bounding_box()
+    assert kasten["x"] >= 0 and kasten["x"] + kasten["width"] <= breite, kasten
+    kauf.locator(".ums-beleg").click()
+    expect(p.locator("#formular[open] h2")).to_have_text("Stelle im Auszug")
+    p.locator("#formular").get_by_role("button", name="Schließen").click()
+    expect(mehr).to_be_focused()
+    expect(kauf.locator(".bn-menue")).to_be_hidden()
+    s.sauber()
+
+
+def test_hoechstens_zwei_handlungen_je_zeile(seite_konto):
+    p = seite_konto().oeffne(LISTE)
+    p.locator("#umsFuss").wait_for()
+    zuviel = p.locator("#umsInhalt tbody tr[data-id] .bk-zusatz").evaluate_all("""l => l.map(z => [...z.querySelectorAll('a,.knopf')].filter(k => k.checkVisibility() && !k.hasAttribute('aria-expanded')).map(k => k.textContent)).filter(x => x.length > 2)""")
+    assert zuviel == []
+
+
+def test_weniger_zeigen_klappt_die_liste_zurueck(neu):
+    s = neu()
+
+    def kurz(route):
+        url = route.request.url
+        route.continue_(url=url if "je_seite" in url else url + "&je_seite=10")
+    s.page.route("**/api/bewegungen?*", kurz)
+    p = _umsaetze(s)
+    zeilen, knopf = p.locator("#umsInhalt tbody tr[data-id]"), p.locator("#umsWeiter")
+    expect(zeilen).to_have_count(10)
+    while knopf.inner_text() != "Weniger zeigen":
+        vorher = zeilen.count()
+        knopf.click()
+        expect(zeilen).not_to_have_count(vorher)
+        s.ruhig()
+    assert zeilen.count() > 20
+    knopf.click()
+    expect(zeilen).to_have_count(10)
+    expect(knopf).to_be_focused()
+    s.sauber()
+
+
+def test_fokus_nach_von_hand_eingetragen_aus_dem_menue(seite_konto):
+    """Liegt „von Hand eingetragen“ im Zeilenmenü, steht der Fokus nach dem Fenster wieder auf „Mehr“."""
+    s = seite_konto(1440)
+    nr = []
+
+    def mit_buchung(route):
+        r = route.fetch()
+        d = r.json()
+        d["bewegungen"][0].update(art_quelle="vorschlag", kontobuchung=nr[0], von_hand=False, buchungen=[], fundstelle=None)
+        route.fulfill(response=r, json=d)
+    p = s.page
+    p.goto(s.basis + "/#/umsaetze")
+    nr.append(next(b["id"] for b in p.request.get(s.basis + "/api/kontobuchungen?aktiv=alle").json()["buchungen"] if b["aktiv"]))
+    p.route("**/api/bewegungen?*", mit_buchung)
+    p = _umsaetze(s)
+    zeile = p.locator("#umsInhalt tbody tr[data-id]").first
+    mehr = zeile.locator(".bn-mehr > button")
+    mehr.focus()
+    p.keyboard.press("Enter")
+    zeile.locator(".bn-menue button", has_text="von Hand eingetragen").focus()
+    p.keyboard.press("Enter")
+    expect(p.locator("#formular[open]")).to_be_visible()
+    s.ruhig()
+    p.keyboard.press("Escape")
+    expect(p.locator("#formular[open]")).to_have_count(0)
+    expect(mehr).to_be_focused()
+    s.sauber()

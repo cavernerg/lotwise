@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from lotwise import db
 from lotwise.kern import buchen
 from lotwise.kern.ableitung import ABGANG, ableiten
+from lotwise.kern.regeln import symbol_fehler
 from lotwise.kurse import festlegung, herkunft, regeln, reihen, splits
 from lotwise.netz import oeffne
 from lotwise.waehrung import PENCE, gueltig, notierung
@@ -159,7 +160,7 @@ def ezb(daten):
 def suche(daten):
     """Antwort von /v1/finance/search -> Kandidaten (nur die Felder, die die Stammdaten brauchen)."""
     felder = ("symbol", "quoteType", "exchange", "longname", "shortname", "sector", "industry")
-    return [{k: q.get(k) for k in felder} for q in json.loads(daten).get("quotes", []) if q.get("symbol")]
+    return [{k: q.get(k) for k in felder} for q in json.loads(daten).get("quotes", []) if q.get("symbol") and not symbol_fehler(q["symbol"])]
 
 
 def chart_url(symbol, historie, heute):

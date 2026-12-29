@@ -6,6 +6,7 @@ Datei in zwei gleichzeitigen Anfragen ergibt ein Dokument. Der Leser lässt sich
 Dateien liegen nur im Belegordner des angemeldeten Nutzers; Dateinamen sind nur Text, nie Teil eines Pfads."""
 import collections
 import contextlib
+import functools
 import json
 import logging
 import threading
@@ -16,12 +17,13 @@ from fastapi import APIRouter, Body, Depends, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from lotwise import db
+from lotwise import db, lesestand
 from lotwise.einlesen import annahme, bewegungen, buchen_aus_extrakt as bx, depots, pruefliste, schluessel, zuordnung
 from lotwise.kern import buchen, verknuepfen
 from lotwise.kern.buchen import Fehler, NichtGefunden, Regelverstoss, Ungueltig
 from lotwise.lesen import kind
-from lotwise.web import fehler
+from lotwise.web import fehler, suche
+from lotwise.web.abbruch import abbrechbar
 from lotwise.web.app import belege, lesend, nutzer, oeffne, schreibend
 from lotwise.web.eingaben import Nummer
 
@@ -56,31 +58,62 @@ def _zeile(con, dok):
     return r
 
 
-def _papiernamen(con):
-    """Funktion: Papiere einer Buchung -> ihre Namen, nach einem Umtausch auch die der neuen Papiere (dort zeigt das Depot alte Käufe)."""
-    name = dict(con.execute("SELECT id, name FROM papier"))
-    neu = dict(con.execute("SELECT gegen_papier_id, papier_id FROM buchung WHERE art = 'kennungswechsel' AND aktiv = 1 AND storno_von IS NULL"))
+GELESEN = ("kurswert", "endbetrag", "brutto", "netto", "betrag_fw")          # so beginnen die Beträge eines gelesenen Vorgangs
 
-    def namen(*papiere):
-        alle = {}                         # in der Reihenfolge des Umtauschs, jedes einmal
-        for p in papiere:
-            while p is not None and p not in alle:
-                alle[p] = True
-                p = neu.get(p)
-        return " ".join(name[p] or "" for p in alle)
-    return namen
+
+def _hundertstel(x):
+    try:
+        return round(abs(float(x)) * 100)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _suchangaben(con, papiere):
+    """{Beleg: ([Wörter zu seinen Papieren], {Nummern}, {Beträge in Hundertstel})} in drei Abfragen: aus allen seinen Buchungen und den
+    gespeicherten Schlüsseln; aus dem jüngsten Extrakt, solange er keine Buchung hat oder als Abrechnung
+    ohne eigene Nummer dasteht (zwei Belege zu einer Order: der Schlüssel steht nur beim ersten). Kontoauszüge nur über ihre Buchungen,
+    nie über ihre Zeilen: darunter sind private."""
+    aus = collections.defaultdict(lambda: ({}, set(), set()))
+    for dok, p, gegen, *betraege in con.execute("""SELECT z.dokument_id, b.papier_id, b.gegen_papier_id, b.netto_ct, b.brutto_ct,
+            b.betrag_fw_netto, b.betrag_fw_brutto FROM beleg_bezug z JOIN buchung b ON b.id = z.buchung_id"""):
+        namen, _, geld = aus[dok]
+        namen.update((papiere[x], True) for x in (p, gegen) if x is not None)
+        geld.update(abs(x) for x in betraege if x is not None)
+    for dok, s in con.execute("""SELECT dokument_id, schluessel FROM beleg_schluessel
+            WHERE schluessel GLOB 'abr:*' OR schluessel GLOB 'order:*' OR schluessel GLOB 'teil:*'"""):
+        aus[dok][1].add(s.split(":", 1)[1].split("~")[0].lower())
+    for dok, nummern, vorgaenge in con.execute("""SELECT d.id, json_extract(x.daten, '$.schluessel'), json_extract(x.daten, '$.vorgaenge')
+            FROM dokument d JOIN extrakt x ON x.id = (SELECT max(id) FROM extrakt WHERE dokument_id = d.id)
+            WHERE d.belegart IS NOT 'kontoauszug' AND (NOT EXISTS (SELECT 1 FROM beleg_bezug z WHERE z.dokument_id = d.id)
+              OR d.belegart = 'wertpapierabrechnung' AND NOT EXISTS (SELECT 1 FROM beleg_schluessel k WHERE k.dokument_id = d.id
+                 AND (k.schluessel GLOB 'abr:*' OR k.schluessel GLOB 'order:*')))"""):
+        namen, nr, geld = aus[dok]
+        n = json.loads(nummern or "{}")
+        nr.update(str(x).lower() for x in (n.get("belegnummer"), n.get("ordernummer"), *(n.get("teilbelege") or [])) if x)
+        for v in json.loads(vorgaenge or "[]"):
+            namen[bewegungen.suchform(" ".join(v[k] for k in ("name", "isin", "wkn") if isinstance(v.get(k), str)))] = True
+            geld.update(_hundertstel(x) for k, x in v.items() if k.startswith(GELESEN))
+    return aus
 
 
 def _gesucht(con, sql, args, worte, arten):
-    """Ids der Belege aus sql, in denen jedes Wort vorkommt: im Dateinamen oder im Namen des Papiers der ersten Buchung, oder dessen
-    Belegart passt. Zur Buchung zählt auch das Gegenpapier: Eine Abspaltung zeigt die Liste beim Papier, von dem sie kommt.
-    arten: je Wort die Belegarten, deren Name in der Oberfläche dazu passt."""
-    je_wort = [(w, set(arten[i].split(",")) if i < len(arten) else set()) for i, w in enumerate(worte)]
-    namen = _papiernamen(con)
-    papiere = {dok: (p, gegen) for dok, p, gegen in con.execute("""SELECT z.dokument_id, b.papier_id, b.gegen_papier_id
-        FROM beleg_bezug z JOIN buchung b ON b.id = z.buchung_id ORDER BY z.id DESC""")}      # rückwärts: die erste Buchung bleibt stehen
-    return [dok for dok, belegart, datei in con.execute(sql.replace("*", "id, belegart, dateiname", 1), args)
-            for form in (bewegungen.suchform(f"{datei} {namen(*papiere.get(dok, ()))}"),) if all(w in form or belegart in passend for w, passend in je_wort)]
+    """Ids der Belege aus sql, auf die jedes Wort passt: Dateiname; Name, ISIN oder WKN eines seiner Papiere (auch das Gegenpapier: eine
+    Abspaltung zeigt die Liste beim Papier, von dem sie kommt); Beleg- oder Ordernummer (ab vier Zeichen, sonst träfe eine
+    kurze Zahl fast überall); Betrag, ohne auf ein Vorzeichen zu achten; Belegart. arten: je Wort die Belegarten, deren Name in der Oberfläche dazu passt."""
+    passend = {w.nr: set(arten[w.nr].split(",")) if w.nr < len(arten) else set() for w in worte}
+    nummer = {w.nr for w in worte if len(w.text) >= 4 and any(z.isdigit() for z in w.text)}
+    angaben, leer = _suchangaben(con, suche.papiere(con)), ({}, set(), set())
+
+    def trifft(w, belegart, form, nummern, geld):
+        return w.text in form or belegart in passend[w.nr] or w.betrag is not None and abs(w.betrag) in geld \
+            or w.nr in nummer and any(w.text in n for n in nummern)
+    aus = []
+    for dok, belegart, datei in con.execute(sql.replace("*", "id, belegart, dateiname", 1), args):
+        namen, nummern, geld = angaben.get(dok, leer)
+        form = " ".join((bewegungen.suchform(datei), *namen))
+        if all(trifft(w, belegart, form, nummern, geld) for w in worte):
+            aus.append(dok)
+    return aus
 
 
 @router.get("/api/dokumente")
@@ -90,7 +123,13 @@ def liste(zustand: str | None = None, jahr: str | None = None, seit: str | None 
 
 
 def suchen(con, zustand, jahr, seit, ab, anzahl_, q=None, art=()):
-    """Ausschnitt der Dokumente, das neueste zuerst, mit der Gesamtzahl (Oberfläche und KI-Zugang)."""
+    """Ausschnitt der Dokumente, das neueste zuerst, mit der Gesamtzahl (Oberfläche und KI-Zugang). q und art nur für die Oberfläche:
+    Ein Treffer verriete einem KI-Programm Beträge und Nummern, die ihm sein Schlüssel vielleicht verbirgt."""
+    with lesestand.abschnitt(con):       # ein Stand für alle Abfragen, auch wenn daneben gebucht wird
+        return _suchen(con, zustand, jahr, seit, ab, anzahl_, q, art)
+
+
+def _suchen(con, zustand, jahr, seit, ab, anzahl_, q, art):
     sql, args = "SELECT * FROM dokument WHERE 1", []
     if zustand:
         sql, args = sql + " AND zustand = ?", args + [zustand]
@@ -99,7 +138,7 @@ def suchen(con, zustand, jahr, seit, ab, anzahl_, q=None, art=()):
     if seit:
         sql, args = sql + " AND eingang >= ?", args + [seit.rstrip("Z")]
     folge = " ORDER BY eingang DESC, id DESC"
-    if worte := bewegungen.suchform(q).split()[:10]:
+    if worte := suche.worte(q):
         ids = _gesucht(con, sql + folge, args, worte, art)
         anzahl, ids = len(ids), ids[ab:ab + anzahl_]
         rows = con.execute(f"SELECT * FROM dokument WHERE id IN ({','.join('?' * len(ids))}){folge}", ids).fetchall()
@@ -183,31 +222,37 @@ def datei(dokument_id: Nummer, request: Request, con=Depends(lesend)):
     return FileResponse(_pfad(request, con, dokument_id), media_type="application/pdf", headers={**SICHER, "Content-Disposition": "inline"})
 
 
-@router.get("/api/dokumente/{dokument_id}/seite/{n}.png")
-def seitenbild(dokument_id: Nummer, n: Nummer, request: Request, con=Depends(lesend)):
+def _seite(dokument_id: Nummer, n: Nummer, request: Request, con=Depends(lesend)):
+    """Pfad der Datei, wenn es die Seite gibt; im Thread, denn die Route selbst darf nicht auf die Datenbank warten."""
     pfad = _pfad(request, con, dokument_id)
     _, e = bx.jungster_extrakt(con, dokument_id)
     seiten = (e or {}).get("seiten")
     if n < 1 or (seiten is not None and n > seiten):
         raise NichtGefunden("Seite nicht gefunden")
+    return pfad
+
+
+@router.get("/api/dokumente/{dokument_id}/seite/{n}.png")
+async def seitenbild(dokument_id: Nummer, n: Nummer, request: Request, pfad=Depends(_seite)):
     with _platz(_bilder, nutzer(request), BILDER_JE_KONTO, BILDER_GESAMT) as frei:
         if not frei:
             r = fehler.antwort(429, "seitenbilder", "Gerade werden zu viele Belegseiten gezeichnet. Versuch es gleich noch einmal.")
             r.headers["Retry-After"] = "2"
             return r
-        return _zeichnen(request, pfad, dokument_id, n)
+        return await abbrechbar(request, nutzer(request).id, _zeichnen, request, pfad, dokument_id, n)
 
 
 def _zeichnen(request, pfad, dokument_id, n):
     for versuch in (1, 2):
         try:
-            return Response(kind.im_kind("seitenbild", pfad.read_bytes, seite=n, dpi=110), media_type="image/png", headers=SICHER)
+            return Response(kind.im_kind("seitenbild", pfad.read_bytes, sha=pfad.stem, seite=n, dpi=110), media_type="image/png", headers=SICHER)
         except (kind.KindFehler, OSError) as e:
             grund, ende = getattr(e, "grund", "start"), getattr(e, "ende", None)
+            an_der_datei = isinstance(e, kind.KindFehler) and kind.an_der_datei(e)
         if grund == "seite":
             raise NichtGefunden("Seite nicht gefunden")
         log.warning("seitenbild nicht gezeichnet dokument=%d seite=%d grund=%s ende=%s versuch=%d", dokument_id, n, grund, ende, versuch)
-        if grund not in ("start", "abbruch") or ende == kind._ABBRUCH:       # an dieser Datei liegt es: ein zweiter Versuch ginge genauso aus
+        if grund not in ("start", "abbruch") or an_der_datei:       # an dieser Datei liegt es: ein zweiter Versuch ginge genauso aus
             break
     if request.headers.get("sec-fetch-dest") == "image":      # ein <img> kann den Grund nicht lesen: ohne Bild zeigt die Seite ihren Ersatz
         return Response(status_code=204, headers=SICHER)
@@ -231,16 +276,19 @@ def leseplatz(konto):
         yield
 
 
-def vorab_gelesen(dokument_id: Nummer, request: Request):
+async def vorab_gelesen(dokument_id: Nummer, request: Request):
     """Vor der Schreibsperre (steht in der Route vor `schreibend`): das Lesen dauert bei einer großen PDF Sekunden. Der Platz gilt bis zum Ende der Anfrage."""
     n = nutzer(request)
     with leseplatz(n.id):
-        con = oeffne(request.app, n)
-        try:
-            gelesen = annahme.datei_lesen(con, dokument_id, belege(n), getattr(request.app.state, "lesen", None))
-        finally:
-            con.close()
-        yield gelesen
+        yield await abbrechbar(request, n.id, _datei_lesen, request.app, n, dokument_id)
+
+
+def _datei_lesen(app, n, dokument_id):
+    con = oeffne(app, n)
+    try:
+        return annahme.datei_lesen(con, dokument_id, belege(n), getattr(app.state, "lesen", None))
+    finally:
+        con.close()
 
 
 @router.post("/api/dokumente/{dokument_id}/neu_lesen")
@@ -302,11 +350,18 @@ async def hochladen(request: Request, trocken: Nummer = 0):
         raise Ungueltig("Feld dateien mit 1 bis 100 Dateien erwartet")
     if len(teile) > MAX_DATEIEN:
         raise Regelverstoss("Höchstens 100 Dateien je Upload.", {"dateien": "höchstens 100"})
-    dateien = [(t.filename, await t.read()) for t in teile]
-    await form.close()
-    vorlagen = await run_in_threadpool(_vorlesen, request.app, n, dateien, getattr(request.app.state, "lesen", None))
-    async with asynccontextmanager(schreibend)(request) as con:
-        return await run_in_threadpool(annahme.uebernehmen, con, vorlagen, belege(n), trocken=bool(trocken))
+    try:                                   # die Dateien bleiben in der Zwischenablage; im Speicher liegt höchstens eine
+        dateien = [(t.filename, functools.partial(_inhalt, t.file)) for t in teile]
+        vorlagen = await abbrechbar(request, n.id, _vorlesen, request.app, n, dateien, getattr(request.app.state, "lesen", None))
+        async with asynccontextmanager(schreibend)(request) as con:
+            return await run_in_threadpool(annahme.uebernehmen, con, vorlagen, belege(n), trocken=bool(trocken))
+    finally:
+        await form.close()
+
+
+def _inhalt(datei) -> bytes:
+    datei.seek(0)
+    return datei.read(annahme.MAX_BYTES + 1)
 
 
 @router.post("/api/buchungen/{buchung_id}/belege")

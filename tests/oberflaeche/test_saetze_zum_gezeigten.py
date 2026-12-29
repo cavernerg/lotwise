@@ -15,7 +15,7 @@ WELT = "ZZ00WELT0001"
 def _geschaetzt(p):
     """Die Zahl im Satz zu geschätzten Kaufpreisen; 0, wenn er fehlt."""
     p.locator(".ub-notizen").wait_for()
-    link = p.locator(".ub-notizen a", has_text="geschätzt")
+    link = p.locator("#zahlenHinweise a", has_text="geschätzt")
     return int(re.search(r"\d+", link.text_content()).group()) if link.count() else 0
 
 
@@ -26,8 +26,8 @@ def test_saetze_zaehlen_nur_das_gezeigte_depot(zwei):  # noqa: F811
     namen = {d["id"]: d["name"] for d in s.ersatz.echt("/api/depots")["depots"]}
     eigen, zweit = namen["eigen"], namen["zweit"]
     p = s.oeffne("#/uebersicht")
-    s.aufklappen("#zahlenHinweise")                                         # ein Depot ohne Vergleich ist ein Hinweis
     bank = p.locator("#n-bank")
+    expect(p.locator("#zahlenHinweise #n-bank")).to_have_count(1)           # ein Depot ohne Vergleich ist ein Hinweis
     expect(bank).to_contain_text(f"Papiere im Depot „{zweit}“ stimmen mit dem Depotauszug der Bank vom 31.03.2026 überein.", use_inner_text=True)
     expect(bank).to_contain_text(f"Das Depot „{eigen}“ ist noch nicht verglichen.")
     alle = _geschaetzt(p)
@@ -58,8 +58,7 @@ def test_geschaetzte_kaufpreise_je_filter_und_zeitraum(seite):
     # der Link führt zu genau diesen Käufen
     isin = max(zahlen, key=zahlen.get)
     p = s.oeffne(f"#/uebersicht?q={isin}")
-    s.aufklappen("#zahlenHinweise")
-    p.locator(".ub-notizen a", has_text="geschätzt").click()
+    p.locator("#zahlenHinweise a", has_text="geschätzt").click()
     expect(p.locator("#seite tbody tr.klick")).to_have_count(zahlen[isin])
     s.sauber()
 
@@ -86,6 +85,8 @@ def test_steuern_auf_beiden_seiten_mit_minus(seite, breite):
     e = next(x for t in s.ersatz.echt("/api/depot")["tranchen"] if t["isin"] == WELT for x in t["ertraege"] if x["brutto"] - x["netto"] > 0.01)
     tag = "{2}.{1}.{0}".format(*e["datum"].split("-"))
     p = s.oeffne("#/papier/" + WELT)
+    if breite < 500:
+        s.aufklappen("#h-pe .k-knopf")
     auf = p.locator("#alleErtraege")
     if auf.count():
         auf.click()

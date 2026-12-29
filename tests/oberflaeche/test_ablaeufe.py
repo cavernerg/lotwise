@@ -360,6 +360,8 @@ def test_handkurs_datum_geprueft_und_wieder_geloescht(seite, breite):
     s = seite(breite)
     p = s.oeffne("#/papier/ZZ00KRAN0005")
     knopf = p.locator("#seite button", has_text="Kurs eintragen")
+    if breite == 390:
+        s.aufklappen("#h-kurs .k-knopf")
     knopf.click()
     p.fill("#formular input[name=kurs]", "13")
     gesendet = []
@@ -833,5 +835,5 @@ def test_abgelehnte_kursabrufe_stehen_beim_stand_der_zahlen(seite):
         route.fulfill(response=antwort, body=json.dumps(d))
     s.page.route("**/api/status", status)
     p = s.oeffne("#/uebersicht")
-    p.locator(".ub-notizen, .ub-titel", has_text="Kursquelle nimmt gerade keine Abrufe an").wait_for()
+    p.locator("#zahlenHinweise, .ub-titel", has_text="Kursquelle nimmt gerade keine Abrufe an").wait_for()
     s.sauber()

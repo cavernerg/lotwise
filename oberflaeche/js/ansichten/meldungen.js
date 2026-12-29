@@ -10,7 +10,7 @@ import { datum, zahlText, zeitpunkt } from '../format.js';
 import { adresse, seitenLink } from '../zustand.js';
 import { selbstAdresse } from '../ui/beleg.js';
 import { T } from '../texte.js';
-import { abschnitt, haken, hinweis, knopf, laedtBaender, leereAnsicht, marke, nachtragen } from '../ui/bausteine.js';
+import { abschnitt, aufklapper, haken, hinweis, kachel, kachelFlaeche, knopf, laedtBaender, leereAnsicht, marke, nachtragen, zeigeStelle } from '../ui/bausteine.js';
 import { fehlerAmKnopf, auswahl, fehlerBand, ladeFehler, option, optionen, textFeld, zahlFeld } from '../ui/felder.js';
 import { schalter } from '../ui/schalter.js';
 import { feldFehler, leerPruefen, warten, zahlPruefen } from '../ui/maske.js';
@@ -52,7 +52,7 @@ function angefangenZurueck(box) {
     if (!x) continue;
     if (x.type === 'checkbox') x.checked = an; else x.value = wert;
     x.dataset.geaendert = '1';
-    if (x.closest('details')) x.closest('details').open = true;
+    zeigeStelle(x);
   }
 }
 
@@ -63,7 +63,7 @@ export const einstellungenTeil = box => teilLaden(box).catch(e => gescheitert(bo
 async function teilLaden(box) {
   const [d, v] = await Promise.all([api('/api/meldungen'), api('/api/meldungen/verlauf?seite=1')]);
   const srv = d.verwalter ? await api('/api/meldungen/server').catch(() => null) : null;
-  const gestoert = d.meldewege.filter(w => w.zustand === 'gestoert' || w.zustand === 'zugang_neu'), verlauf = el('div'), neu = !d.meldewege.length && !d.regeln.length;
+  const gestoert = d.meldewege.filter(w => w.zustand === 'gestoert' || w.zustand === 'zugang_neu'), verlauf = el('div', { class: 'k-rand' }), neu = !d.meldewege.length && !d.regeln.length;
   ersetze(box,
     gestoert.length ? el('div', { class: 'meldungen-band', role: 'alert' }, gestoert.map(w => el('p', null, el('mark', null, M().gestoertBand(w.name)), ' ', M().gestoertRat, ' ', testKnopf(w, 'band-')))) : null,
     d.verwalter && d.liste_unlesbar ? el('div', { class: 'fehlerband liste-unlesbar', role: 'alert' }, haken('fe', M().listeTitel), el('span', null, M().listeUnlesbar)) : null,
@@ -432,10 +432,10 @@ function serverTafel(s) {
     feld.value = feld.defaultValue = r.server.join('\n'); delete feld.dataset.geaendert;
     return M().gespeichert;
   };
-  return el('section', { class: 'abschnitt meld-server', 'aria-labelledby': 'h-server' }, el('h2', { id: 'h-server' }, erkl(M().serverTitel, M().serverHilfe)), satzP(M().serverUnter + '.'),
-    el('details', { class: 'auf', open: s.unlesbar }, el('summary', null, M().serverZeigen(s.server.length)), el('p', { class: 'hilfe' }, M().serverForm), el('label', null, el('span', null, M().serverFeld), feld),
+  return kachel('h-server', M().serverTitel, M().serverHilfe, null, [satzP(M().serverUnter + '.'),
+    aufklapper('server', M().serverZeigen(s.server.length), [el('p', { class: 'hilfe' }, M().serverForm), el('label', null, el('span', null, M().serverFeld), feld),
     s.umgebung.length ? el('p', { class: 'muted klein' }, M().serverUmgebung(s.umgebung.join(', '))) : null,
-    el('div', { class: 'knopfreihe' }, sendeKnopf(T.akt.speichern, T.wartet.speichern, speichern, { disabled: s.unlesbar, worte: e => e.code === 'ungueltig' ? M().serverFalsch : e.code === 'liste_unlesbar' ? M().listeUnlesbar : fehlerText(e) }))));
+    el('div', { class: 'knopfreihe' }, sendeKnopf(T.akt.speichern, T.wartet.speichern, speichern, { disabled: s.unlesbar, worte: e => e.code === 'ungueltig' ? M().serverFalsch : e.code === 'liste_unlesbar' ? M().listeUnlesbar : fehlerText(e) }))], { offen: s.unlesbar })], { klasse: 'meld-server' });
 }
 
 // --- Seite einer Meldung (#/meldung/<id>, Link aus der Nachricht) ---
@@ -443,7 +443,7 @@ export function meldungSeite(box, K, id) {
   const inhalt = el('div', { class: 'es-inhalt' }, laedtBaender());
   ersetze(box, kopf(T.seiten.meldung, ''), inhalt);
   api('/api/meldungen/verlauf/' + encodeURIComponent(id)).then(r => {
-    ersetze(inhalt, el('section', { class: 'abschnitt' }, eintrag(r.meldung, true)), el('p', null, el('a', { href: seitenLink('einstellungen', 'benachrichtigungen') }, M().alleMeldungen)));
+    ersetze(inhalt, kachelFlaeche('section', {}, eintrag(r.meldung, true)), el('p', null, el('a', { href: seitenLink('einstellungen', 'benachrichtigungen') }, M().alleMeldungen)));
     // erneutes Zeichnen zählt nicht noch einmal
     if (!r.meldung.gelesen && STATUS && STATUS.meldungen && STATUS.meldungen.ungelesen) { STATUS.meldungen.ungelesen--; window.dispatchEvent(new Event('lotwise:glocke')); }
   }).catch(e => ersetze(inhalt, e.status === 404 ? abschnitt('h-weg', M().nichtGefunden, null, el('p', null, el('a', { href: seitenLink('einstellungen', 'benachrichtigungen') }, M().alleMeldungen)))

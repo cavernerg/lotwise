@@ -1,5 +1,5 @@
 """Anmelden und Einrichten sehen aus wie die App, ohne deren Stildatei zu laden: dieselben Farbwerte, links der Streifen mit der
-Wortmarke, rechts ein schmales Formular ohne Karte; am Handy die Wortmarke darüber. Alles erfunden."""
+Wortmarke, rechts auf getöntem Grund das Formular in einer Kachel; am Handy die Wortmarke darüber. Alles erfunden."""
 import re
 from pathlib import Path
 
@@ -21,8 +21,39 @@ def _werte(text):
 def test_farben_und_schriften_sind_die_der_app():
     app, hier = (_werte((OBERFLAECHE / f).read_text(encoding="utf-8")) for f in ("app.css", "anmeldung/anmeldung.css"))
     for a, h in zip(app, hier):
-        assert len(h) >= 8
+        assert len(h) >= 8 and {"grund", "fein"} <= set(h)
         assert {k: v for k, v in h.items() if a.get(k) != v} == {}
+    a, h = (dict(re.findall(r"--([a-z0-9-]+):([^;}]+)", (OBERFLAECHE / f).read_text(encoding="utf-8").split("@media print{")[1].split("}")[0]))
+            for f in ("app.css", "anmeldung/anmeldung.css"))
+    assert h["grund"] == "#ffffff" and {k: v for k, v in h.items() if a.get(k) != v} == {}
+
+
+@pytest.mark.parametrize("schema", ["light", "dark"])
+@pytest.mark.parametrize("breite, innen", [(1440, 24), (390, 16), (320, 12)])
+def test_formular_liegt_in_der_kachel_der_app(echter_server, browser, breite, innen, schema):  # noqa: F811
+    """Grund, Fläche, Rand, Radius und Innenabstand wie kachel() in der App; beide Seiten."""
+    basis, app, _ = echter_server
+    css = (OBERFLAECHE / "app.css").read_text(encoding="utf-8")
+    kachel = css.split("\n.kachel{")[1].split("}")[0]
+    radius = re.search(r"border-radius:(\d+px)", kachel)[1]
+    farben = _werte(css)[0 if schema == "light" else 1]
+    rgb = lambda n: "rgb({}, {}, {})".format(*(int(farben[n][i:i + 2], 16) for i in (1, 3, 5)))
+    s = Seite(browser, basis, breite, schema, ersatz=False)
+    p = s.page
+    try:
+        for seite in ("einrichten.html", ""):
+            if not seite:
+                app.state.konten.anlegen("Erika", PW, verwalter=True)
+            p.goto(basis + "/anmeldung/" + seite)
+            expect(p.locator("form:visible")).to_be_visible()
+            ist = p.locator(".tafel").evaluate("""n => { const s = getComputedStyle(n), r = n.getBoundingClientRect();
+                return [getComputedStyle(document.body).backgroundColor, s.backgroundColor, s.borderTopColor, s.borderTopWidth, s.borderTopLeftRadius, s.paddingLeft,
+                        r.left, document.documentElement.clientWidth - r.right] }""")
+            assert ist[:6] == [rgb("grund"), rgb("blatt"), rgb("fein"), "1px", radius, f"{innen}px"]
+            assert (ist[6] == 232 and ist[7] > 36) if breite > 760 else ist[6:] == [16, 16]
+            s.sauber()
+    finally:
+        s.schliessen()
 
 
 @pytest.mark.parametrize("schema", ["light", "dark"])
@@ -80,6 +111,7 @@ def test_was_fehlt_steht_am_feld(echter_server, browser):  # noqa: F811
     try:
         p.goto(basis + "/anmeldung/einrichten.html")
         form = p.locator("#einrichten")
+        expect(form.locator("[name=code]")).to_be_focused()             # das Formular steht schon im HTML; bedienbar ist es erst mit dem Skript
         form.get_by_role("button").click()
         for feld in ("code", "name", "passwort", "wiederholt"):
             _satz(form, feld)

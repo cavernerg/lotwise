@@ -24,7 +24,7 @@ export const T = {
   app: {
     name: 'Lotwise', zurStartseite: 'Lotwise, zur Übersicht', beispiel: 'Beispiel', beispielTitel: 'Musterdepot: alle Papiere, Kurse und Beträge sind erfunden',
     hinzufuegen: 'Hinzufügen', hinzufuegenTitel: 'Beleg hochladen oder von Hand eintragen', kaufWeg: 'Diesen Kauf gibt es nicht mehr.',
-    ansicht: { hell: 'Helle Ansicht', dunkel: 'Dunkle Ansicht' }, folgtGeraet: ', folgt dem Gerät', verbergen: 'Beträge verbergen', zeigen: 'Beträge zeigen', betragZeigen: 'Betrag zeigen', stueckZeigen: 'Stückzahl zeigen', verbergenTitel: 'Beträge verbergen (V)', zeigenTitel: 'Beträge wieder zeigen (V)', navigation: 'Hauptnavigation', nachOben: 'Nach oben', zumInhalt: 'Zum Inhalt',
+    ansicht: { hell: 'Helle Ansicht', dunkel: 'Dunkle Ansicht' }, folgtGeraet: ', folgt dem Gerät', versionDa: v => `Version ${v} verfügbar`, verbergen: 'Beträge verbergen', zeigen: 'Beträge zeigen', betragZeigen: 'Betrag zeigen', stueckZeigen: 'Stückzahl zeigen', verbergenTitel: 'Beträge verbergen (V)', zeigenTitel: 'Beträge wieder zeigen (V)', navigation: 'Hauptnavigation', nachOben: 'Nach oben', zumInhalt: 'Zum Inhalt',
     startFehler: t => `Die Zahlen ließen sich nicht laden. ${t}`, startOffline: 'Keine Verbindung zum Server. Lotwise versucht es von selbst weiter.', laedtDepot: 'Die Zahlen werden geladen …',
     laedtDepotLange: 'Der Server stellt den Depotstand zusammen; bei vielen Käufen dauert das einige Sekunden.', aktualisiert: 'Zahlen wurden aktualisiert.', neueDaten: 'Es gibt einen neuen Stand. Deine Eingaben bleiben, bis du aktualisierst.', aktualisieren: 'Aktualisieren',
     teilFehlt: 'Dieser Teil der Oberfläche ließ sich nicht laden.', teilOffline: 'Diese Seite erscheint, sobald die Verbindung wieder da ist.', seiteNeu: 'Seite neu laden',
@@ -37,8 +37,8 @@ export const T = {
   wartet: { speichern: 'Wird gespeichert …', loeschen: 'Wird gelöscht …', anlegen: 'Wird angelegt …', bestaetigen: 'Wird bestätigt …', zuruecknehmen: 'Wird zurückgenommen …', loesen: 'Wird gelöst …',
     weglassen: 'Wird geschlossen …', ausblenden: 'Wird ausgeblendet …', einblenden: 'Wird eingeblendet …', uebernehmen: 'Wird übernommen …', abmelden: 'Wird abgemeldet …', sperren: 'Wird gesperrt …',
     oeffnen: 'Wird geöffnet …', lesen: 'Wird gelesen …', einlesen: 'Wird eingelesen …', kopieren: 'Wird kopiert …', widerrufen: 'Wird widerrufen …', weiterleiten: 'Wird weitergeleitet …' },
-  seiten: { uebersicht: 'Übersicht', kaeufe: 'Papiere', papier: 'Wertpapier', ertraege: 'Dividenden & Zinsen', belege: N_BELEGE, einstellungen: 'Einstellungen', mehr: 'Mehr', konto: 'Mein Konto', konten: 'Nutzer verwalten', hilfe: 'Hilfe',
-    umsaetze: 'Bankkonto', ki: 'KI-Zugang', meldungen: 'Benachrichtigungen', meldung: 'Benachrichtigung' },
+  seiten: { uebersicht: 'Übersicht', kaeufe: 'Papiere', charts: 'Charts', papier: 'Wertpapier', ertraege: 'Dividenden & Zinsen', belege: N_BELEGE, einstellungen: 'Einstellungen', mehr: 'Mehr', konto: 'Mein Konto', konten: 'Nutzer verwalten', hilfe: 'Hilfe',
+    umsaetze: 'Konten', ki: 'KI-Zugang', meldungen: 'Benachrichtigungen', meldung: 'Benachrichtigung' },
   leiste: { ertraege: 'Dividenden' },   // kurze Namen in der unteren Leiste am Handy
   format: {
     tage: n => n === 1 ? '1 Tag' : n + ' Tage', monate: m => m === 1 ? '1 Monat' : m + ' Monate', jahre: (j, m) => (j === 1 ? '1 Jahr' : j + ' Jahre') + (m ? ' ' + (m === 1 ? '1 Monat' : m + ' Monate') : ''), mio: 'Mio.', tsd: 'Tsd.',
@@ -103,6 +103,8 @@ export const T = {
     nichtsPruefen: 'Nichts zu klären', nichtsPruefenWie: 'Alle Belege sind eingetragen',
     abgelaufenTitel: 'Anmeldung abgelaufen', abgelaufen: 'Deine Anmeldung ist abgelaufen. Deine Eingaben bleiben stehen.',
     gesperrt: 'Ohne Verbindung kannst du nur lesen.', gesperrtAnmelden: 'Melde dich neu an, um etwas zu ändern.',
+    blattTitel: 'Du bist abgemeldet', blatt: 'Hier wartet noch ein Upload, eine Datei oder eine Eingabe.', blattWeg: 'Melde dich in einem neuen Tab an und komm dann hierher zurück.',
+    blattAnmelden: 'In neuem Tab anmelden', blattVerwerfen: 'Verwerfen und zur Anmeldung',
     neuAnmelden: 'Neu anmelden', erneut: 'Erneut versuchen', offlineTitel: 'Keine Verbindung',
     stoerungTitel: 'Nach dem Update',
     stoerung: { neupruefung: k => `${k ? `Konto „${k}“: ` : ''}Die Neuprüfung nach dem Update ist gescheitert. Lotwise versucht es von selbst wieder; bis dahin kommen keine Benachrichtigungen zu Belegen, Fragen, Kursen, Gewinn, Depot und Erträgen.`,
@@ -140,9 +142,10 @@ export const T = {
   // Belege hochladen (ui/ablage.js)
   ablage: { hochladen: 'Belege hochladen', ordner: 'Ganzen Ordner auswählen', ziehen: 'Oder zieh die Dateien hierher.' },
   // Weg zum Beleg und fehlender Beleg (ui/beleg.js)
-  beleg: { kurz: 'Beleg', ansehen: 'Beleg ansehen', anhaengen: 'Beleg anhängen', fehlt: 'Beleg fehlt', keiner: 'kein Beleg',
+  beleg: { kurz: 'Beleg', ansehen: 'Beleg ansehen', anhaengen: 'Beleg anhängen', fehlt: 'Beleg fehlt', keiner: 'kein Beleg', fehlen: n => n === 1 ? '1 Beleg fehlt' : `${n.toLocaleString('de-DE')} Belege fehlen`,
+    fehltVerkauf: 'Beleg zum Verkauf fehlt', fehltUebertrag: 'Beleg zum Übertrag fehlt',
     selbst: 'von selbst gebucht', selbstErkl: 'Lotwise hat das aus dem Kontoauszug gebucht, eine Abrechnung gibt es dazu nicht. Kommt sie noch, ersetzt sie diese Buchung. Der Link führt zur Frage, dort lässt sich die Buchung zurücknehmen.' },
-  dim: { land: 'Land', art: 'Art', anlageklasse: 'Anlageart', branche: 'Branche', waehrung: 'Währung', herkunft: 'Herkunft', jahr: 'Kaufjahr', status: 'Status', beleg: 'Beleg', kurs: 'Kurs', depot: 'Depot', einstand: 'Kaufpreis' },
+  dim: { land: 'Land', art: 'Art', anlageklasse: 'Anlageart', branche: 'Branche', region: 'Region', papier: 'Papier', waehrung: 'Währung', herkunft: 'Herkunft', jahr: 'Kaufjahr', status: 'Status', beleg: 'Beleg', kurs: 'Kurs', depot: 'Depot', einstand: 'Kaufpreis' },
   dimWert: { einstand: { geschaetzt: 'geschätzt', offen: 'fehlt', belegt: 'belegt oder eingetragen' },
     herkunft: { kauf: 'Kauf', einlieferung: 'Ins Depot erhalten', ohne_beleg: 'Kauf ohne Abrechnung', wahldividende: 'Wahldividende', bezug: 'Bezug', abspaltung: 'Abspaltung' },
     status: { bestand: 'Im Bestand', teil: 'Teilweise verkauft', verkauft: 'Verkauft' }, beleg: { ohne: 'Beleg fehlt', mit: 'mit Beleg' }, kurs: { ohne: 'ohne Kurs', mit: 'mit Kurs' },
@@ -155,7 +158,7 @@ export const T = {
     wahldividende: 'Wahldividende', bezug: 'Bezug', abspaltung: 'Abspaltung', split: 'Split', kennungswechsel: 'Umtausch', dividende: 'Dividende', ausschuettung: 'Ausschüttung',
     kupon: 'Zinszahlung', kapitalrueckzahlung: 'Kapitalrückzahlung', bezugsrecht: 'Bezugsrechte', sachdividende: 'Sachdividende', vorabpauschale: 'Vorab-Steuer auf Fonds',
     thesaurierung: 'Wiederanlage im Fonds', gebuehr: 'Gebühr', steuer: 'Steuer' },
-  felder: { kontobuchung: 'Buchung von Hand', mit: 'Anderes Papier', isin: 'Wertpapier', depot_neu: 'Name des Depots', datum: 'Tag', zeit: 'Uhrzeit', ex_tag: 'Ex-Tag', kaufdatum: 'Kaufdatum bei der früheren Bank', datum_von: 'Frühester möglicher Tag', datum_bis: 'Spätester möglicher Tag', stueck: 'Stück', einheit: 'Einheit',
+  felder: { kontobuchung: 'Buchung von Hand', mit: 'Anderes Papier', isin: 'Wertpapier', depot_neu: 'Name des Depots', datum: 'Tag', zeit: 'Uhrzeit', ex_tag: 'Ex-Tag', kaufdatum: 'Kaufdatum bei der früheren Bank', datum_von: 'Frühester möglicher Tag', datum_bis: 'Spätester möglicher Tag', von: 'Beginn des Zeitraums', stueck: 'Stück', einheit: 'Einheit',
     kurs: 'Kurs', kurs_waehrung: 'Kurswährung', devisenkurs: 'Devisenkurs', brutto: 'Betrag vor Abzügen', gebuehren: 'Gebühren', steuern: 'Steuern', netto: 'Endbetrag', einstand_quelle: 'Kaufpreis laut',
     teil: 'Teil der Belege', tag: 'Tag des Kurses', betraege: 'Betrag je Zeile',
     unterart: 'Unterart', verh_z: 'Neue Stücke', verh_n: 'Für alte Stücke', gegen_isin: 'Gegenpapier', gehoert_zu: 'gehört zu', storno_von: 'storniert', beleg_erwartet: 'Beleg kommt noch',
@@ -182,7 +185,7 @@ export const T = {
     // Kopfsatz: w Wert des Teils mit Kaufpreis, a sein Wert zu Beginn (nur im gewählten Zeitraum), n Einzahlung
     satz: (teil, w, a, n, minus) => ['Davon ', teil, ': ', w, '. ', a ? ['Zu Beginn des Zeitraums waren es ', a, ', seitdem hast du '] : minus ? 'Du hast ' : 'Dafür hast du ', minus ? [n, ' mehr entnommen als eingezahlt.'] : ['unterm Strich ', n, ' eingezahlt.']],
     satzNur: `${N_EINZAHLUNG}, Gewinn und Rendite lassen sich erst rechnen, wenn der Kaufpreis eingetragen ist.`,
-    wertFehlt: teile => `Nicht im Wert enthalten: ${teile.map(([s, n]) => `${s} Stück ${n}`).join(', ')}. Dafür fehlen Kurs und Kaufpreis.`,
+    wertFehlt: teile => `Nicht im Wert enthalten: ${teile.map(([s, n]) => `${s} Stück ${n}`).join(', ')}. Dafür fehlen Kurs und Kaufpreis.`, nichtImWert: n => n === 1 ? '1 Papier fehlt im Wert' : `${n.toLocaleString('de-DE')} Papiere fehlen im Wert`,
     anzahl: (n, erloes) => `${n} ohne Kaufpreis${erloes ? ' oder Erlös' : ''}`, fehlt: 'fehlt',
   },
   nachfrage: { titel: 'Datei mit Beträgen öffnen?', folge: 'Beträge sind verborgen, die Datei zeigt sie trotzdem.', zurueck: 'Was einmal zu sehen war, lässt sich nicht zurücknehmen.', ja: 'Datei öffnen' },
@@ -249,7 +252,8 @@ export const T = {
   },
   // Rechnung und ihr Strich (ui/rechnung.js, strich() in rechnen.js). Die Gründe nennen Anzahlen, nie Beträge.
   // Vergleich mit dem Index, überall: Betrag, wer vorn liegt, Index (indexSatz und indexMehr in ui/rahmen.js)
-  index: { mehr: ' mehr', weniger: ' weniger', alsMitDem: ' als mit dem ', gleich: 'Gleich viel', wieMitDem: ' wie mit dem ', index: 'Index' },
+  index: { mehr: ' mehr', weniger: ' weniger', alsMitDem: ' als mit dem ', gleich: 'Gleich viel', wieMitDem: ' wie mit dem ', index: 'Index',
+    zeitraum: zr => `Zeitraum „${zr}“ wählen`, zeitraumErkl: 'Der längste Zeitraum, in dem alle diese Käufe einen Indexkurs haben.' },
   re: {
     belegt: 'Alles belegt.', belegtBis: d => `Belegt bis zum ${d}. Neuere Kontobewegungen kennt Lotwise erst mit dem nächsten Kontoauszug.`,     // nur als Erklärung an der Zahl
     preisFehlt: n => n === 1 ? 'Zu einem Kauf fehlt der Kaufpreis' : `Zu ${n} Käufen fehlt der Kaufpreis`,
@@ -327,7 +331,8 @@ export const T = {
     verlaufOhneEines: (s, n) => `Ohne die ${s} Stück ${n}.`, verlaufOhneViele: n => `Ohne die ${n} Papiere, deren Gewinn noch offen ist.`, gewinnOffen: 'noch offen',
     verlaufAria: `Verlauf von Depotwert und „${N_EINZAHLUNG}“`, keinBestand: 'Im Zeitraum gibt es keinen Bestand.',
     beitragTitel: 'Gewinn je Papier', allePapiere: n => n === 1 ? 'Zum Papier in der Liste' : `Alle ${n} Papiere`, uebrige: n => n === 1 ? 'Übriges Papier' : `Übrige ${n} Papiere`, keineKaeufe: 'Keine Käufe in der Auswahl.',
-    ertragTitel: 'Dividenden und Zinsen je Jahr', alleErtraege: 'Alle Dividenden & Zinsen', aufTitel: 'Aufteilung nach', aufWahl: { land: 'Land', branche: 'Branche', anlageklasse: 'Anlageart' },
+    ertragTitel: 'Dividenden und Zinsen je Jahr', alleErtraege: 'Alle Dividenden & Zinsen', aufTitel: 'Aufteilung nach', aufWahl: { land: 'Land', branche: 'Branche', anlageklasse: 'Anlageart' }, aufNach: was => `Aufteilung nach ${was}`, anteil: 'Anteil',
+    zuletztTitel: 'Zuletzt eingegangen', alleZahlungen: 'Alle Zahlungen', amTag: d => ' am ' + d,
   },
   // Konto ohne einen einzigen Kauf (Übersicht) und dasselbe kurz auf Papiere und Dividenden & Zinsen
   erster: { titel: 'Lade deinen ersten Beleg hoch', text: 'Lotwise liest Abrechnungen, Dividenden, Kontoauszüge und Depotauszüge der Deutschen Bank als PDF. Danach steht hier, was dein Depot wert ist und woher der Gewinn kommt.',
@@ -350,7 +355,7 @@ export const T = {
     vonHandDabei: 'Darin sind Buchungen von Hand, die noch kein Kontoauszug bestätigt.',
     eingezahltVergleich: b => ['Zum Vergleich: Geschätzt aus den Buchungen wären es ', b, '.'],
     gewinnKonto: `Depotwert und Guthaben am Ende, minus beides zu Beginn und minus „${N_EINZAHLUNG}“. Nach Gebühren und Steuern, mit Erträgen, Zinsen und Entgelten. Abgezogen sind nur bereits einbehaltene Steuern. Auf Kursgewinne gehaltener Papiere kann beim Verkauf noch Steuer anfallen. Rendite pro Jahr und Index rechnen nur mit den Papieren, ohne das Guthaben.`,
-    bank: 'Was nur auf den Bankkonten steht: Zinsen, Entgelte und Gewinne oder Verluste mit Fremdwährung. Auch Buchungen, deren Zahlung auf keinem dieser Bankkonten steht, landen hier. Ist die Zahl unerwartet groß, hilft auf der Seite „Bankkonto“ der Vergleich mit den Buchungen.',
+    bank: 'Was nur auf den Bankkonten steht: Zinsen, Entgelte und Gewinne oder Verluste mit Fremdwährung. Auch Buchungen, deren Zahlung auf keinem dieser Bankkonten steht, landen hier. Ist die Zahl unerwartet groß, hilft auf der Seite „Konten“ der Vergleich mit den Buchungen.',
     verlaufKonto: `Die dunkle Linie ist Depotwert und Guthaben an jedem Tag, die graue „${N_EINZAHLUNG}“ bis dahin, laut Kontoauszügen. Die Fläche dazwischen ist der Gewinn bis zu diesem Tag: blau, solange der Wert darüber liegt, rot, wenn er darunter liegt.`,
     gewinn: `Depotwert minus „${N_EINZAHLUNG}“. Nach Gebühren und Steuern, Erträge eingerechnet. Abgezogen sind nur bereits einbehaltene Steuern. Auf Kursgewinne gehaltener Papiere kann beim Verkauf noch Steuer anfallen. Die Rechnung zeigt, woraus er besteht.`,
     ohneFehlende: 'Papiere ohne Kaufpreis oder Erlös zählen nicht mit.',
@@ -402,7 +407,7 @@ export const T = {
     kursEnde: 'Letzter Schlusskurs in Euro, mit dem der Wert gerechnet wird.',
     haltedauer: 'Vom Kauf bis zum letzten Verkauf oder bis heute.',
     gebuehren: 'Gebühren beim Kauf und bei Verkäufen dieses Kaufs. Sie sind im Kaufpreis und in den Erlösen schon abgezogen.',
-    steuern: 'Steuern auf Verkäufe und Erträge dieses Kaufs. Nach Steuern sind sie im Gewinn abgezogen, vor Steuern nicht. Umstellen kannst du das oben mit „vor Steuern“ und „nach Steuern“.',
+    steuern: 'Steuern auf Verkäufe und Erträge dieses Kaufs. Nach Steuern sind sie im Gewinn abgezogen, vor Steuern nicht. Umstellen kannst du das neben der Rechnung mit „Vor Steuern zeigen“.',
     einstand: 'Woher der Kaufpreis stammt: aus der Abrechnung, geschätzt oder von dir eingetragen.',
     // Erträge-Seite
   },
@@ -469,7 +474,10 @@ export const T = {
     kaeufe: n => n === 1 ? 'Dein Kauf' : n ? `Deine ${n} Käufe` : 'Deine Käufe', keineKaeufe: 'Hier gibt es keine Käufe.', imBestandKurz: 'im Bestand', summe: 'Summe',
     splits: 'Splits', splitAm: (d, wort) => `${d}: ${wort}`,
     verkaeufe: 'Verkäufe', tag: 'Tag', stueck: 'Stück', nennwert: 'Nennwert in Euro', vorSteuern: 'Vor Steuern', steuern: 'Steuern', ausgezahlt: 'Ausgezahlt', beleg: 'Beleg', ausKauf: 'aus dem ', ausKaufVom: d => `Kauf vom ${d}`, gebuehren: b => `davon ab ${b} Gebühren`, steuernSatz: b => `Steuern ${b}`,
-    ertraege: 'Ausschüttungen', art: 'Art', nZahlungen: n => n === 1 ? '1 Zahlung' : n + ' Zahlungen',
+    ertraege: 'Ausschüttungen', art: 'Art', dazuSach: b => ['dazu ', b, ' in Papieren'],
+    // Kernzeilen der Kacheln am Handy: höchstens sechs Wörter
+    kernAusgezahlt: 'ausgezahlt', zuletztAm: d => `zuletzt am ${d}`, kernSplit: d => `Split am ${d}`, nochKeinKurs: 'noch kein Kurs', ohneErloes: (ohne, n) => n === 1 ? '1 Verkauf, Erlös fehlt' : ohne === n ? `${n} Verkäufe, Erlös fehlt` : `${ohne} von ${n} Erlösen ${ohne === 1 ? 'fehlt' : 'fehlen'}`,
+    nurAbzuege: 'nichts ausgezahlt, nur Steuern und Gebühren',
   },
   // ════════════════════════════════════════════════════════════
   // ENDE WERTPAPIERE; ab hier: BELEGE (Fragen, Hochladen, Hinzufügen, Vergleich mit der Bank)
@@ -499,6 +507,8 @@ export const T = {
   },
   belege: {
     unter: z => `Automatisch überwachter Ordner zuletzt gelesen ${z}`,
+    beiseite: n => `${n === 1 ? '1 Datei' : `${n.toLocaleString('de-DE')} Dateien`} aus dem überwachten Ordner nicht eingelesen.`, beiseiteWo: 'Was tun?',
+    beiseiteHilfe: 'Lotwise hat sie dort in den Unterordner „abgewiesen“ gelegt. Lade sie hier hoch, dann steht der Grund dabei. Ist der Unterordner leer, verschwindet der Hinweis.',
     ablageHilfe: 'Erkannte Belege trägt Lotwise selbst ein. Was nicht auf den Cent aufgeht, steht hier als Frage.',
     // Ergebnis eines hochgeladenen Depotauszugs (Vergleich mit der Bank)
     verglichen: (d, depot, gut, alle) => `Depotauszug zum ${d}${depot ? ' (' + depot + ')' : ''} verglichen: ${gut === alle ? (alle === 1 ? 'das Papier stimmt.' : `alle ${alle} Papiere stimmen.`) : `${gut} von ${alle} Papieren stimmen.`}`,
@@ -554,7 +564,8 @@ export const T = {
       grundDepot: 'Deine Belege nennen diese Depotnummer, und es gab noch kein Depot.', grundKonto: 'Deine Belege zu diesem Konto nennen nur dieses Depot.', grundPapier: 'Ein Beleg nennt ISIN und Namen. Ist es ein Papier, das du schon hast, führ die beiden zusammen.',
       grundKontozeile: 'Der Kontoauszug nennt Papier, Tag und Betrag, eine Abrechnung gibt es dazu nicht. Kommt sie noch, ersetzt sie diese Buchung.',
       grundSplit: d => `Die Kursquelle nennt Tag und Verhältnis des Splits. Der Bestand in den Depotauszügen davor und danach passt genau dazu, zuletzt am ${d}.` },
-    filter: { alle: 'Alle Zustände', gebucht: 'Eingetragen', pruefung: 'Frage offen', ignoriert: 'Ohne Buchung', fehler: 'Nicht gelesen' }, zustandAria: 'Zustand', suchePlatz: 'Papier oder Datei', sucheAria: 'Belege durchsuchen',
+    filter: { alle: 'Alle Zustände', gebucht: 'Eingetragen', pruefung: 'Frage offen', ignoriert: 'Ohne Buchung', fehler: 'Nicht gelesen' }, zustandAria: 'Zustand', suchePlatz: 'Papier, Datei, Betrag', sucheAria: 'Belege durchsuchen',
+    sucheHilfe: 'Findet Papier (Name, ISIN, WKN), Dateiname, Belegart, Beleg- und Ordernummer und genaue Beträge. Bei mehreren Wörtern muss jedes passen.',
     sp: { beleg: 'Beleg', tag: 'Tag', papier: 'Papier', zustand: 'Zustand', betrag: 'Betrag', aktion: 'Aktionen' }, fassungen: n => `${n} weitere ${n === 1 ? 'Fassung' : 'Fassungen'}`,
     eingelesenAm: z => `Eingelesen ${z}`, hochgeladen: d => `hochgeladen ${d}`, fassungVom: d => `Fassung vom ${d} öffnen`, zuletztEingelesen: 'Zuletzt eingelesen', neuGelesen: 'Der Beleg ist neu gelesen.', neuUnveraendert: 'Neu gelesen, es hat sich nichts geändert.',
     loeschen: 'Löschen …', keineText: 'Kein Beleg passt dazu.', ersteTitel: 'Noch keine Belege', ersteText: 'Hier steht jeder Beleg, sobald du ihn hochgeladen hast.', ersteFragen: 'Hat Lotwise zu einem Beleg eine Frage, steht sie hier.',
@@ -807,7 +818,7 @@ export const T = {
       ausserKraft: n => `. Achtung: ${n === 1 ? 'Eine Buchung daraus ist' : n.toLocaleString('de-DE') + ' Buchungen daraus sind'} zurückgenommen und ${n === 1 ? 'zählt' : 'zählen'} nicht mit.`,
       frage: 'Noch nicht eingetragen, Lotwise fragt nach', ohne: a => 'Nichts zum Eintragen' + (a ? ` (${a})` : ''), verglichen: 'Depotauszug, mit deinem Bestand verglichen',
       wartet: n => n === 1 ? ', 1 Zahlung wartet auf ihren Beleg' : `, ${n.toLocaleString('de-DE')} Zahlungen warten auf ihren Beleg`,
-      grund: { 'kein PDF': 'Die Datei ist beschädigt oder kein echtes PDF.', 'zu groß': 'Die Datei ist zu groß.', 'zu viele Seiten': 'Die Datei hat zu viele Seiten.', 'aktive Inhalte': 'Die Datei enthält aktive Inhalte.',
+      grund: { 'kein PDF': 'Die Datei ist beschädigt oder kein echtes PDF.', 'zu groß': 'Die Datei ist zu groß.', 'zu viele Seiten': 'Die Datei hat zu viele Seiten.', 'aktive Inhalte': 'Die Datei enthält aktive Inhalte.', 'nicht prüfbar': 'Die Datei ließ sich nicht auf aktive Inhalte prüfen. Versuch es noch einmal oder lade sie bei der Bank neu herunter.',
         'verschlüsselt': 'Die Datei ist mit einem Passwort geschützt. Speichere sie ohne Passwort und lade sie noch einmal hoch.' }, abgewiesen: g => g ? `Der Server hat die Datei nicht angenommen: ${g}.` : 'Der Server hat die Datei nicht angenommen.',
       nichtLesbar: 'Die Datei ließ sich nicht öffnen. Liegt sie nur in der Cloud, lade sie zuerst herunter.',
       einzelheiten: 'Einzelheiten anzeigen', gruppe: n => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Datei' : 'Dateien'}`, weitere: n => `${n.toLocaleString('de-DE')} weitere`,
@@ -1003,6 +1014,49 @@ export const T = {
   // ════════════════════════════════════════════════════════════
   // ENDE BELEGE; ab hier: BANKKONTO, DIVIDENDEN, EINSTELLUNGEN, HILFE, KONTO
   // ════════════════════════════════════════════════════════════
+  // Seite „Charts“. depot und vergleich gehören je einem Reiter; Fertiges von anderen Seiten (T.ueb, T.kaeufe, T.index) steht hier nicht noch einmal.
+  charts: {
+    reiter: { name: 'Ansichten der Charts', depot: 'Depot', vergleich: 'Vergleich' }, vergleichMit: 'Vergleich mit dem ',
+    immerEcht: 'Die Charts rechnen immer nach Steuern und mit Erträgen.',
+    // Verweise von anderen Seiten hierher; am Handy gibt es sie nicht
+    verweis: { vergleich: 'Im Vergleich ansehen', verlauf: 'Verlauf ansehen', jahre: 'Jahr für Jahr' },
+    schmal: { titel: 'Zu wenig Platz für Charts', satz: 'Diese Seite braucht einen größeren Bildschirm.', knopf: 'Zur Übersicht' },
+    depot: {
+      index: { titel: 'Gewinn gegen den Index', dein: 'Dein Gewinn', unterschied: 'Unterschied', tag: 'Tag',
+        erkl: 'Dein Gewinn bis zu jedem Tag und daneben, was dasselbe Geld an denselben Tagen im Index gebracht hätte. Beide Linien zählen nur Käufe mit Indexkurs.',
+        ohnePapier: b => ['Steuern und Entgelte ohne Papier (', b, ') fehlen hier; der Gewinn auf der Übersicht enthält sie.'],
+        ohneKurs: n => `Ohne Kurs, darum zum Kaufpreis gerechnet: ${n}.` },
+      jahre: { titel: 'Jahr für Jahr', dein: 'Dein Depot', tabelle: 'Jahresrechnung', abKurse: 'Kurse gibt es ab 2015.', fehlt: 'Der Wert dieser Käufe steht für sich.', spanne: (a, b) => `${a} bis ${b}`,
+        ohneIndex: (jahre, n) => `Ohne Indexbalken: ${jahre}. ${n === 1 ? 'Zu 1 Kauf fehlt der Indexkurs.' : n ? `Zu ${n.toLocaleString('de-DE')} Käufen fehlt der Indexkurs.` : 'Zu einigen Käufen fehlt der Indexkurs.'}`, balken: 'Rendite je Kalenderjahr',
+        erkl: 'Die Rendite je Kalenderjahr. Sie berücksichtigt, wann wie viel Geld floss, beim Index genauso. Darum weicht sie von der Jahreszahl des Index in der Zeitung ab und auch von „Rendite gesamt“, sobald du im Jahr gekauft oder verkauft hast.',
+        durchschnitt: (n, r, i) => `${n === 1 ? 'Ein volles Jahr' : `Durchschnitt aus ${n} vollen Jahren`}: ${r} im Jahr${i ? `, Index ${i}` : ''}`,
+        // Schlüssel wie die Felder von jahresRechnung() in rechnen.js
+        kopf: { jahr: 'Jahr', anfang: 'Am Anfang', netto: 'Neu investiert', kurse: 'Kurse und Verkäufe', ertraege: 'Dividenden und Zinsen', kosten: 'Gebühren und Steuern', weiteres: 'Weiteres', ende: 'Am Ende', ohnePreis: 'Ohne Kaufpreis' },
+        kopfErkl: { netto: 'Deine Käufe in diesem Jahr minus alles, was aus Verkäufen, Dividenden und Zinsen zurückkam. Eine ausgezahlte Dividende zählt darum hier als Abzug und unter „Dividenden und Zinsen“ als Gewinn.',
+          kurse: 'Was die Papiere durch ihre Kurse gewonnen oder verloren haben, auch die im Jahr verkauften.', weiteres: 'Abspaltungen, Sachausschüttungen und Kapitalrückzahlungen.',
+          ohnePreis: 'Wert der Papiere, deren Kaufpreis fehlt. Die Rechnung davor enthält sie nicht; beides zusammen ist der Depotwert.' } },
+      rueckgang: { titel: 'Rückgang vom Höchststand', erkl: 'Ohne Käufe und Verkäufe gerechnet, wie in deinen Benachrichtigungen. Ein Verkauf sieht darum nicht aus wie ein Rückgang. Der Höchststand zählt immer seit dem ersten Kauf. Er folgt der Depotwahl und dem Zeitraum, nicht den Filtern nach Land oder Branche.',
+        keiner: 'Im Zeitraum gab es keinen Rückgang.', tabelle: 'Rückgang jetzt und am tiefsten', jahr: 'Jahr', groesster: 'Größter Rückgang', am: 'Am', zeile: 'Zeitpunkt',
+        leer: 'Ohne Kurse lässt sich kein Rückgang zeigen.', laden: 'Der Rückgang ließ sich nicht laden.', frage: 'Offene Fragen können diese Zahl ändern.', frageWeg: 'Fragen klären',
+        kopf: { prozent: 'Rückgang', hoch: 'Höchststand davor', aufgeholt: 'Wieder aufgeholt' }, jetzt: d => `Jetzt, ${d}`, tiefster: d => `Am tiefsten, ${d}`, aufHoch: 'Auf dem Höchststand', nochNicht: 'noch nicht',
+        nach: monate => monate === 1 ? 'nach 1 Monat' : `nach ${monate} Monaten` },
+      anteil: { titel: 'Anteil je Papier', erkl: 'Anteil am Depotwert am Ende des Zeitraums. Papiere ohne Kaufpreis zählen mit, Guthaben auf Bankkonten nicht.', fuenf: p => `Die fünf größten zusammen: ${p}`, kursFehlt: 'Kurs fehlt, zum Kaufpreis', uebrige: n => n === 1 ? 'Übriges Papier' : `Übrige ${n} Papiere` },
+    },
+    vergleich: {
+      rendite: { titel: 'Rendite gesamt', kachel: 'Rendite gesamt im Verlauf', erkl: 'Gewinn geteilt durch alles, was du bis zu diesem Tag dafür bezahlt hast; kaufst du nach, verteilt er sich auf mehr Geld, und die Linie knickt, ohne dass du etwas verloren hast.' },
+      gewinn: { titel: 'Gewinn', kachel: 'Gewinn im Verlauf', erkl: 'Wert am jeweiligen Tag und alles, was du bis dahin aus Verkäufen, Dividenden und Zinsen bekommen hast, minus Kaufpreis mit Gebühren. Bei gewähltem Zeitraum zählt der Wert zu Beginn statt des Kaufpreises.' },
+      linien: 'Linien', je: { papier: 'Je Papier', kauf: 'Je Kauf', land: 'Je Land', branche: 'Je Branche', region: 'Je Region' }, jeErkl: 'Es gilt, was heute beim Papier steht, auch für die Zeit davor.',
+      mass: 'Prozent oder Euro', prozent: 'Prozent', euro: 'Euro',
+      liste: 'Linien im Bild', alles: 'Alles zusammen', stand: (n, von) => `${n.toLocaleString('de-DE')} von ${von.toLocaleString('de-DE')} Linien`, alle: 'Alle zeigen',
+      groesste: (n, von) => `${n} von ${von.toLocaleString('de-DE')} Linien, die größten`, grenze: n => `Mehr als ${n} Linien gehen nicht. Nimm zuerst eine weg.`, keine: 'Wähle eine Linie aus der Liste.',
+      kopf: { linie: 'Linie', index: 'Index' }, verkauft: d => `verkauft am ${d}`, indexWie: (idx, linie) => `${idx}, gleiches Geld wie ${linie}`,
+      imBild: 'Im Bild', bild: (mass, n) => `${mass}, ${n === 1 ? '1 Linie' : `${n} Linien`}`, zeigen: name => `${name} im Bild zeigen`, groessteZeigen: n => `Die ${n} größten zeigen`, linienZeigen: n => `${n} Linien zeigen`, keineZeigen: 'Keine',
+      anheften: 'Anheften', loesen: 'Lösen', anheftenAria: name => `${name} anheften`, loesenAria: name => `${name} lösen`, heftErkl: 'Angeheftete Linien bleiben kräftig und mit Namen im Bild, auch wenn du eine andere wählst. Es gehen höchstens vier.', heftVoll: 'Vier Linien sind schon angeheftet.',
+      nullPreis: 'Kaufpreis null, darum keine Rendite', ohneBestand: 'Im Zeitraum kein Bestand, darum keine Linie', unmoeglich: 'Zu diesen Käufen gibt es keine Linie.', summe: 'Summe aller Linien',
+      indexFehlt: n => n === 1 ? 'Ohne Indexlinie: Zu 1 Kauf fehlt der Indexkurs.' : `Ohne Indexlinie: Zu ${n.toLocaleString('de-DE')} Käufen fehlt der Indexkurs.`,
+      flach: namen => namen.length === 1 ? `${namen[0]} drückt die übrigen Linien flach.` : `${namen.length} Linien drücken die übrigen flach.`, wegnehmen: n => n === 1 ? 'Linie wegnehmen' : 'Linien wegnehmen',
+    },
+  },
   ertr: {
     unter: (n, zr) => `${n === 1 ? '1 Zahlung' : n.toLocaleString('de-DE') + ' Zahlungen'}, ${zr}`, ausgezahlt: 'ausgezahlt', zahlungen: 'Zahlungen',
     // die Rechnung: vor Steuern − Steuern − Spesen = ausgezahlt
@@ -1023,6 +1077,7 @@ export const T = {
       ausgezahlt: 'Was nach Steuern und Spesen auf dem Konto ankam, auch aus Käufen, deren Kaufpreis fehlt. In der Übersicht zählen diese nicht im Gewinn; dort steht ihr Betrag dabei. Kapitalrückzahlungen haben dort eine eigene Zeile.',
       sach: 'Aktien statt Dividende oder aus einer Abspaltung, mit ihrem Wert am Tag der Einbuchung.', jahr: 'Was in jedem Kalenderjahr ausgezahlt wurde (blau) und was davor abging (schraffiert).',
       papier: 'Was je Papier im Zeitraum ausgezahlt wurde, nach Steuern und Spesen.', zuletzt: 'Die jüngsten Zahlungen zuerst, dazu Steuern ohne Auszahlung und Papiere statt Geld.',
+      meisten: 'Dieses Papier hat am meisten ausgezahlt.',
     },
   },
   einst: {
@@ -1031,9 +1086,17 @@ export const T = {
     reiterSatz: { depots: 'Namen und Nummern deiner Depots', papiere: 'Namen deiner Papiere und woher ihre Kurse kommen', berechnung: 'Verkaufsreihenfolge, Steuern und Vergleichsindex',
       benachrichtigungen: 'Wann und wohin Lotwise dir schreibt', daten: 'Sichern, weitergeben und einlesen', mcp: 'KI-Zugang: welche KI-Programme mit deinem Depot arbeiten dürfen', darstellung: 'Farben und verborgene Beträge', ueber: 'Stand der Daten, Version und Lizenz' },
     alleBereiche: 'Alle Einstellungen', gespeichert: 'Gespeichert.',
-    ueber: 'Version und Lizenz', ueberText: v => `Version ${v}. Freie Software unter der GNU AGPL 3.0, ohne Gewähr. Keine Anlage- oder Steuerberatung.`, lizenz: 'Lizenz lesen', quellcode: 'Quellcode',
+    ueber: 'Version und Lizenz', ueberText: v => (v ? `Version ${v}. ` : '') + 'Freie Software unter der GNU AGPL 3.0, ohne Gewähr. Keine Anlage- oder Steuerberatung.', lizenz: 'Lizenz lesen', quellcode: 'Quellcode',
+    leseschutz: { teilweise: 'Belege liest Lotwise hier mit weniger Schutz als üblich. Der Grund steht im Log des Servers.',
+      fehlt: 'Belege liest Lotwise hier ohne Abschottung vom Server. Der Grund steht im Log des Servers.' },
+    version: {
+      titel: 'Neue Versionen', hier: 'Installiert', neu: 'Verfügbar', neuerungen: 'Neuerungen ansehen', ausblenden: 'Für diese Version nicht mehr anzeigen', ausgeblendet: v => `Der Hinweis auf Version ${v} ist ausgeblendet.`,
+      aktualisieren: 'Im Ordner mit compose.yml nacheinander ausführen:', befehle: ['docker compose pull', 'docker compose up -d'], anleitung: 'Anleitung zum Aktualisieren', betreiber: 'Die neue Version richtet ein, wer Lotwise für dich betreibt.',
+      schalter: 'Nach neuen Versionen sehen', hinaus: 'Lotwise fragt einmal am Tag anonym bei GitHub (ghcr.io) nach. GitHub sieht dabei die Internetadresse deines Servers, sonst nichts über dich, dein Depot oder deine Version.',
+      fest: 'Mit LOTWISE_VERSIONSPRUEFUNG=aus auf dem Server abgeschaltet.', an: 'Lotwise sieht wieder nach neuen Versionen.', aus: 'Lotwise sieht nicht mehr nach neuen Versionen.', zuletzt: t => `Zuletzt nachgesehen: ${t}`,
+    },
     steuer: 'Vor oder nach Steuern', nachSteuern: 'Nach Steuern', vorSteuern: 'Vor Steuern', ertraegeMit: 'Dividenden und Zinsen mitrechnen',
-    steuerText: 'Gilt für die Seiten der Wertpapiere, bis du Lotwise neu öffnest. Die Übersicht rechnet immer nach Steuern.',
+    steuerText: 'Gilt unter „Papiere“ und auf der Seite jedes Papiers, bis du Lotwise neu öffnest. Die Übersicht rechnet immer nach Steuern.',
     folge: 'Welche Stücke gelten als zuerst verkauft?', folgeUnter: 'Ändert nur, wie sich der Gewinn auf einzelne Käufe verteilt. Der Gewinn je Papier bleibt gleich.',
     folgeName: { fifo: 'FIFO', lifo: 'LIFO', anteilig: 'Anteilig' }, folgeKurz: { fifo: 'FIFO', lifo: 'LIFO', anteilig: 'anteilig auf alle Käufe' },
     folgeWahl: { fifo: 'Die ältesten', lifo: 'Die neuesten', anteilig: 'Von jedem Kauf ein Teil' },
@@ -1068,7 +1131,8 @@ export const T = {
     stufe: { passt: 'genau gleich', umtausch: 'gleich, beim damaligen Papier vor dem Umtausch', verbraucht: 'genau gleich, gehört aber schon zu einer früheren Zeile', aehnlich: 'ähnlich', anderes_depot: 'in einem anderen Depot', storniert: 'storniert', andere_art: 'andere Art', locker: 'entfernt ähnlich (anderes Papier oder bis 40 Tage)', gleich: 'gleiche Zeile' },
     papiereBestaetigen: l => `Diese Papiere kennt Lotwise noch nicht; mit dem Einlesen werden sie angelegt: ${l}.`,
     zip: { dateien: 'Dateien', neu: 'neu', vorhanden: 'schon vorhanden', anhaengen: 'fehlende Dateien vorhandener Belege', einlesen: 'Belege einlesen',
-      wie: 'Jede Datei läuft wie ein Upload.', hilfe: 'Erkannte Belege trägt Lotwise selbst ein, zum Rest stellt es Fragen.', fertig: n => `${n} Dateien eingelesen.` },
+      wie: 'Jede Datei läuft wie ein Upload.', hilfe: 'Erkannte Belege trägt Lotwise selbst ein, zum Rest stellt es Fragen.', fertig: n => `${n} Dateien eingelesen.`,
+      fehlt: n => n === 1 ? 'Bei 1 Beleg fehlt die Datei weiterhin.' : `Bei ${n.toLocaleString('de-DE')} Belegen fehlt die Datei weiterhin.` },
     zuo: { titel: 'Depots und ihre Nummern', bankkonten: 'Bankkonten verwalten', unter: 'Welche Nummern auf deinen Belegen zu welchem Depot gehören. Das erste Depot legt Lotwise mit deinen Belegen selbst an. Steht auf einem Beleg eine weitere Depotnummer, die Lotwise noch nicht kennt, fragt es dich.', keine: 'Die Nummern erscheinen hier mit dem ersten Beleg.',
       art: 'Art', steht: 'Steht auf', stehtAuf: { depot: 'Abrechnungen und Depotauszügen', konto: 'Kontoauszügen', papier: 'Belegen' },
       arten: { depot: 'Depot', konto: 'Bankkonto', papier: 'Papier' }, ignoriert: 'wird nicht verwendet', ohneDepot: 'Gehört zu keinem Depot',
@@ -1123,7 +1187,7 @@ export const T = {
     striche: { belegt: 'Doppelstrich: Zu jeder Zeile gibt es einen Beleg, und die Rechnung geht auf. Unter dem Depotwert gilt das bis zum letzten Kontoauszug; den Tag nennt die Zahl, wenn du darüberfährst oder sie antippst.', einfach: 'Einfacher Strich: Die Summe stützt sich auf eine Angabe von dir oder zählt nur einen Teil. Den Grund liest du, wenn du über die Zahl fährst oder sie antippst.', offen: 'Gestrichelt: Es fehlt etwas, oder ein Wert ist geschätzt. Darunter steht der Grund mit dem Weg, ihn zu klären.' },
     zeile: { kaufpreis: 'Kaufpreis', wert: 'Wert heute', dividenden: 'Dividenden', gewinn: 'Gewinn', maerz: 'Dividende im März', juni: 'Dividende im Juni', zusammen: 'Zusammen', steuern: 'Steuern' }, fehlt: 'fehlt',
     gepunktet: 'Gepunktete Wörter erklären sich, wenn du mit der Maus darüberfährst oder sie antippst.',
-    hinweise: 'Auf der Übersicht stehen Gewinn und Rendite gleich unter dem Depotwert, die Rechnung dazu folgt darunter. Ist ein Kaufpreis geschätzt, ein Kurs alt oder ein Depot noch nicht mit der Bank verglichen, steht dort „Hinweise zu den Zahlen“ zum Aufklappen.',
+    hinweise: 'Auf der Übersicht stehen Gewinn und Rendite gleich unter dem Depotwert, darunter der Verlauf und die Rechnung dazu. Ist ein Kaufpreis geschätzt, ein Kurs alt oder ein Depot noch nicht mit der Bank verglichen, steht es unter „Hinweise zu den Zahlen“. Am Handy sind viele Kacheln zuerst zu: Wähle die Überschrift, um eine zu öffnen.',
     schritte: {
       hochladen: { titel: 'Belege hochladen', text: 'Lade im Onlinebanking alle PDFs aus deinem Postfach herunter: Abrechnungen, Dividenden, Kontoauszüge, Depotauszüge. Du kannst alle auf einmal ablegen, auch als ZIP; doppelte erkennt Lotwise.', link: 'Zu den Belegen' },
       fragen: { titel: 'Fragen beantworten', text: 'Was auf einem Beleg nicht eindeutig ist, fragt Lotwise nach, meist mit einem fertigen Vorschlag. Bis dahin rechnet es damit nicht.', link: 'Fragen ansehen' },
@@ -1131,6 +1195,7 @@ export const T = {
     },
     wo: 'Was wo steht',
     punkte: { uebersicht: 'Wert, Gewinn und Verlauf deines Depots auf einen Blick.', kaeufe: 'Jedes Papier mit Wert und Gewinn; aufgeklappt jeder einzelne Kauf, auf seiner Seite auch Verkäufe und Kurs.',
+      charts: 'Dein Gewinn gegen den Index, jedes Jahr für sich, der Rückgang vom Höchststand und deine Papiere im Vergleich. Dafür brauchst du einen größeren Bildschirm.',
       ertraege: 'Dividenden, Ausschüttungen und Zinsen, je Jahr und je Papier.', belege: 'Belege hochladen, Fragen beantworten, alle Belege wiederfinden und die Stückzahlen mit dem Depotauszug deiner Bank vergleichen.',
       umsaetze: 'Was auf deinen Bankkonten ein- und ausging: je Monat und jede einzelne Zeile. Hier stehen auch die Namen der Bankkonten, deine Regeln und was du von Hand eingetragen hast.',
       einstellungen: 'Depots, Papiere und Kurse, Berechnung, Benachrichtigungen, deine Daten zum Mitnehmen und die Darstellung.' },
@@ -1145,13 +1210,13 @@ export const T = {
       ['Kann ich mich auf ein KI-Programm verlassen?', 'Es kann sich irren. Prüfe wichtige Zahlen selbst; Anlageberatung ist das nicht.'],
       ['Warum warnt Lotwise ohne https?', 'Ohne https gehen der Zugangsschlüssel und alle Antworten lesbar durch dein Netz. Wer mitliest, kann den Schlüssel selbst benutzen. Unbedenklich ist es nur, wenn das KI-Programm auf demselben Rechner läuft wie Lotwise.']],
     tastenTitel: 'Tasten am Rechner', tastenText: 'Sie gelten, solange du nicht in ein Feld schreibst.',
-    tasten: [['1 bis 6', 'zu den Seiten der Leiste, von oben nach unten'], ['/', 'in die Suche'], ['V', 'Beträge verbergen oder zeigen'], ['N', 'Hinzufügen']],
+    tasten: [['1 bis 7', 'zu den Seiten der Leiste, von oben nach unten'], ['/', 'in die Suche'], ['V', 'Beträge verbergen oder zeigen'], ['N', 'Hinzufügen']],
     quelleTitel: 'Quellcode und Lizenz',
     quellcode: 'Quellcode und Anleitungen dieser Installation',
   },
   konto: {
     menue: 'Dein Konto, Benachrichtigungen und Abmelden', angemeldetAls: n => `Mein Konto, angemeldet als ${n}`, musterName: 'Erika', anmeldungTitel: 'Anmeldung', verwalten: 'Verwalten', angelegt: 'Angelegt', zuletzt: 'Zuletzt angemeldet', anmeldung: 'Anmeldung mit', passwort: 'Passwort', sso: 'SSO', verwalter: 'Verwalter', nutzer: 'Nutzer',
-    pwAendern: 'Passwort ändern', pwSetzenEigen: 'Passwort festlegen', abmelden: 'Abmelden', weiter: 'Weiter', pwBestaetigen: 'Dein Passwort zur Bestätigung',
+    pwAendern: 'Passwort ändern', pwSetzenEigen: 'Passwort festlegen', abmelden: 'Abmelden', abmeldenOffen: 'Der Server hat das Abmelden nicht bestätigt. Du bist vielleicht noch angemeldet.', weiter: 'Weiter', pwBestaetigen: 'Dein Passwort zur Bestätigung',
     verbindenText: n => [`Du wirst zu ${n} weitergeleitet und meldest dich dort an.`, 'Danach kannst du dich auch so bei Lotwise anmelden.', 'Alle anderen Geräte werden dabei abgemeldet.'],
     weiterZu: n => `Weiter zu ${n}`, pwFehlt: 'Gib dein Passwort ein.',
     loesenTitel: 'Verknüpfung mit SSO lösen?', loesenText: 'Die Anmeldung über diesen Anbieter geht dann nicht mehr; andere Geräte, die so angemeldet sind, werden abgemeldet.', loesenZurueck: 'Du kannst SSO später neu verknüpfen.', loesenBleibt: 'Dein Zugang und alle Daten bleiben.',
@@ -1190,6 +1255,8 @@ export const T = {
     rolleGeaendert: 'Rolle geändert.', pwSetzen: 'Passwort zurücksetzen', pwSetzenHilfe: n => `Mindestens ${n} Zeichen. Gib das neue Passwort persönlich weiter.`, pwGesetzt: 'Passwort gesetzt.',
     einladung: 'Einladung', einladungTitel: 'Einladung weitergeben', einladungText: t => `Wer den Link öffnet und sich mit SSO anmeldet, bekommt diesen Zugang. Gilt ${t} Tage, einmal.`, einladungLink: 'Link', kopieren: 'Link kopieren', kopiert: 'Link kopiert.',
     loeschen: 'Löschen', loeschTitel: 'Nutzer löschen?', loeschKnopf: 'Nutzer löschen', loeschText: 'Der Zugang und das ganze Depot mit allen Belegen sind dann weg.', geloescht: 'Nutzer gelöscht.',
+    proxyTitel: 'Proxy ist nicht eingetragen', proxyFehlt: 'Lotwise kennt deinen Proxy nicht und hält alle Besucher für einen.',
+    proxyRat: 'Rät jemand Passwörter, müssen bei der Anmeldung auch andere warten. Trage in der Datei .env die Adresse des Proxys als LOTWISE_PROXY ein und starte Lotwise neu.',
     lokalTitel: 'Anmeldung mit Passwort', lokalSchalter: 'Anmeldung mit Passwort erlauben',
     lokalErst: 'Abschalten geht erst, wenn ein Verwalter mit SSO verknüpft ist.', lokalDann: 'Abgeschaltet geht die Anmeldung nur noch über SSO.',
     lokalAn: 'Anmeldung mit Passwort ist an.', lokalAus: 'Anmeldung mit Passwort ist aus.', nurVerwalterTitel: 'Nur für Verwalter', nurVerwalter: 'Nutzer verwalten darf nur ein Verwalter.',
@@ -1411,14 +1478,15 @@ export const T = {
     zuletzt: (k, z) => `Zuletzt ${k} am ${z}`, verzoegert: v => `${v} Minuten verzögert`,
     verzoegertHilfe: 'Letzter Handel an diesem Börsenplatz. Der Kurs kommt verspätet und zählt nur für deine Kursregeln; Wert, Gewinn und Rendite rechnen mit dem Schlusskurs.', ohneGewaehr: n => `Quelle: ${n}, ohne Gewähr.`,
   },
-  // Seite „Kontobewegungen“: Kontobewegungen aller Bankkonten (ansichten/umsaetze.js)
+  // Seite „Konten“: Kontobewegungen aller Bankkonten (ansichten/umsaetze.js)
   umsaetze: {
     unter: n => n === 1 ? '1 Kontobewegung' : `${n.toLocaleString('de-DE')} Kontobewegungen`, kontoWahl: 'Bankkonto', alleKonten: 'Alle Bankkonten',
     kontenDepots: 'Zu deinen Depots', weitereKonten: 'Weitere', alleWeiteren: 'Alle weiteren Bankkonten', alleVon: d => `Alle Bankkonten von ${d}`,
     kontoName: (nr, w, name) => name && name === nr ? `${name} (${w})` : name ? `${name} (${nr} ${w || ''})`.replace(' )', ')') : `Bankkonto ${nr}${w ? ' ' + w : ''}`,
     kontoKurz: (nr, w) => `${nr.startsWith('…') ? 'Konto ' : ''}${nr}${w ? ' ' + w : ''}`,
     vonHandEintragen: 'Von Hand eintragen', vonHand: 'von Hand, ohne Kontoauszug', auchVonHand: 'von Hand eingetragen',
-    suche: 'Suchen in Vorgang und Text …', sucheKurz: 'Suchen …', sucheAria: 'Kontobewegungen durchsuchen', zeitraum: 'Zeitraum', zr: { alle: 'Alles', jahr: 'Dieses Jahr', zwoelf: '12 Monate' },
+    suche: 'Suchen: Papier, Betrag, Tag …', sucheKurz: 'Suchen …', sucheAria: 'Kontobewegungen durchsuchen',
+    sucheHilfe: 'Findet Text der Bank, Notiz, Papier (Name, ISIN, WKN) und Dateiname der Abrechnung. Auch genaue Beträge und Tage wie 03.11.2025, 3.11., 11.2025 oder 2025. Bei mehreren Wörtern muss jedes passen.', zeitraum: 'Zeitraum', zr: { alle: 'Alles', jahr: 'Dieses Jahr', zwoelf: '12 Monate' },
     von: 'von', bis: 'bis', betragVon: 'Betrag ab', betragBis: 'Betrag bis', betragHilfe: 'Betrag ohne Vorzeichen', betragFalsch: 'Trag einen Betrag wie 12,50 ein.', richtung: 'Richtung',
     richtungen: { alle: 'Alle', ein: 'Eingänge', aus: 'Ausgänge' }, artWahl: 'Art', alleArten: 'Alle Arten', zustandWahl: 'Zustand', alleZustaende: 'Alle Kontobewegungen',
     zustaende: { vorschlag: 'Art noch nicht bestätigt', ohne_buchung: 'Zahlung ohne passende Buchung' },
@@ -1434,9 +1502,9 @@ export const T = {
     art: { einzahlung: 'Einzahlung', auszahlung: 'Auszahlung', umbuchung: 'Zwischen eigenen Konten', umbuchung_depot: 'Zwischen eigenen Depots', wertpapier: 'Wertpapier',
       ertrag: 'Ertrag', steuer: 'Steuer', gebuehr: 'Gebühr', zins: 'Zinsen und Entgelte', sonstiges: 'Andere Zahlung' },
     sp: { tag: 'Tag', text: 'Text', betrag: 'Betrag', saldo: 'Kontostand danach' }, danach: b => `danach ${b}`,
-    valuta: d => `Wert ${d}`, textVerborgen: 'Text verborgen', vorgangAllgemein: 'Kontobewegung', notizVerborgen: 'Notiz verborgen', weniger: 'Weniger zeigen', gegenpartei: g => `Gegenpartei: ${g}`,
+    valuta: d => `Wert ${d}`, textVerborgen: 'Text verborgen', vorgangAllgemein: 'Kontobewegung', notizVerborgen: 'Notiz verborgen', gegenpartei: g => `Gegenpartei: ${g}`,
     zustand: { buchung: 'mit Buchung', frage: 'Frage offen', ohne_buchung: 'ohne Buchung' }, kaufVom: d => `Kauf vom ${d}`, fundstellen: n => `steht in ${n} Auszügen`,
-    beleg: 'Stelle im Auszug', belegAria: d => `Stelle im Auszug zur Kontobewegung vom ${d}`, schliessen: 'Schließen',
+    beleg: 'Stelle im Auszug', belegAria: d => `Stelle im Auszug zur Kontobewegung vom ${d}`, zeileVom: d => `Kontobewegung vom ${d}`, schliessen: 'Schließen',
     ersteZeilen: (n, m) => `Die ersten ${n.toLocaleString('de-DE')} von ${m.toLocaleString('de-DE')} Kontobewegungen.`,
     zeilen: n => n === 1 ? '1 Kontobewegung' : `${n.toLocaleString('de-DE')} Kontobewegungen`, eingaenge: 'Eingänge', ausgaenge: 'Ausgänge', summe: 'Summe',
     csvHinweis: 'Die Datei enthält alle gefilterten Kontobewegungen, auch Verwendungszwecke und Gegenparteien privater Zahlungen. Wer sie herunterlädt, trägt sie aus dem geschützten Server heraus.',
@@ -1512,7 +1580,7 @@ export const T = {
     stand: { zaehlt: 'zählt, ohne Kontoauszug', bestaetigt: 'vom Kontoauszug bestätigt', frage: 'Frage offen', weg: 'zurückgenommen' },
     vereinenTitel: 'Beide Bankkonten zusammenlegen?', vereinenWas: (a, b) => `„${a}“ und ${b}`, vereinenFolge: (a, b) => `Alle Bewegungen stehen danach unter ${/^Konto …/.test(b) ? `„${a}“ (${b.slice(6)})` : `„${b}“`}.`, vereinenWartet: 'Wird zusammengelegt …', vereinenKnopf: 'Bankkonten zusammenlegen', dieselbeAllg: 'Dieselbe wie eine dieser Zahlungen',
   },
-  // Tafel „Bankkonten“ auf der Seite „Bankkonto“ (ansichten/bankkonten.js)
+  // Tafel „Bankkonten“ auf der Seite „Konten“ (ansichten/bankkonten.js)
   bankkonten: {
     titel: 'Bankkonten',
     schutz: 'Alle Bankkonten sind ganz erfasst und in „Kontobewegungen“ durchsuchbar, auch Konten ohne Depot. Sicherungen und der Gesamtexport enthalten sie mit Verwendungszwecken und Gegenparteien.',
@@ -1523,7 +1591,7 @@ export const T = {
     ausblenden: 'Ausblenden …', ausblendenKnopf: n => n ? 'Ausblenden und löschen' : 'Bankkonto ausblenden', einblenden: 'Wieder einblenden', eingeblendet: n => n ? `Wieder eingeblendet; ${n === 1 ? '1 Kontobewegung ist' : n.toLocaleString('de-DE') + ' Kontobewegungen sind'} zurück.` : 'Wieder eingeblendet; die Kontobewegungen werden im Hintergrund nachgetragen.',
     ausblendenTitel: n => n ? `Bankkonto ausblenden und ${n === 1 ? '1 Kontobewegung' : n.toLocaleString('de-DE') + ' Kontobewegungen'} löschen?` : 'Bankkonto ausblenden?',
     ohneWaehrung: n => `${n === 1 ? 'Ein Auszug' : n + ' Auszüge'} dieser Nummer ohne gelesene Währung ${n === 1 ? 'bleibt' : 'bleiben'} liegen, solange ein anderes Bankkonto dieselbe Nummer hat.`,
-    verlust: (e, r) => [e ? 'Deine Notizen und Arten zu diesen Bewegungen sind dann weg.' : 'Das Bankkonto erscheint dann nicht mehr unter „Bankkonto“.', r ? `${r === 1 ? 'Eine Regel nur für dieses Konto wird' : r + ' Regeln nur für dieses Konto werden'} auch gelöscht.` : ''].filter(Boolean).join(' '),
+    verlust: (e, r) => [e ? 'Deine Notizen und Arten zu diesen Bewegungen sind dann weg.' : 'Das Bankkonto erscheint dann nicht mehr unter „Konten“.', r ? `${r === 1 ? 'Eine Regel nur für dieses Konto wird' : r + ' Regeln nur für dieses Konto werden'} auch gelöscht.` : ''].filter(Boolean).join(' '),
     bleibt: 'Buchungen und Auszüge bleiben', bleibtMehr: 'Es bleiben die PDF-Dateien und was daraus gelesen ist, die Abdeckung der Auszüge und alles zu den Zahlungen für Wertpapiere: Bestätigungen, eigene Buchungen und Fragen.',
     zurueck: 'Blendest du es wieder ein, kommen die Kontobewegungen aus den Auszügen zurück, die gelöschten eigenen Angaben nicht.',
     auszuegeLoeschen: n => `Auch die ${n === 1 ? 'eine Kontoauszug-Datei' : n.toLocaleString('de-DE') + ' Kontoauszug-Dateien'} dieses Kontos endgültig löschen`,

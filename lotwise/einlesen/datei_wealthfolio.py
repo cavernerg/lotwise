@@ -19,6 +19,7 @@ from fractions import Fraction
 
 from lotwise.einlesen import datei_gemeinsam as g
 from lotwise.kern.ableitung import ERTRAG
+from lotwise.kern.buchen import genannt, zitat
 from lotwise.kern.regeln import REGELN
 
 ALIASE = {
@@ -49,7 +50,7 @@ def _datum(w, zone):
         z = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
         d = (z.astimezone(zone) if z.tzinfo else z).date()
     except (ValueError, OverflowError):
-        raise w.unlesbar("datum", f"„{t[:40]}“ ist kein Datum") from None
+        raise w.unlesbar("datum", f"{zitat(t[:40])} ist kein Datum") from None
     if not 1900 <= d.year <= 2199:
         raise w.unlesbar("datum", "Jahr außerhalb 1900 bis 2199")
     return d.isoformat()
@@ -89,7 +90,7 @@ def _zeile(zone, eigen):
             raise w.uebersprungen("kein Wertpapiervorgang")
         waehrung = w.text("waehrung").upper()
         if waehrung and waehrung != "EUR":
-            raise w.unlesbar("waehrung", f"Währung {waehrung}: Lotwise bucht in Euro (bitte als Lotwise-CSV in Euro)")
+            raise w.unlesbar("waehrung", f"Währung {genannt(waehrung)}: Lotwise bucht in Euro (bitte als Lotwise-CSV in Euro)")
         k, notiz = g.kennung_lesen(w.text("notiz")) if eigen else ({}, w.text("notiz") or None)   # Kennung nur aus eigenen Exporten
         q, preis, geb, st, betrag = (w.zahl(x) for x in ("stueck", "preis", "gebuehr", "steuer", "betrag"))
         for x, v in (("gebuehr", geb), ("steuer", st)):

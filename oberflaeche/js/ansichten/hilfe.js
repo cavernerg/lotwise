@@ -4,7 +4,7 @@ import { el, ersetze } from '../dom.js';
 import { STATUS } from '../daten.js';
 import { adresse, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
-import { abschnitt } from '../ui/bausteine.js';
+import { abschnitt, aufklapper } from '../ui/bausteine.js';
 import { SEITEN, kopf } from '../ui/rahmen.js';
 import { rechnung } from '../ui/rechnung.js';
 
@@ -30,8 +30,8 @@ export function hilfe(box) {
       schritt(h.schritte.hochladen, seitenLink('belege')), schritt(h.schritte.fragen, adresse('belege', '', { k: '', sel: '', p: '', b: '', t: 'pruefen', st: 'alle', pa: '' })), schritt(h.schritte.ansehen, seitenLink('uebersicht')))),
     teil('rechnungTitel', Object.entries(BEISPIELE).map(beispiel), el('p', null, h.gepunktet), el('p', null, h.hinweise)),
     teil('wo', el('dl', { class: 'wo' }, SEITEN.map(k => el('div', null, el('dt', null, el('a', { href: seitenLink(k) }, T.seiten[k])), el('dd', null, k === 'einstellungen' && STATUS && STATUS.ki !== false ? h.mitKi : h.punkte[k]))))),
-    teil('woerterTitel', el('details', { class: 'auf woerter' }, el('summary', null, h.woerterZeigen(woerter.length)), el('dl', { class: 'wo' }, woerter.map(([w, t]) => el('div', null, el('dt', null, w), el('dd', null, t)))))),
-    teil('fragenTitel', [...h.fragen, ...(STATUS && STATUS.ki !== false ? h.fragenKi : [])].map(([frage, antwort]) => el('details', { class: 'auf' }, el('summary', null, frage), el('p', null, antwort)))),
+    teil('woerterTitel', aufklapper('woerter', h.woerterZeigen(woerter.length), el('dl', { class: 'wo' }, woerter.map(([w, t]) => el('div', null, el('dt', null, w), el('dd', null, t)))), { class: 'woerter' })),
+    teil('fragenTitel', [...h.fragen, ...(STATUS && STATUS.ki !== false ? h.fragenKi : [])].map(([frage, antwort]) => aufklapper(frage, frage, el('p', null, antwort)))),
     teil('tastenTitel', el('p', { class: 'satz' }, h.tastenText), el('table', { class: 't hf-tasten', 'aria-label': h.tastenTitel }, el('tbody', null, h.tasten.map(([t, was]) => el('tr', null, el('th', { scope: 'row' }, el('kbd', null, t)), el('td', null, was)))))),
     teil('quelleTitel', el('p', null, T.einst.ueberText((STATUS && STATUS.version) || '')), el('p', null, el('a', { class: 'allein', href: '/anmeldung/lizenz.txt', target: '_blank', rel: 'noopener' }, T.einst.lizenz), quelle ? [' · ', extern(quelle, h.quellcode)] : null))));
 }

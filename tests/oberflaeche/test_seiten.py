@@ -4,7 +4,7 @@ import pytest
 
 from tests.oberflaeche.tempo import eichung, pruefe, zeichnungen
 
-SEITEN = ["#/uebersicht", "#/kaeufe?g=kauf", "#/kaeufe", "#/papier/ZZ00POLA0004", "#/ertraege", "#/belege", "#/belege?t=alle",
+SEITEN = ["#/uebersicht", "#/kaeufe?g=kauf", "#/kaeufe", "#/papier/ZZ00POLA0004", "#/charts", "#/charts/vergleich", "#/ertraege", "#/belege", "#/belege?t=alle",
           "#/abgleich", "#/einstellungen", "#/einstellungen/papiere", "#/einstellungen/berechnung", "#/einstellungen/benachrichtigungen", "#/einstellungen/daten", "#/konto", "#/konten", "#/mehr", "#/kaeufe?k=3", "#/papier/ZZ00GIBTS0000", "#/umsaetze", "#/einstellungen/mcp"]
 
 

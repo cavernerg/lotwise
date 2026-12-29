@@ -2,6 +2,8 @@
 import json
 import urllib.parse
 
+import pytest
+
 from lotwise.kurse import quellen, stammdaten
 from tests.test_kurse_quellen import chart
 
@@ -84,7 +86,40 @@ def test_laenderliste_ist_vollstaendig_und_kennt_die_bisherigen_namen():
     assert len(codes) == 249 == len(set(codes.values())) and all(len(c) == 2 and c.isupper() for c in codes)      # ISO 3166-1
     bisher = {"DE": "Deutschland", "AT": "Österreich", "GB": "Großbritannien", "US": "USA", "KR": "Südkorea", "TW": "Taiwan", "CN": "China"}
     assert {c: codes[c] for c in bisher} == bisher
-    assert stammdaten.LAENDER[:3] == ("Afghanistan", "Ägypten", "Ålandinseln") and stammdaten.LAENDER[-5:] == stammdaten.REGIONEN
+    assert stammdaten.LAENDER[:3] == ("Afghanistan", "Ägypten", "Ålandinseln") and stammdaten.LAENDER[-8:] == stammdaten.REGIONEN
+
+
+def test_jedes_land_hat_genau_eine_region_oder_keine():
+    je = {r: c.split() for r, c in stammdaten.REGION_CODES.items()}
+    alle = [c for codes in je.values() for c in codes] + stammdaten.OHNE_REGION.split()
+    assert len(alle) == len(set(alle)) == 249 and set(alle) == set(stammdaten.ISIN_LAND)
+    assert {r: len(c) for r, c in je.items()} == {"Europa": 53, "Nordamerika": 5, "Lateinamerika": 50, "Asien": 49, "Afrika": 58,
+                                                   "Ozeanien": 28}
+    assert set(je) | {"Welt", "Schwellenländer"} == set(stammdaten.REGIONEN)
+    for r, codes in je.items():
+        assert {stammdaten.region(stammdaten.ISIN_LAND[c]) for c in codes} == {r}
+    assert [stammdaten.region(stammdaten.ISIN_LAND[c]) for c in stammdaten.OHNE_REGION.split()] == [None] * 6
+
+
+@pytest.mark.parametrize("land,region", [
+    ("Türkei", "Europa"), ("Russland", "Europa"), ("Zypern", "Europa"), ("Irland", "Europa"), ("Jersey", "Europa"),
+    ("Israel", "Asien"), ("Saudi-Arabien", "Asien"), ("Mexiko", "Lateinamerika"), ("Jamaika", "Lateinamerika"),
+    ("Kaimaninseln", "Lateinamerika"), ("Bermuda", "Nordamerika"),
+    ("Welt", "Welt"), ("Schwellenländer", "Schwellenländer"), ("Europa", "Europa"), ("Nordamerika", "Nordamerika"),
+    (None, None), ("", None), ("Atlantis", None), ("DE", None), ("Antarktis", None)])
+def test_region_grenzfaelle_fonds_und_freier_text(land, region):
+    assert stammdaten.region(land) == region
+
+
+def test_depot_antwort_nennt_die_region(tmp_path):
+    from lotwise.ausgabe import depot_json
+    from tests.muster.depot import leere_db, papier
+    con = leere_db(tmp_path / "r.sqlite")
+    for isin, land in (("ZZ00MUST0001", "Kanada"), ("ZZ00MUST0002", "Welt"), ("ZZ00MUST0003", "Mittelerde"), ("ZZ00MUST0004", None)):
+        papier(con, isin, land=land)
+    p = depot_json.daten(con, "x", "2024-12-30")["papiere"]
+    assert [p[i]["region"] for i in sorted(p)] == ["Nordamerika", "Welt", None, None]
+    con.close()
 
 
 def test_anzeige_vorhandener_papiere_haengt_nicht_an_der_laenderliste(tmp_path, monkeypatch):

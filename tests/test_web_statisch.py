@@ -28,7 +28,7 @@ def test_typ_und_cache(c, pfad, typ):
     r = c.get(pfad)
     assert r.status_code == 200
     assert r.headers["content-type"] == typ
-    assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["cache-control"] == ("no-store" if typ.startswith("text/html") else "no-cache")      # „Zurück“ nach dem Abmelden fragt den Server
     assert r.headers["etag"]
     assert r.headers["x-content-type-options"] == "nosniff"
     assert c.get(pfad, headers={"If-None-Match": r.headers["etag"]}).status_code == 304

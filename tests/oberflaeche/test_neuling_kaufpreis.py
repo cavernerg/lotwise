@@ -22,7 +22,7 @@ def test_keine_seite_spricht_vom_einstand(seite, breite):
 def test_uebersicht_sagt_bei_wie_vielen_kaeufen_der_kaufpreis_geschaetzt_ist_oder_fehlt(seite):
     s = seite()
     p = s.oeffne()
-    expect(p.locator(".ub-notizen")).to_contain_text("Bei 3 Käufen ist der Kaufpreis geschätzt")
+    expect(p.locator("#zahlenHinweise")).to_contain_text("Bei 3 Käufen ist der Kaufpreis geschätzt")
     expect(p.locator("#ohneKaufpreis")).to_contain_text(re.compile("Kaufpreis fehlt.*50 Stück "))
 
 

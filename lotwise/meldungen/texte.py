@@ -9,6 +9,7 @@ Stufen je Meldeweg:
 Neutrale Wörter, keine Empfehlung (VERBOTEN). Meldungen aus Kursen tagsüber nennen den Kurs immer mit Platz, Uhrzeit und
 Verzögerung."""
 import datetime as dt
+import unicodedata
 
 STUFEN = ("betraege", "prozente", "hinweis")
 VERBOTEN = ("kaufen", "verkaufen", "nachkaufen", "einsteigen", "aussteigen", "Empfehlung", "Tipp", "sollten", "Chance")
@@ -44,6 +45,12 @@ def _kurz(text):
         return dt.date.fromisoformat(text[:10]).strftime("%d.%m.")
     except (TypeError, ValueError):
         return ""
+
+
+def einzeilig(text):
+    """Name eines Papiers, Depots oder einer Regel auf einer Zeile: Umbrüche und unsichtbare Zeichen gäben sich sonst als eigene Zeile der
+    Meldung aus. Das Maskieren für den Dienst (HTML, Markdown) macht transport.py."""
+    return " ".join("".join(" " if unicodedata.category(z)[0] in "CZ" else z for z in text).split())
 
 
 def _papier(f):
@@ -260,7 +267,7 @@ def zeile(art, fakten, stufe):
     fn = VORLAGEN.get(art)
     if fn is None:
         return "Lotwise", "Neue Meldung in Lotwise."
-    return fn(fakten or {}, stufe)
+    return fn({k: einzeilig(v) if k in ("papier", "depot") and v else v for k, v in (fakten or {}).items()}, stufe)
 
 
 def text(art, fakten, stufe, link) -> tuple[str, str]:
@@ -268,7 +275,7 @@ def text(art, fakten, stufe, link) -> tuple[str, str]:
     if stufe == "hinweis":
         return "Lotwise", f"Lotwise: {_anzahl(1)}.\n{link}"
     titel, satz = zeile(art, fakten, stufe)
-    return (fakten or {}).get("regelname") or titel, f"{satz}\n{link}"
+    return einzeilig((fakten or {}).get("regelname") or "") or titel, f"{satz}\n{link}"
 
 
 def _kopf(anlaesse):

@@ -259,8 +259,12 @@ def test_fehlende_auszuege_sind_sichtbar(neu):
 def test_beleglink_seite_und_markierung(neu):
     oeffnen, erw = neu
     s = oeffnen()
-    p = s.oeffne("#/umsaetze?uf=a%3Dliste")
+    p = s.oeffne("#/uebersicht")                                              # erst das Depot: Ohne es kennt die Zeile ihren Kauf noch nicht
+    p.evaluate("h => { location.hash = h; }", "#/umsaetze?uf=a%3Dliste")
+    p.locator("#umsFuss").wait_for()
+    s.ruhig()
     zeile = p.locator("tbody tr", has_text="WERTPAPIER-KAUF")
+    zeile.get_by_role("button", name="Mehr").click()                        # Kauf und Abrechnung sind sichtbar, der dritte Weg liegt im Menü
     zeile.locator(".ums-beleg").click()
     dlg = p.locator("#formular")
     expect(dlg.locator("img")).to_have_attribute("src", re.compile(r"/api/dokumente/\d+/seite/1\.png$"))
@@ -360,7 +364,7 @@ def test_handy_zeilen(neu):
     expect(erste.locator(".bk-betrag")).to_contain_text("danach")               # der Kontostand steht beim Betrag
     s.foto("umsaetze")
     p.locator("#tabbar a", has_text="Mehr").click()
-    expect(p.locator("#seite a", has_text="Bankkonto")).to_be_visible()
+    expect(p.locator("#seite a", has_text="Konten")).to_be_visible()
     s.sauber()
 
 

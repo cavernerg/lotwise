@@ -18,3 +18,4 @@ import './bankkonto_monate.test.js';
 import './rendite_schnell.test.js';
 import './fragen.test.js';
 import './sortieren.test.js';
+import './charts.test.js';

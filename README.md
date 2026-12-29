@@ -21,6 +21,8 @@ itself; purchases at other banks you enter by hand or import from a CSV file.
   question for you; it never guesses.
 - **Few questions:** what follows for certain from your statements Lotwise does by itself: the first portfolio, bank accounts, new
   securities, confirmed splits and some lines of the account statement. All of it is listed in one place and can be taken back.
+- **Charts** (on a tablet or computer): your gain next to an index, each calendar year with its statement, the drawdown from the peak, the share of each
+  security, and up to 50 securities, purchases or groups compared in one picture.
 - **Daily prices** from Yahoo Finance and exchange rates from the European Central Bank; a check against the holdings
   reports of your bank.
 - **Bank account lines:** every line of the uploaded account statements is searchable, gaps are named, and the overview uses the
@@ -105,8 +107,9 @@ again. The most important ones:
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Address you type into the browser, e.g. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port on your computer; change `LOTWISE_BASIS_URL` with it, or signing in fails |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Time zone for the nightly jobs |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.2.1` pins a version |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.3.0` pins a version |
 | `LOTWISE_KI` | `an` | `aus` removes the access for AI programs from this server |
+| `LOTWISE_VERSIONSPRUEFUNG` | `an` | `aus`: Lotwise never looks for new versions (see [Privacy](#privacy-what-leaves-your-server)) |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Address of the source code you run; only change it if you modify Lotwise (see [Licence](#licence)) |
 
 To reach Lotwise from your network without a proxy, change `"127.0.0.1:${LOTWISE_PORT_AUSSEN:-8000}:8000"` in
@@ -132,6 +135,10 @@ Lotwise has its own accounts with password. Signing in through an OIDC provider 
 added; both work at the same time. How to set up a reverse proxy, OIDC and the account commands:
 [docs/anmeldung.md](docs/anmeldung.md) (German). An example for a proxy network and SSO:
 [`compose.override.example.yml`](compose.override.example.yml).
+
+**Tell Lotwise about your proxy:** set `LOTWISE_PROXY` in `.env` to its address or network, for example `172.18.0.0/16`. Otherwise all
+visitors count as one, and somebody guessing passwords makes the others wait as well. If the setting is missing, an administrator
+sees a notice under „Nutzer verwalten“ ([what to do](docs/anmeldung.md#alle-müssen-bei-der-anmeldung-warten), German).
 
 ## Access for AI programs (MCP)
 
@@ -204,6 +211,9 @@ docker compose pull
 docker compose up -d
 ```
 
+Lotwise tells you when there is a newer version (at the bottom of the menu, on a phone under „Mehr“). If you pinned a version with
+`LOTWISE_IMAGE`, raise it there first.
+
 If you build it yourself, get the new state with `git pull` and run the two commands from
 [Building it yourself](#building-it-yourself).
 
@@ -245,6 +255,10 @@ discarded state is kept as a copy, and the newer version can restore it. If ther
 - **Yahoo Finance:** the ISIN when Lotwise looks up a new security, and the ticker symbols for the daily prices. Never
   quantities, amounts or names.
 - **European Central Bank:** requests for exchange rates.
+- **GitHub (`ghcr.io`):** once a day, during the nightly price run, Lotwise asks anonymously which versions of its image exist and
+  shows a small note if there is a newer one. The request carries no account, no identifier and not your version; GitHub sees the
+  internet address of your server, as with every download of the image. Switch it off under Einstellungen → Über Lotwise (as an
+  administrator) or with `LOTWISE_VERSIONSPRUEFUNG=aus` in `.env`.
 - **Only after an administrator accepted the terms in the app:** Deutsche Börse (`mfs.deutsche-boerse.com`, downloads through
   `storage.googleapis.com`) for prices during trading hours. The files contain the trades of all securities; no request names yours.
 - **Only if you set them up:** your OIDC provider (sign-in), a heartbeat address of your choice (`LOTWISE_HERZSCHLAG_URL_DATEI`)

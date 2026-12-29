@@ -16,6 +16,7 @@ Das Zertifikat prüft jede Anfrage, außer senden() bekommt ungeprueft=True (Ang
 Ohne laufenden Versand (Kontextvariable) lehnen die Hüllen jede Anfrage ab."""
 import contextvars
 import ipaddress
+import re
 import smtplib
 import socket
 import ssl
@@ -307,7 +308,17 @@ def _dienst(adresse):
     return a, a[0]
 
 
+_DISCORD = re.compile(r"(?P<adresse>https?://[^\s\\\[\]()<>*`|@]+)|(?P<zeichen>[\\*_~`|\[\]<>]|^(?:#|-))|@", re.M)
+
+
+def _fuer_discord(text):
+    """Discord liest jeden Text als Markdown: Zeichen mit Bedeutung bekommen einen Schrägstrich, ein @ spricht niemanden an."""
+    return _DISCORD.sub(lambda m: m["adresse"] or ("\\" + m["zeichen"] if m["zeichen"] else "@\u200b"), text)
+
+
 def _ausfuehren(a, lauf, titel, text):
+    """Titel und Text sind schlichter Text, auch wenn ein Papier „<b>“ heißt: Als TEXT angegeben, maskiert Apprise sie dort, wo der Dienst
+    HTML oder eigene Auszeichnung liest (Telegram, Slack), und schickt Mail ohne HTML-Teil. Ohne die Angabe gingen sie ungesehen durch."""
     a[0].verify_certificate = not lauf.ungeprueft         # Mail baut seinen TLS-Kontext daraus
     lauf.mail_offen = getattr(a[0], "secure_mode", None) == "insecure"
     marke = _lauf.set(lauf)
@@ -315,7 +326,7 @@ def _ausfuehren(a, lauf, titel, text):
     uhr.daemon = True
     uhr.start()
     try:
-        return bool(a.notify(title=titel, body=text))
+        return bool(a.notify(title=titel, body=text, body_format="text"))
     finally:
         uhr.cancel()
         _lauf.reset(marke)
@@ -335,6 +346,8 @@ def senden(adresse, ort, titel, text, ungeprueft=False) -> tuple[bool, Lauf]:
     lauf = Lauf(ort, ungeprueft)
     try:
         a, _ = _dienst(adresse)
+        if adresse.lower().startswith("discord:"):
+            titel, text = _fuer_discord(titel), _fuer_discord(text)
         return (_ausfuehren(a, lauf, titel, text) if a is not None else False), lauf
     except Exception:                                # Apprise darf den Melder nie aufhalten; was hinausging, weiß der Lauf
         return False, lauf

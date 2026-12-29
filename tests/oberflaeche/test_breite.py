@@ -8,7 +8,7 @@ import muster_server as ms
 from tests.oberflaeche.conftest import Seite
 
 pytestmark = pytest.mark.frist(600)
-SEITEN = ["uebersicht", "kaeufe", "ertraege", "belege", "belege?t=alle", "abgleich", "einstellungen/papiere", "einstellungen/berechnung", "papier/ZZ00WELT0001"]
+SEITEN = ["uebersicht", "kaeufe", "charts", "charts/vergleich", "ertraege", "belege", "belege?t=alle", "abgleich", "einstellungen/papiere", "einstellungen/berechnung", "papier/ZZ00WELT0001"]
 LANG = "Musterfonds " + "Weltweitenachhaltigkeitsinfrastruktur" * 5 + "Inhaber-Anteile thesaurierend und ausschüttend " * 3
 AUSSEN = """b => [...document.querySelectorAll('#seite :is(button, a, .marke-s, input, select)')].filter(e => {
     const r = e.getBoundingClientRect(), s = e.closest('.tab-scroll, .reiter, .reiter-zeile, .pillen, .berichte, .blatt-scroll, .vh, .balken .name, .liste .a1');   // schiebt in sich

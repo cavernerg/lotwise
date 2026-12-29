@@ -6,10 +6,12 @@ und belegen den gemeinsamen Thread-Pool nicht."""
 import hashlib
 import hmac
 import logging
+import re
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from lotwise import konten as K
@@ -22,6 +24,7 @@ router = APIRouter()
 LIZENZ = Path(__file__).resolve().parents[2] / "LICENSE"   # im Image /app/LICENSE
 log = logging.getLogger("lotwise.web.anmeldung")
 GERAET_TAGE = 400
+OBERFLAECHE = ("/", "/index.html")
 
 
 def _k(request) -> K.Konten:
@@ -50,14 +53,12 @@ def _anmelden(request, antwort, konto_id, art):
 
 
 def lokales_ziel(ziel):
-    """Nach der Anmeldung nur zu einem Pfad dieser App, sonst zur Startseite (kein offener Weiterleiter)."""
+    """Nach der Anmeldung nur zur Oberfläche, sonst zur Startseite (kein offener Weiterleiter). Die Oberfläche ist eine einzige Seite, ihre
+    Ansichten stehen hinter dem #. Verglichen wird deshalb mit einer Liste: Jede andere Schreibweise eines Pfads (.., %-Zeichen) fällt durch."""
     if not isinstance(ziel, str) or not ziel.startswith("/") or ziel.startswith("//") or len(ziel) > 500 or "\\" in ziel \
             or any(ord(z) < 33 or ord(z) == 127 for z in ziel):
         return "/"
-    teile = urlsplit(ziel)
-    if teile.scheme or teile.netloc or ziel.startswith(("/api/", "/anmeldung")):
-        return "/"
-    return ziel
+    return ziel if re.split("[?#]", ziel, maxsplit=1)[0] in OBERFLAECHE else "/"
 
 
 def _text(daten, feld):
@@ -78,11 +79,17 @@ def _vorgang_name(request):
 
 def _adresse(request):
     k = _k(request)
-    if not k.einst.proxy and "x-forwarded-for" in request.headers and not getattr(k, "xff_gewarnt", False):
+    if _proxy_fehlt(request) and not getattr(k, "xff_gewarnt", False):
         k.xff_gewarnt = True
-        log.warning("anfragen tragen X-Forwarded-For, aber LOTWISE_PROXY ist nicht gesetzt: alle Nutzer zaehlen als eine Adresse")
+        log.warning("anfragen tragen X-Forwarded-For, aber LOTWISE_PROXY nennt ihren absender nicht: alle Nutzer zaehlen als eine Adresse")
     return K.adresse(request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"),
                      _k(request).einst.proxy)
+
+
+def _proxy_fehlt(request):
+    """Kommt diese Anfrage über einen Proxy, den LOTWISE_PROXY nicht nennt? Dann zählen für die Bremse alle als eine Adresse."""
+    client = request.client.host if request.client else None
+    return "x-forwarded-for" in request.headers and K.adresse(client, None, _k(request).einst.proxy) is not None
 
 
 # --- offen ---
@@ -144,7 +151,10 @@ def abmelden(request: Request):
 
 @router.post("/api/anmeldung/oidc/start")
 async def oidc_start(request: Request, daten: dict = Body(None)):
-    return await K.im_rechner(_oidc_start, request, daten)
+    """Rechnet nur beim Verknüpfen scrypt (Passwort); sonst wartet ein Start nicht auf Anmeldungen mit Passwort und umgekehrt."""
+    if (daten or {}).get("verknuepfen"):
+        return await K.im_rechner(_oidc_start, request, daten)
+    return await run_in_threadpool(_oidc_start, request, daten)
 
 
 def _oidc_start(request, daten):
@@ -153,7 +163,6 @@ def _oidc_start(request, daten):
         raise NichtGefunden("SSO ist nicht eingerichtet.")
     if not k.anzahl():
         raise Konflikt("Zuerst Lotwise einrichten.", grund="nicht_eingerichtet")
-    k.oidc_versuch(_adresse(request))
     ziel, konto_id, einladung = lokales_ziel(daten.get("ziel")), None, _text(daten, "einladung")
     if daten.get("verknuepfen"):
         n = k.nutzer(request.cookies.get(_cookie(request)))
@@ -190,7 +199,7 @@ def oidc_rueckruf(request: Request):
         raise NichtGefunden("SSO ist nicht eingerichtet.")
     try:
         ablauf, c = o.rueckruf(k.geheimnis(), q.get("state"), q.get("code"), request.cookies.get(_vorgang_name(request)),
-                               q.get("error"))
+                               q.get("error"), _adresse(request))
         antwort = _sso_ergebnis(request, o, ablauf, c)
     except Abgelehnt as e:
         log.warning("sso abgewiesen grund=%s", e.grund)
@@ -199,7 +208,7 @@ def oidc_rueckruf(request: Request):
     return antwort
 
 
-SEITE = ("kein_konto", "gesperrt", "sso_vergeben", "state", "browser", "anbieter", "einladung", "abgemeldet")
+SEITE = ("kein_konto", "gesperrt", "sso_vergeben", "state", "browser", "anbieter", "einladung", "abgemeldet", "beschaeftigt")
 
 
 def _aendern_erlaubt(request, konto_id, daten):
@@ -245,7 +254,6 @@ def _sso_ergebnis(request, o, ablauf, c):
         antwort = _anmelden(request, RedirectResponse(ablauf["ziel"], 303), konto_id, "sso")
     except K.Abgewiesen:
         raise Abgelehnt("gesperrt") from None
-    k.oidc_erfolg(_adresse(request))
     log.info("anmeldung ok konto=%d art=sso", konto_id)
     return antwort
 
@@ -342,7 +350,8 @@ def _bool(daten, feld):
 @router.get("/api/konten")
 def konten_liste(request: Request, ich=Depends(verwalter)):
     liste = _k(request).liste()
-    return {"konten": liste, "anzahl": len(liste), "lokal_aus": not _k(request).lokal_aktiv()}
+    return {"konten": liste, "anzahl": len(liste), "lokal_aus": not _k(request).lokal_aktiv(),
+            "proxy_fehlt": _proxy_fehlt(request)}
 
 
 @router.post("/api/konten")
@@ -389,8 +398,8 @@ def einladung(request: Request, konto_id: Nummer, ich=Depends(verwalter)):
     k = _k(request)
     if request.app.state.oidc is None:
         raise Konflikt("SSO ist nicht eingerichtet.", grund="kein_sso")
-    t = k.einladung_anlegen(konto_id)
-    return {"einladung": {"link": f"{request.app.state.konfig.basis_url}/anmeldung/?einladung={t}", "gueltig_tage": 7}}
+    t = k.einladung_anlegen(konto_id)            # hinter dem #: Der Browser schickt ihn nicht mit, also steht er in keinem Log eines Proxys
+    return {"einladung": {"link": f"{request.app.state.konfig.basis_url}/anmeldung/#einladung={t}", "gueltig_tage": 7}}
 
 
 @router.delete("/api/konten/{konto_id}")

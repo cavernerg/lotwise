@@ -3,13 +3,16 @@
 Jedes Werkzeug beschreibt seine Antwort als Form: eine Liste der erlaubten Felder mit ihrer Sorte. Was nicht in der Form steht,
 geht nicht hinaus; ein neues Feld in der Datenbank ist damit von selbst unsichtbar. Beträge und Stückzahlen fehlen bei „verborgen“,
 persönliche Angaben (Name, Anschrift, IBAN, volle Nummern) fehlen immer. In freien Texten ist beides eine Ersetzung nach Mustern:
-ein Sichtschutz, keine Garantie."""
+ein Sichtschutz, keine Garantie.
+Was jemand anderes als Lotwise bestimmt haben kann (Text eines Belegs oder einer Datei, Namen, Notizen, Gründe), steht immer in derselben Kapsel
+{"inhalt_aus_dokument": …}: So sieht das KI-Programm an jeder Stelle, wo Daten anfangen und Anweisungen enden."""
 import functools
 import re
 import unicodedata
 from dataclasses import dataclass
 
 from lotwise.einlesen import bewegungen
+from lotwise.kurse.stammdaten import LISTEN
 
 TEXT_MAX = 4000
 RAND = 200          # so viel wird über die Grenze hinaus gelesen und danach wieder abgeschnitten: am Schnitt steht nie eine halbe Nummer
@@ -198,8 +201,9 @@ class _Sorte:
 K = _Sorte("Kennung, Tag, Auswahlwert, Anzahl, Prozent, Kurs je Stück")
 G = _Sorte("Betrag oder Stückzahl")
 N = _Sorte("Name eines Wertpapiers")
-T = _Sorte("Text von Lotwise oder vom Nutzer")
-D = _Sorte("Text aus einem Dokument oder einer Datei")
+T = _Sorte("Text von Lotwise")
+D = _Sorte("Text aus einem Dokument, einer Datei oder einem freien Feld")
+W = _Sorte("kurzer Wert aus einem freien Feld: Kürzel und Werte der Auswahllisten offen, alles andere wie D")
 F = _Sorte("fester Text von Lotwise selbst (Anleitung, Vorlage), ohne Angaben des Nutzers")
 
 
@@ -211,6 +215,42 @@ class Je:
 
 _ZAHL = re.compile(r"[-+]?\d{1,15}(?:\.\d{1,12})?")          # gelesene Werte stehen als Text im Extrakt
 _KENNWORT = re.compile(r"[\w.:+/%-]{0,64}")
+_KUERZEL = re.compile(r"[\w.:^=&+/%-]{0,20}")
+_BEKANNT = frozenset(w for werte in LISTEN.values() for w in werte)
+
+
+# Werte von Lotwise in Kennungsfeldern, die keine Kennung sind: Lösung einer Frage, Bankkonto ohne Nummer (depots.maskiert), Trennzeichen der Vorlage.
+# Wer einen neuen vergibt, nimmt ein Wort ohne Leerzeichen oder trägt ihn hier ein; sonst steht er als fremder Text in der Kapsel.
+FESTE = frozenset(("von selbst", "Dokument gelöscht", "ohne Nummer", ";", ","))
+_NUMMER = re.compile(r"…\d{0,4}(?: [A-Z]{3})?")              # „…03“, „…03 EUR“: ein Bankkonto
+_ZITAT = re.compile(r"„([^“]*)(?:“|\Z)")               # ohne Ende (gekürzter Satz): bis zum Schluss
+_FELDNAME = re.compile(rf"{_KENNWORT.pattern}|zeile \d{{1,6}}|\[\d{{1,4}}\]")          # [1]: Nummer eines Zitats
+
+
+def kapsel(text):
+    return {"inhalt_aus_dokument": text}
+
+
+def ohne_zitate(x, form):
+    """Sätze von Lotwise zitieren in „…“ auch Namen und Zellen einer Datei (buchen.zitat). Hat die Form ein Feld `zitate`, stehen sie dort in der
+    Kapsel, im Satz ihre Nummer. Beschriftungen von Lotwise in „…“ wandern mit; die Reihenfolge sagt, was wohin gehört."""
+    zitate = []
+
+    def nummer(text):
+        if text not in zitate:
+            zitate.append(text)
+        return f"[{zitate.index(text) + 1}]"
+
+    def ersetzen(text):
+        return _ZITAT.sub(lambda m: f"„{nummer(m[1])}“", text) if isinstance(text, str) else text
+    aus = {}
+    for k, v in x.items():
+        if form.get(k) is T:
+            v = ersetzen(v)
+        elif isinstance(form.get(k), Je) and form[k].form is T and isinstance(v, dict):       # ein Feldname ist ein Wort, sonst hat ihn jemand erfunden
+            v = {f if _FELDNAME.fullmatch(f) else nummer(f): ersetzen(t) for f, t in ((str(f), t) for f, t in v.items())}
+        aus[k] = v
+    return {**aus, "zitate": zitate} if zitate else aus
 
 
 @dataclass(frozen=True)
@@ -237,15 +277,21 @@ class Sicht:
             return x if isinstance(x, (int, float, bool)) or x is None else None
         if _KENNWORT.fullmatch(x) and ohne_personen(x, self.bekannt) == x:
             return x
-        return self.text(x, 300)
+        t = self.text(x, 300)                             # keine Kennung: könnte Text von jemand anderem sein
+        return t if t in FESTE or t in _BEKANNT or any(m.fullmatch(t) for m in (_KENNWORT, _KUERZEL, _NUMMER)) else kapsel(t)
+
+    def _schluesselwort(self, k):
+        return ohne_personen(k, self.bekannt) if _FELDNAME.fullmatch(k) else "unbekannt"
 
     def sieb(self, x, form):
         if isinstance(form, dict):
+            if "zitate" in form and isinstance(x, dict):
+                x = ohne_zitate(x, form)
             return {k: self.sieb(x[k], f) for k, f in form.items() if k in x} if isinstance(x, dict) else None
         if isinstance(form, list):
             return [self.sieb(v, form[0]) for v in x] if isinstance(x, (list, tuple)) else None
         if isinstance(form, Je):
-            return {str(self._kennung(str(k))): self.sieb(v, form.form) for k, v in x.items()} if isinstance(x, dict) else None
+            return {self._schluesselwort(str(k)): self.sieb(v, form.form) for k, v in x.items()} if isinstance(x, dict) else None
         if x is None:
             return None
         if form is K:
@@ -254,9 +300,11 @@ class Sicht:
             return x if self.betraege and (isinstance(x, (int, float)) or isinstance(x, str) and _ZAHL.fullmatch(x)) else None
         if form is N:
             x = ohne_personen(_saeubern(str(x)[:1000])[:400])
-            return (x if self.betraege else ohne_betraege(x))[:200]
+            return kapsel((x if self.betraege else ohne_betraege(x))[:200])
         if form is F:
             return x
         if form is D:
-            return {"inhalt_aus_dokument": self.text(x)}
+            return kapsel(self.text(x))
+        if form is W:
+            return self._kennung(x) if not isinstance(x, str) or x in _BEKANNT or _KUERZEL.fullmatch(x) else kapsel(self.text(x, 300))
         return self.text(x)

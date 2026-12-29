@@ -335,11 +335,20 @@ def test_selbst_geloestes_sso_nicht_automatisch_neu(monkeypatch, env, anbieter):
     assert app.state.konten.anzahl() == 2
 
 
-def test_oidc_start_gebremst_und_begrenzt(monkeypatch, env, anbieter):
+def test_oidc_start_ohne_bremse_hinterlaesst_nichts(monkeypatch, env, anbieter):
+    """Ein Start ist kein Rateversuch. Statt ihn zu bremsen, speichert der Server dafür nichts."""
     app = mit_sso(monkeypatch, env, anbieter)
+
+    def zeilen():
+        with app.state.konten._con() as con:
+            return {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                    for (t,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()}
     with client(app) as c:
-        status = [c.post("/api/anmeldung/oidc/start", json={"ziel": "/" + "x" * 400}).status_code for _ in range(80)]
-    assert 429 in status
+        start = lambda: c.post("/api/anmeldung/oidc/start", json={"ziel": "/" + "x" * 400}).status_code      # noqa: E731
+        assert start() == 200                                        # legt beim ersten Mal den Schlüssel für das Cookie an
+        vorher = zeilen()
+        assert {start() for _ in range(80)} == {200}
+        assert zeilen() == vorher
 
 
 def test_sso_loesen_verlangt_passwort(monkeypatch, env, anbieter):

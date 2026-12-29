@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from lotwise import db, vorrang
+from lotwise import db, plaetze, vorrang
 from lotwise.einlesen import buchen_aus_extrakt as bx, pruefliste, schluessel, selbst_zuordnen
 from lotwise.kern import buchen
 from lotwise.lesen import kind
@@ -40,6 +40,11 @@ class Vorlage:
     sha: str | None = None
     gelesen: dict | None = None
     abgewiesen: str | None = None
+    geaendert: bool = False         # holen() warf Geaendert: nichts gelesen, nichts gespeichert
+
+
+class Geaendert(Exception):
+    """Die Datei ist nicht mehr die, die geprüft wurde, oder gerade nicht lesbar (nur im Eingangsordner möglich): später noch einmal."""
 
 
 def dateiname(name) -> str:
@@ -55,27 +60,38 @@ def _lesen_im_kind(daten):
 
 
 def vorlesen(dateien, lesen=None, bekannt=frozenset()) -> list[Vorlage]:
-    """dateien: [(name, bytes oder holen)]; holen() liefert die Bytes, sie werden dann nicht behalten (ZIP der Belege). Liest jede
-    neue Datei einmal (auch doppelt im selben Upload nur einmal)."""
-    lesen = lesen or _lesen_im_kind
+    """dateien: [(name, bytes oder holen)]; holen() liefert die Bytes, sie werden dann nicht behalten (Upload, ZIP der Belege). Liest jede
+    neue Datei einmal (auch doppelt im selben Upload nur einmal). Ist der Aufrufer weg (plaetze.fuer), endet es vor der nächsten Datei."""
     aus, gelesen = [], {}
     for nr, (name, inhalt) in enumerate(dateien):
-        daten = _bytes(inhalt)
+        if plaetze.abgebrochen():
+            raise plaetze.Abgebrochen
         v = Vorlage(nr, dateiname(name))
-        if b"%PDF-" not in daten[:KOPF_BEREICH]:
-            v.abgewiesen = "kein PDF"
-        elif len(daten) > MAX_BYTES:
-            v.abgewiesen = "zu groß"
-        else:
-            v.daten, v.sha = inhalt, hashlib.sha256(daten).hexdigest()
-            if v.sha not in bekannt:
-                if v.sha not in gelesen:
-                    gelesen[v.sha] = lesen(daten)
-                v.gelesen = gelesen[v.sha]
-                if v.gelesen.get("zustand") == "abgewiesen":
-                    v.abgewiesen, v.daten = v.gelesen.get("grund") or "nicht lesbar", None
         aus.append(v)
+        try:
+            kopf, laenge, sha = _ansehen(inhalt)      # wer auf seinen Platz wartet, hält die Datei nicht im Speicher
+            if b"%PDF-" not in kopf:
+                v.abgewiesen = "kein PDF"
+            elif laenge > MAX_BYTES:
+                v.abgewiesen = "zu groß"
+            else:
+                v.daten, v.sha = inhalt, sha
+                if sha not in bekannt:
+                    if sha not in gelesen:
+                        gelesen[sha] = lesen(_bytes(inhalt)) if lesen else _lesen_im_kind(inhalt)
+                    v.gelesen = gelesen[sha]
+                    if v.gelesen.get("zustand") == "abgewiesen":
+                        v.abgewiesen, v.daten = v.gelesen.get("grund") or "nicht lesbar", None
+        except Geaendert:
+            v.geaendert, v.daten = True, None
     return aus
+
+
+def _ansehen(inhalt):
+    """(Anfang, Länge, SHA-256) einer Datei, ohne sie zu behalten."""
+    with plaetze.eine_datei:
+        daten = _bytes(inhalt)
+        return daten[:KOPF_BEREICH], len(daten), hashlib.sha256(daten).hexdigest()
 
 
 def _bytes(inhalt) -> bytes:
@@ -83,7 +99,11 @@ def _bytes(inhalt) -> bytes:
 
 
 def bekannt(con, dateien) -> set:
-    return bekannte(con, [hashlib.sha256(d).hexdigest() for _, d in dateien])
+    shas = []
+    for _, d in dateien:
+        with contextlib.suppress(Geaendert):
+            shas.append(_ansehen(d)[2])
+    return bekannte(con, shas)
 
 
 def bekannte(con, shas) -> set:
@@ -102,9 +122,23 @@ def _ablegen(ordner, sha, daten):
         return rel, False
     ziel.parent.mkdir(parents=True, exist_ok=True)
     tmp = ziel.with_suffix(f".{os.getpid()}.{time.monotonic_ns()}.tmp")
-    tmp.write_bytes(daten)
-    os.replace(tmp, ziel)
+    try:
+        tmp.write_bytes(daten)
+        os.replace(tmp, ziel)
+    except BaseException:                  # voller Datenträger: Das Bruchstück belegte sonst für immer Platz, bei jedem Versuch ein neues
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+        raise
     return rel, True
+
+
+def ablegen(ordner, v: Vorlage):
+    """Die Datei der Vorlage holen und ablegen, wie _ablegen; Geaendert, wenn es nicht mehr die geprüfte ist."""
+    with plaetze.eine_datei:
+        daten = _bytes(v.daten)
+        if hashlib.sha256(daten).hexdigest() != v.sha:
+            raise Geaendert
+        return _ablegen(ordner, v.sha, daten)
 
 
 def _zeile(v: Vorlage, r: dict) -> dict:
@@ -123,12 +157,19 @@ def _zeile(v: Vorlage, r: dict) -> dict:
 def _eine(con, v: Vorlage, ordner, quelle, trocken):
     if v.abgewiesen:
         return {"ergebnis": "abgewiesen", "grund": v.abgewiesen}
+    if v.geaendert:
+        return {"ergebnis": "offen"}
     r = con.execute("SELECT id FROM dokument WHERE sha256 = ?", (v.sha,)).fetchone()
     if r:
         return {"ergebnis": "schon_vorhanden", "dokument_id": r[0], "ausser_kraft": bx.unwirksam(con, bx.wurzel(con, r[0]))[0]}
-    g = v.gelesen or {}
+    if v.gelesen is None:                  # war beim Lesen schon vorhanden und ist seitdem gelöscht: Ungeprüftes wird nie gespeichert
+        return {"ergebnis": "abgewiesen", "grund": "nicht prüfbar"}
+    g = v.gelesen
     e = extrakt_aus(g)
-    pfad, neu = (f"{v.sha[:2]}/{v.sha}.pdf", False) if trocken else _ablegen(ordner, v.sha, _bytes(v.daten))
+    try:
+        pfad, neu = (f"{v.sha[:2]}/{v.sha}.pdf", False) if trocken else ablegen(ordner, v)
+    except Geaendert:
+        return {"ergebnis": "offen"}
 
     def fn(c):
         if c.execute("SELECT 1 FROM dokument WHERE sha256 = ?", (v.sha,)).fetchone():   # gleichzeitig angekommen
@@ -193,7 +234,8 @@ def _fehler_vermerken(c, dok) -> dict:
 
 def uebernehmen(con, vorlagen, ordner, *, quelle="upload", trocken=False, weiter=None) -> dict:
     """Je Datei eine Zeile mit genau einem der acht Ergebnisse, dazu Summen und datenstand (api_formate 5). weiter(Zahl der bisher neuen
-    Belege): ob noch einer dazu darf; sonst steht bei den übrigen `offen`, nichts davon ist gespeichert (nur KI-Zugang)."""
+    Belege): ob noch einer dazu darf; sonst steht bei den übrigen `offen`, nichts davon ist gespeichert (nur KI-Zugang). `offen` heißt auch
+    eine Datei des Eingangsordners, die sich inzwischen geändert hat."""
     from lotwise.einlesen import von_selbst
     start = time.monotonic()
     vom_nutzer, con.upload = con.upload, con.upload or quelle == "upload" and con.zugang is None          # Ordner und KI-Programm: Das Ergebnis sieht der Nutzer nicht
@@ -209,7 +251,7 @@ def uebernehmen(con, vorlagen, ordner, *, quelle="upload", trocken=False, weiter
                 roh[v.nr] = {"ergebnis": "offen"}
                 continue
             roh[v.nr] = _eine(con, v, ordner, quelle, trocken)
-            neu += roh[v.nr]["ergebnis"] not in ("abgewiesen", "schon_vorhanden")
+            neu += roh[v.nr]["ergebnis"] not in ("abgewiesen", "schon_vorhanden", "offen")
         geaendert = wartende(con, abschnitt=None if trocken else "auto")
         for r in roh.values():
             if r.get("dokument_id") in geaendert and r["ergebnis"] == "pruefliste":

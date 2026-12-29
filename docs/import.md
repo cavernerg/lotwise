@@ -174,7 +174,8 @@ mit Grund und kommen als Lotwise-CSV mit Betrag in Euro hinein.
   im Archiv zählen nicht); aus dem Archiv zählt nur der Dateiname, nie ein Pfad. Die PDFs werden einzeln aus der hochgeladenen
   Datei gelesen; solange das dauert, kannst du im Konto weiterarbeiten, erst das Übernehmen am Ende sperrt es kurz. Ein ZIP mit vielen
   neuen Belegen braucht trotzdem lange für eine einzige Antwort: Bricht ein Reverse Proxy sie wegen Zeitüberschreitung ab, spiele
-  kleinere ZIPs ein. Schon übernommene Belege erkennt Lotwise wieder.
+  kleinere ZIPs ein. Schon übernommene Belege erkennt Lotwise wieder. Auch Dateien zu Belegen aus einem Gesamtexport prüft Lotwise wie
+  jeden Upload; was es nicht annimmt, legt es nicht ab, und das Ergebnis nennt die Zahl der Belege, deren Datei weiter fehlt.
 - Kaputte Werte einer Zeile werden `nicht_lesbar`, kaputte Dateien 4xx; ein Zufallstest über alle Formate prüft, dass nie ein
   Fehler 500 entsteht.
 

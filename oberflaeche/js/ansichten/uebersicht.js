@@ -1,18 +1,20 @@
-// Übersicht: der Wert mit seinem Strich, die Rechnung dahinter, daneben Gewinn, Rendite, Index und Bank, dann Verlauf, Gewinn je Papier,
-// Aufteilung und Dividenden je Jahr. Ohne einen einzigen Kauf: der erste Schritt mit einer leeren Rechnung.
+// Übersicht: frei auf dem Grund der Wert mit seinem Strich, darunter investiertes Kapital, Gewinn, Rendite, Index und Bank; daneben die Hinweise.
+// Dann in Kacheln Verlauf, Rechnung, Gewinn je Papier neben „Zuletzt eingegangen“ und Dividenden je Jahr neben der Aufteilung; am Handy klappen alle
+// außer dem Verlauf zu. Ohne einen einzigen Kauf: der erste Schritt mit einer leeren Rechnung.
 import { $, el, ersetze } from '../dom.js';
 import { D, E, STATUS, depotName, kennungText, liste, papier } from '../daten.js';
 import { datum, eur, kompakt, nf1, pct, stk } from '../format.js';
-import { ggIndex, gruppe, jahresRenditen, kontozahlen, kopfzahlen, kurseVom, kursFehlt, lueckenGruppen, offeneErtraege, offenePapiere, ohnePapier, offenerWert, strich, verlaufGesamt } from '../rechnen.js';
+import { ggIndex, gruppe, jahresRenditen, kontozahlen, kopfzahlen, kurseVom, kursFehlt, lueckenGruppen, offeneErtraege, offenePapiere, ohnePapier, offenerWert, strich, verlaufGesamt, zahlungen } from '../rechnen.js';
 import { S, adresse, filterLesen, filterText, gehe, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
-import { B, BF, PF, kasten, knopf, leer, leereAnsicht, segment, teil } from '../ui/bausteine.js';
+import { B, BF, PF, kachel, kachelReihe, kasten, knopf, leer, leereAnsicht, segment, sobaldOffen, teil } from '../ui/bausteine.js';
 import { erkl } from '../ui/erklaerung.js';
 import { balken, linien } from '../ui/diagramme.js';
 import { jahresBild, jahresTabelle, zahlungsJahre } from '../ui/jahresbild.js';
 import { geprueft, rechnung, strichEl, strichHinweis } from '../ui/rechnung.js';
-import { OHNE_ID, chips, depotSatz, depotWahl, dimWert, indexSatz, kaufLink, kopf, leereAuswahl, offenLink, offenePruef, teilName, vertrauen, zeitraumWahl, zrSatz } from '../ui/rahmen.js';
+import { OHNE_ID, chips, depotSatz, depotWahl, dimWert, indexSatz, indexWahl, kaufLink, kopf, leereAuswahl, offenLink, offenePruef, teilName, vertrauen, zeitraumWahl, zrSatz } from '../ui/rahmen.js';
 import { ablage, wahlKnopf, ziehen } from '../ui/ablage.js';
+import { belegAnhaengen, belegeFehlen, selbstWeg } from '../ui/beleg.js';
 import { schmal } from '../ui/breite.js';
 import { ttK, ttZ } from '../ui/tooltip.js';
 import { eingabeDialog, meldenKnopf } from '../laden.js';
@@ -28,7 +30,7 @@ function leeresKonto(box) {
       el('p', null, el('button', { type: 'button', class: 'ub-link', 'data-schreibt': '', onclick: () => eingabeDialog() }, T.erster.vonHand), T.erster.oder, el('a', { href: seitenLink('einstellungen', 'h-import') }, T.erster.csv), '. ',
         el('a', { href: '/api/import/vorlage.csv?sprache=de', download: '' }, T.erster.vorlage)),
       el('h2', null, T.erster.woTitel), el('p', null, T.erster.wo)),
-    el('section', { 'aria-labelledby': 'h-beispiel' }, el('h2', { id: 'h-beispiel' }, T.erster.rechnungTitel),
+    kachel('h-beispiel', T.erster.rechnungTitel, null, null,
       rechnung({ name: T.erster.rechnungName, balken: false, zeilen: [...[T.ueb.eingezahlt, z.kurs, z.verkauf, z.ertraege, z.kosten].map(name => ({ name, wert: null })), { name: T.ueb.depotwert, wert: null, klasse: 'su' }] })));
   ziehen(wurzel, flaeche);
   ersetze(box, wurzel);
@@ -122,20 +124,25 @@ function fehlZeile(K, dazu = null) {
     : p.ids.length > 1 ? [seitenLink('papier', p.isin), T.offen.ansehen] : [kaufLink(p.ids[0]), p.kaufpreis ? T.offen.eintragen : T.offen.erloesEintragen];
   return { id: OHNE_ID, name: erkl(el('mark', null, fehlName(K.offenGef)), [T.erkl.standOffen, dazu ? [' ', dazu] : null]), sub: [fehlSatz(K.offenGef, T.ueb.stueckVon, T.ueb.nPapiere), '. ', el('a', { href: weg[0] }, weg[1])], wert: offenW(K), offen: true, art: 'offen' };
 }
+// Investiertes Kapital, einmal für die Kennzahl und für die Zeile der Rechnung: Betrag, Erklärung und wie sicher er ist
+function kapitalVon(K, z, k) {
+  const zr = !!K.ZR.von;
+  return { wert: (k.gilt ? k : z).netto, zusatz: !k.gilt ? T.ueb.geschaetztKurz : k.vorschlaege ? T.ueb.vorlaeufigKurz : k.vonHand ? T.ueb.vonHandKurz : T.ueb.lautAuszug,
+    erklaerung: k.gilt ? [zr ? T.erkl.eingezahltKontoZr : T.erkl.eingezahltKonto, ' ', k.vonHand ? T.erkl.vonHandDabei + ' ' : null, T.erkl.eingezahltVergleich(B(z.netto, 0))] : [zr ? T.erkl.eingezahltZr : T.erkl.eingezahlt, ' ', fehltText(k)] };
+}
 // anfang + Einzahlung + alle Teile des Gewinns + Papiere ohne Kaufpreis = der große Wert, ungerundet aus kopfzahlen() und kontozahlen()
 function zeilenVon(K, z, k) {
   // Dividenden aus Käufen ohne Kaufpreis zählen nicht im Gewinn: Sie stehen als Zusatz da, mit der Summe, die „Dividenden & Zinsen“ nennt
   const o = offeneErtraege(K.offenGef), viel = w => Math.abs(w) >= 0.005, dazu = (w, im) => viel(w) ? T.ueb.ausOhne(B(w), fehlSatz(K.offenGef, T.ueb.stueckVon, T.ueb.nPapieren), viel(im) ? B(w + im) : null) : null;
   if (nurOhne(K)) return [fehlZeile(K, dazu(o.ertraege + o.rueck, 0))];
-  const t = z.teile, N = T.ueb.teile, Z = T.ueb.zusatz, zr = !!K.ZR.von, { anfang, netto } = k.gilt ? k : z, vorher = zr || Math.abs(anfang) >= 0.005;
+  const t = z.teile, N = T.ueb.teile, Z = T.ueb.zusatz, zr = !!K.ZR.von, { anfang } = k.gilt ? k : z, kapital = kapitalVon(K, z, k), netto = kapital.wert, vorher = zr || Math.abs(anfang) >= 0.005;
   const rueck = z.rs.some(r => r.abgIn.some(a => a.art === 'rueckzahlung' || a.art === 'rueckgabe'));
   const woher = netto < -0.005 ? T.ueb.eingezahltMinus : zr ? T.ueb.seitdem : T.ueb.eingezahltZusatz;
-  const erklEin = k.gilt ? [zr ? T.erkl.eingezahltKontoZr : T.erkl.eingezahltKonto, ' ', k.vonHand ? T.erkl.vonHandDabei + ' ' : null, T.erkl.eingezahltVergleich(B(z.netto, 0))] : [zr ? T.erkl.eingezahltZr : T.erkl.eingezahlt, ' ', fehltText(k)];
   const mitDazu = (text, w, im) => viel(w) ? [text, ' ', dazu(w, im)].flat() : text, allein = (viel(z.teile.ertraege) ? 0 : o.ertraege) + (viel(z.teile.rueck || 0) ? 0 : o.rueck);
   const posten = (name, wert, text, sub) => wert != null && Math.abs(wert) >= 0.005 ? { name: erkl(name, text), sub, wert } : null;
   return [
     vorher ? { name: erkl(zr ? T.ueb.wertAnfang(datum(K.ZR.von)) : T.ueb.guthabenVorher, zr ? T.erkl.anfang : T.erkl.anfangKonto), sub: k.gilt && zr ? Z.anfangKonto : null, wert: anfang, art: 'grund' } : null,
-    { name: erkl(T.ueb.eingezahlt, erklEin), sub: woher + (!k.gilt ? T.ueb.geschaetztKurz : k.vorschlaege ? T.ueb.vorlaeufigKurz : k.vonHand ? T.ueb.vonHandKurz : T.ueb.lautAuszug), wert: netto, art: vorher ? 'neutral' : 'grund' },
+    { name: erkl(T.ueb.eingezahlt, kapital.erklaerung), sub: woher + kapital.zusatz, wert: netto, art: vorher ? 'neutral' : 'grund' },
     posten(N.kurs, t.kurs, T.erkl.kurs, Z.kurs), posten(N.verkauf, t.verkauf, T.erkl.verkauf, rueck ? Z.verkauf : null),
     posten(N.ertraege, t.ertraege, mitDazu(T.erkl.ertraege(B(z.ertraegeBrutto, 0)), o.ertraege, t.ertraege), viel(o.ertraege) ? Z.ertraegeTeil : Z.ertraege), posten(N.sach, t.sach, [T.ueb.sach(z.sachAus), ' ', T.erkl.sach], Z.sach),
     posten(N.rueck, t.rueck, mitDazu(T.erkl.rueck, o.rueck, t.rueck)), posten(N.kosten, t.kosten, T.erkl.kosten, Z.kosten), posten(N.ohne, t.ohne, T.erkl.ohnePapier), posten(N.bank, k.gilt ? k.bank : null, T.erkl.bank, Z.bank),
@@ -153,50 +160,62 @@ function kontoHinweis(k) {
   if (k.gilt) return k.vorschlaege ? el('p', { id: 'kontoHinweis' }, T.ueb.vorlaeufig(k.vorschlaege), ' ', umsaetzeLink(T.ueb.vorlaeufigLink, { z: 'vorschlag' })) : null;
   return k.grund === 'luecke' ? el('p', { id: 'kontoHinweis' }, fehltText(k), ' ', umsaetzeLink(T.ueb.zuUmsaetzen)) : null;
 }
+// Papiere, zu denen Kurs und Kaufpreis fehlen: Sie stecken mit 0 € im Depotwert
+const wertlose = K => offenePapiere(K.offenGef).filter(p => p.ohneWert > 0);
 function rechnungTeil(K, L) {
   const tabelle = rechnung({ id: 'rechnung', name: T.ueb.rechnungTitel, zeilen: L.zeilen, summe: { name: L.k.gilt ? T.ueb.wertKonto : T.ueb.depotwert, wert: L.wert, strich: L.s } });
-  const ziel = tabelle.querySelector('#' + OHNE_ID), wertFehlt = offenePapiere(K.offenGef).filter(p => p.ohneWert > 0);
+  const ziel = tabelle.querySelector('#' + OHNE_ID), wertFehlt = wertlose(K);
   if (ziel) ziel.tabIndex = -1;                        // der Vermerk am Gewinn springt hierher
-  return [el('h2', null, T.ueb.rechnungTitel), tabelle, el('div', { class: 'ub-fuss' },
+  return [tabelle, el('div', { class: 'ub-fuss' },
     wertFehlt.length ? el('p', { id: 'wertFehlt' }, el('a', { href: offenLink(wertFehlt.flatMap(p => p.ids)) }, T.offen.wertFehlt(wertFehlt.map(p => [stk(p.ohneWert), papier(p.isin).name])))) : null,
     L.s.art === 'belegt' ? null : kontoHinweis(L.k), S.steuer === '0' || S.div === '0' ? el('p', { id: 'immerEcht' }, erkl(T.ueb.immerEcht, T.ueb.immerEchtErkl)) : null)];
 }
 
-/* ---------- Unter dem Wert: Gewinn, Rendite, Index, Bank, Hinweise ---------- */
+// Kernzeile am Handy: der Kursgewinn; ohne ihn der größte andere Posten
+function rechnungKern(K, { z, k, ohneBestand }) {
+  if (ohneBestand || nurOhne(K)) return null;
+  const da = w => w != null && Math.abs(w) >= 0.005;
+  if (da(z.teile.kurs)) return [el('b', null, BF(z.teile.kurs)), ' ', erkl(T.ueb.teile.kurs, T.erkl.kurs)];
+  const [name, w] = Object.entries({ ...z.teile, bank: k.gilt ? k.bank : 0 }).filter(x => da(x[1])).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0] || [];
+  return name ? [el('b', null, BF(w)), ' ', T.ueb.teile[name]] : null;
+}
+function rechnungGelb(K, { zeilen }) {
+  const z = zeilen.find(x => x.offen), ohneWert = wertlose(K);
+  return z ? [el('mark', null, fehlName(K.offenGef)), ' ', z.sub.at(-1).cloneNode(true),
+    ohneWert.length ? [el('br'), el('mark', null, T.offen.nichtImWert(ohneWert.length)), ' ', el('a', { href: offenLink(ohneWert.flatMap(p => p.ids)) }, T.kaeufe.ansehen)] : null] : null;
+}
+
+/* ---------- Unter dem Wert: Kapital, Gewinn, Rendite, Index, Bank; daneben die Hinweise ---------- */
 const notiz = (id, zahl, ...satz) => el('div', { class: 'ub-notiz', id }, el('p', { class: 'ub-zahl' }, zahl), el('p', null, satz));
+function kapitalNotiz(K, { z, k }) {
+  const { wert, zusatz, erklaerung } = kapitalVon(K, z, k), name = erkl(T.ueb.eingezahlt, erklaerung);
+  return notiz('n-kapital', B(wert), K.ZR.von ? [name, T.ueb.imZeitraum, zusatz] : [el('span', { class: 'ub-wort' }, name, zusatz[0]), zusatz.slice(1)]);   // das Komma bleibt am Wort
+}
 function gewinnNotiz(K, { z, k }) {
   const zr = !!K.ZR.von, ohne = K.offenGef.length ? [' ', T.ueb.gilt(fehlSatz(K.offenGef, T.ueb.ohneEines, T.ueb.ohneViele)), ' ', T.erkl.ohneFehlende] : null;
   return notiz('n-gewinn', BF((k.gilt ? k : z).gewinn), erkl(T.ueb.gewinn, [k.gilt ? T.erkl.gewinnKonto : zr ? T.erkl.gewinnZr : T.erkl.gewinn, ohne]),
     zr ? T.ueb.imZeitraum : T.ueb.bisher, k.gilt ? T.ueb.gewinnZusatzKonto : null);
 }
-// Mittel der vollen Kalenderjahre; ohne volles Jahr das laufende bzw. angebrochene. Die einzelnen Jahre stehen als kleine Tabelle in der Erklärung.
+// Verweis in „Charts“ hinter einem Satz; das Handy hat die Seite nicht
+const zuCharts = (id, text) => schmal() ? null : [' ', el('a', { id, class: 'ub-link', href: seitenLink('charts') }, text)];
+// Mittel der vollen Kalenderjahre; ohne volles Jahr das laufende bzw. angebrochene. Die einzelnen Jahre zeigt „Charts“. Als kleine Tabelle in der
+// Erklärung stehen sie nur, wo die Charts sie nicht zeigen: am Handy und bei Suche oder Filter (die Charts kennen nur die Depotwahl).
 function renditeNotiz(K) {
   const j = jahreVon(K), imJahr = j.mittel != null;
   let wert = leer(), satz = '';
   if (imJahr) { wert = PF(j.mittel); satz = j.mittel === -1 ? T.ueb.paTotal(j.total) : T.ueb.paMittel(j.voll) + (j.total ? T.ueb.paOhneTotal(j.total) : ''); }
   else if (j.jahre.length) { const l = j.jahre.filter(x => x.rendite != null).pop() || j.jahre[j.jahre.length - 1]; wert = PF(l.rendite); satz = l.seit11 ? T.ueb.paSeit11 : T.ueb.paAb(datum(l.von)); }
   const zeit = x => x.voll ? '' : x.laufend && x.seit11 ? T.ueb.jahrSeit11 : x.von.slice(5) !== '01-01' ? T.ueb.jahrAb(datum(x.von)) : x.bis.slice(5) !== '12-31' ? T.ueb.jahrBis(datum(x.bis)) : '';
-  const jahre = j.jahre.length ? [el('p', null, T.erkl.paJahre), el('table', { class: 'erkl-jahre' }, el('tbody', null, j.jahre.map(x =>
+  const hier = schmal() || gefiltert(K);
+  const jahre = hier && j.jahre.length ? [el('p', null, T.erkl.paJahre), el('table', { class: 'erkl-jahre' }, el('tbody', null, j.jahre.map(x =>
     el('tr', null, el('th', { scope: 'row' }, String(x.jahr), zeit(x) ? el('span', null, ' ' + zeit(x)) : null), el('td', null, x.rendite == null ? '–' : pct(x.rendite))))))] : null;
-  return notiz('n-rendite', wert, imJahr ? el('span', { class: 'nur-vorlesen' }, T.ueb.rendite, ' ') : null, erkl(imJahr ? T.ueb.imJahr : T.ueb.rendite, [jahre, el('p', null, T.erkl.pa)]), satz ? ', ' + satz : null);
-}
-const indexStandard = () => (D.index_standard && D.index[D.index_standard]) ? D.index_standard : Object.keys(D.index || {})[0];
-let wahlOffen = false;                                 // nach dem Wechsel des Index bleibt die Auswahl einmal stehen, wo man gerade ist
-function indexWahl(namen, idx) {
-  if (namen.length < 2) return [' ', el('a', { href: seitenLink('einstellungen', 'h-index') }, T.ueb.indexWechseln)];
-  const feld = el('select', { class: 'feld idx-wahl', id: 'idxWahl', 'aria-label': T.ueb.indexWahl, onchange: e => { wahlOffen = true; gehe({ idx: e.target.value === indexStandard() ? '' : e.target.value }, true); } },
-    namen.map(n => el('option', { value: n, selected: n === idx }, n)));
-  const platz = el('span', { id: 'index-wahl', hidden: !wahlOffen }, feld);
-  const auf = el('button', { type: 'button', class: 'ub-link', 'aria-expanded': String(wahlOffen), 'aria-controls': 'index-wahl', onclick: () => {
-    platz.hidden = !platz.hidden; auf.setAttribute('aria-expanded', String(!platz.hidden)); if (!platz.hidden) feld.focus(); } }, T.ueb.indexWechseln);
-  wahlOffen = false;
-  return [' ', auf, platz];
+  return notiz('n-rendite', wert, imJahr ? el('span', { class: 'nur-vorlesen' }, T.ueb.rendite, ' ') : null, erkl(imJahr ? T.ueb.imJahr : T.ueb.rendite, [jahre, el('p', null, T.erkl.pa)]), satz ? ', ' + satz : null, j.jahre.length ? zuCharts('zuJahren', T.charts.verweis.jahre) : null);
 }
 // Wie viel mehr oder weniger aus demselben Geld an denselben Tagen im Index geworden wäre (Käufe ohne Indexkurse zählen auf keiner Seite), dazu der Unterschied der Jahresrendite über dieselben Käufe. Den Fonds hinter dem Index nennt
 // GET /api/indizes (einmal je Datenstand). index_standard ist null, solange der gewählte Index keine Kurse hat: dann steht bis zum
-// nächsten Kurslauf der erste Index mit Kursen da, und der Satz sagt das.
+// nächsten Kurslauf der erste Index mit Kursen da, und ein Satz unter allen vier Zahlen sagt das (in der schmalen Spalte bräche er oft um).
 function indexNotiz(K, { z }) {
-  const idx = K.OPT.index, fonds = el('span'), ohne = el('p', { hidden: true }), nachsatz = (...x) => { ersetze(ohne, x); ohne.hidden = false; };
+  const idx = K.OPT.index, fonds = el('span'), ohne = el('p', { class: idx ? 'ub-index-satz' : null, hidden: true }), nachsatz = (...x) => { ersetze(ohne, x); ohne.hidden = false; };
   liste('/api/indizes').then(r => {
     const l = r.indizes || [], x = l.find(i => i.name === idx), std = l.find(i => i.standard);
     if (idx) fonds.textContent = T.erkl.indexFonds(idx, x && x.isin ? kennungText(x.isin) : '');
@@ -207,9 +226,8 @@ function indexNotiz(K, { z }) {
   if (!idx) return el('div', { id: 'n-index' }, ohne);
   const gi = ggIndex(gruppe(E, z.rs)), gm = gi && gruppe(E, gi.mit), pa = gm ? E.pa(gm) : null, pai = gm ? E.paIdx(gm) : null, d = pa != null && pai != null ? Math.round((pa - pai) * 1000) / 10 : null;
   const satz = indexSatz(gi ? gi.diff : 0, idx, [d == null ? null : T.ueb.indexPP(d, nf1.format(Math.abs(d))) + ' ', T.erkl.index, ' ', gi && gi.fehlt ? T.ueb.indexFehlt(gi.fehlt) + ' ' : null, K.offenGef.length ? T.erkl.ohneFehlende + ' ' : null, fonds]), wahl = indexWahl(Object.keys(D.index || {}), idx);
-  const mit = (n, x) => (n.append(x), n);
-  if (!gi) return mit(notiz('n-index', leer(), T.ueb.indexNichts, satz.at(-1), wahl), ohne);
-  return mit(notiz('n-index', satz[0], satz.slice(1), wahl), ohne);
+  if (!gi) return [notiz('n-index', leer(), T.ueb.indexNichts, satz.at(-1), wahl), ohne];
+  return [notiz('n-index', satz[0], satz.slice(1), wahl, zuCharts('zumVerlauf', T.charts.verweis.verlauf)), ohne];
 }
 // Vergleich mit der Bank: je Depot der jüngste Depotauszug, nur für die gezeigten Depots mit Bestand; ein nie verglichenes nennt der Satz.
 // Bis die Zahlen da sind, steht nur der Weg zum Vergleich; hat es der Satz am Strich schon gesagt, bleibt die Zeile weg. Sind einzelne
@@ -246,21 +264,25 @@ function meldenHier(K) {
   const arten = [...(K.ZR.von || endeVorher(K) ? [] : ['gewinn']), 'depot_hoch', 'depot_rueckgang'];
   return meldenKnopf(gew.length === 1 ? { arten, ziel: 'depot', ziel_id: gew[0], fuer: depotName(gew[0]) } : { arten: [...arten, 'rueckblick'], ziel: 'alle' });
 }
-// Was an den Zahlen geschätzt, veraltet oder nicht verglichen ist, steht zugeklappt in einer Zeile mit seiner Anzahl
-const hinweise = l => l.length ? el('details', { class: 'auf', id: 'zahlenHinweise' }, el('summary', null, T.ueb.hinweise(l.length)), l) : null;
-function notizen(K, L) {
-  return el('section', { class: 'ub-notizen', 'aria-label': T.ueb.kennzahlen },
-    nurOhne(K) ? el('p', { id: 'erstKaufpreis' }, T.ueb.erstKaufpreis) : el('div', { class: 'ub-zahlen' }, teil(() => gewinnNotiz(K, L)), teil(() => renditeNotiz(K)), teil(() => indexNotiz(K, L))),
-    teil(() => { const b = bankNotiz(K, L.s); return [b.vergleich, hinweise([b.hinweis, ...standNotizen(K)].filter(Boolean))]; }));
+// Was an den Zahlen geschätzt, veraltet oder nicht verglichen ist, steht mit seiner Anzahl in einer eigenen Kachel, am Handy anfangs zu
+function hinweise(K, bank) {
+  const l = [bank.hinweis, ...standNotizen(K)].filter(Boolean);
+  if (!l.length) return null;
+  const k = kachel('h-hinweise', T.ueb.hinweise(l.length), null, null, el('ul', { class: 'k-baender' }, l.map(x => el('li', null, x))), { klapp: 'zu' });
+  k.id = 'zahlenHinweise';
+  return k;
 }
+const notizen = (K, L, bank) => [
+  nurOhne(K) ? el('p', { id: 'erstKaufpreis' }, T.ueb.erstKaufpreis) : el('div', { class: 'ub-zahlen' }, teil(() => kapitalNotiz(K, L)), teil(() => gewinnNotiz(K, L)), teil(() => renditeNotiz(K)), teil(() => indexNotiz(K, L))),
+  teil(() => bank().vergleich)];
 
 /* ---------- Verlauf ---------- */
 // Linie und Fläche rechnen nur mit Papieren, deren Kaufpreis bekannt ist; gibt es keine anderen, steht der Wert allein da
 const verlaufVon = K => K.merk.verlauf !== undefined ? K.merk.verlauf : (K.merk.verlauf = nurOhne(K) ? verlaufGesamt(E, [], K.offenGef.map(r => r.t), K.OPT) : verlaufGesamt(E, K.gef.map(r => r.t), [], K.OPT));
 function verlaufTeil(K) {
   const v = verlaufVon(K), mitGeld = kontoVon(K).gilt, nur = nurOhne(K);
-  return el('section', { class: 'abschnitt', 'aria-labelledby': 'h-verlauf' },
-    el('h2', null, erkl(el('span', { id: 'h-verlauf' }, K.ZR.von ? T.ueb.verlauf(zrSatz(K.ZR)) : v ? T.ueb.verlaufSeit(D.tage[v.i0].slice(0, 4)) : T.ueb.verlaufNur), [mitGeld ? T.erkl.verlaufKonto : T.erkl.verlauf, K.offenGef.length && !nur ? ' ' + fehlSatz(K.offenGef, T.ueb.verlaufOhneEines, T.ueb.verlaufOhneViele) : null])),
+  return kachel('h-verlauf', K.ZR.von ? T.ueb.verlauf(zrSatz(K.ZR)) : v ? T.ueb.verlaufSeit(D.tage[v.i0].slice(0, 4)) : T.ueb.verlaufNur,
+    [mitGeld ? T.erkl.verlaufKonto : T.erkl.verlauf, K.offenGef.length && !nur ? ' ' + fehlSatz(K.offenGef, T.ueb.verlaufOhneEines, T.ueb.verlaufOhneViele) : null], null,
     el('div', { class: 'diagramm', id: 'cVerlauf', tabindex: '0', role: 'img', 'aria-label': T.ueb.verlaufAria }));
 }
 function verlaufZeichnen(box, K) {
@@ -277,54 +299,97 @@ function verlaufZeichnen(box, K) {
 }
 
 /* ---------- Gewinn je Papier, Aufteilung, Dividenden je Jahr ---------- */
-// Wie abschnitt() in ui/bausteine.js, mit einem Link oder Umschalter neben der Überschrift
-const abschnittMit = (id, text, erklText, daneben, ...inhalt) => el('section', { class: 'abschnitt', 'aria-labelledby': id }, el('div', { class: 'ub-kopf' }, el('h2', null, erkl(el('span', { id }, text), erklText)), daneben), inhalt);
-function beitragZeichnen(box, K) {
+// [isin, Gewinn, ohne Kurs] je Papier, die größten Beträge zuerst; ohne Kurs ist der Gewinn unbekannt, nicht 0 €
+function beitraege(K) {
+  if (K.merk.beitrag) return K.merk.beitrag;
   const je = new Map();
   for (const r of kopfVon(K).rs) { if (!je.has(r.t.isin)) je.set(r.t.isin, []); je.get(r.t.isin).push(r); }   // nach Steuern, mit Erträgen wie oben
-  const alle = K.merk.beitrag || (K.merk.beitrag = [...je].map(([isin, rs]) => [isin, gruppe(E, rs).gewinn]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])));
+  return K.merk.beitrag = [...je].map(([isin, rs]) => [isin, gruppe(E, rs).gewinn, rs.some(kursFehlt)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+}
+const beitragKern = K => { const [isin, w] = beitraege(K).find(x => !x[2]) || []; return isin ? [el('b', null, BF(w, 0)), ' ', erkl(w < 0 ? T.ueb.verlust : T.ueb.gewinn, T.erkl.beitrag), ', ', papier(isin).name] : null; };
+function beitragZeichnen(box, K) {
+  const alle = beitraege(K);
   const hoechstens = schmal() ? 8 : 12, gezeigt = alle.slice(0, hoechstens).sort((a, b) => b[1] - a[1]), rest = alle.slice(hoechstens), summe = rest.reduce((s, x) => s + x[1], 0);
-  const os = offenePapiere(K.offenGef), ohneKurs = isin => je.get(isin).some(kursFehlt);        // ohne Kurs ist der Gewinn unbekannt, nicht 0 €
-  balken(box, [...gezeigt.map(([isin, gw]) => ({ name: el('span', null, el('a', { href: seitenLink('papier', isin) }, papier(isin).name)), wert: ohneKurs(isin) ? 0 : gw, inhalt: ohneKurs(isin) ? el('span', { class: 'ub-fehlt' }, T.kaeufe.kursFehlt) : BF(gw, 0) })),
+  const os = offenePapiere(K.offenGef);
+  balken(box, [...gezeigt.map(([isin, gw, ohne]) => ({ name: el('span', null, el('a', { href: seitenLink('papier', isin) }, papier(isin).name)), wert: ohne ? 0 : gw, inhalt: ohne ? el('span', { class: 'ub-fehlt' }, T.kaeufe.kursFehlt) : BF(gw, 0) })),
     ...(rest.length ? [{ name: el('span', null, T.ueb.uebrige(rest.length)), wert: summe, inhalt: BF(summe, 0) }] : []),
     ...(os.length ? [{ name: el('span', null, el('a', { href: os.length === 1 ? seitenLink('papier', os[0].isin) : offenLink(os.flatMap(p => p.ids)) }, fehlSatz(K.offenGef, T.ueb.stueckVon, T.ueb.nPapiere))), wert: 0,
       inhalt: el('span', { class: 'ub-fehlt' }, T.ueb.gewinnOffen) }] : [])], { divergent: true, leerText: T.ueb.keineKaeufe });
 }
-function aufteilungZeichnen(box, K) {
+// { l: [[Wert des Merkmals, Depotwert]], größter zuerst, „ohne Angabe“ zuletzt; sum }
+function aufteilung(K) {
+  const merk = 'aufteilung|' + S.auf;
+  if (K.merk[merk]) return K.merk[merk];
   const auf = new Map(); let sum = 0;
   for (const r of [...K.gef, ...K.offenGef]) if (r.wert > 0) { const k = papier(r.t.isin)[S.auf] || '–'; auf.set(k, (auf.get(k) || 0) + r.wert); sum += r.wert; }
+  return K.merk[merk] = { l: [...auf].sort((a, b) => (a[0] === '–') - (b[0] === '–') || b[1] - a[1]), sum };
+}
+// Der größte Teil, auch wenn es „ohne Angabe“ ist, das im Bild zuletzt steht
+function aufKern(K) {
+  const { l, sum } = aufteilung(K);
+  if (!l.length) return null;
+  const [k, w] = l.reduce((a, x) => x[1] > a[1] ? x : a);
+  return [el('b', { class: 'num' }, nf1.format(w / sum * 100) + ' %'), ' ', erkl(T.ueb.anteil, T.erkl.auf), ', ', dimWert(S.auf, k)];
+}
+function aufteilungZeichnen(box, K) {
+  const { l, sum } = aufteilung(K);
   const link = k => adresse('kaeufe', '', { f: filterText({ ...filterLesen(), [S.auf]: [k] }), k: '', sel: '' });
-  balken(box, [...auf].sort((a, b) => (a[0] === '–') - (b[0] === '–') || b[1] - a[1]).map(([k, w]) => ({ name: el('span', null, el('a', { href: link(k) }, dimWert(S.auf, k)), k === '–' ? [el('span', { class: 'sub' }, el('a', { href: seitenLink('einstellungen', 'h-pap') }, T.ueb.angabenErgaenzen))] : null),
+  balken(box, l.map(([k, w]) => ({ name: el('span', null, el('a', { href: link(k) }, dimWert(S.auf, k)), k === '–' ? [el('span', { class: 'sub' }, el('a', { href: seitenLink('einstellungen', 'h-pap') }, T.ueb.angabenErgaenzen))] : null),
     wert: w, inhalt: [nf1.format(w / sum * 100) + ' %', el('span', { class: 'ub-betrag' }, B(w, 0))] })), { neutral: true, leerText: T.ueb.keinBestand });
 }
-const ertragJahreVon = K => zahlungsJahre([...K.gef, ...K.offenGef]).slice(-10);
+const ertragJahreVon = K => K.merk.ertragJahre || (K.merk.ertragJahre = zahlungsJahre([...K.gef, ...K.offenGef]).slice(-10));
 function ertragZeichnen(box, K) {
   const j = ertragJahreVon(K);
   if (!j.length) { ersetze(box, leereAnsicht('klein', { satz: T.ertr.keine })); return; }
-  jahresBild(box, j, 170);
+  jahresBild(box, j);
 }
 // Neu gezeichnet wird nur das Bild; die Tabelle mit denselben Zahlen steht einmal darunter
 function ertragTabelle(K) { const j = ertragJahreVon(K); return j.length ? jahresTabelle(j) : null; }
+const ertragKern = K => { const x = ertragJahreVon(K).at(-1); return x ? [el('b', null, B(x[1].n, 0)), ' ', erkl(T.ertr.ausgezahlt, T.erkl.ertragUeb), ' ' + x[0]] : null; };
+
+/* ---------- Zuletzt eingegangen ---------- */
+// Dividenden und Zinsen wie auf „Dividenden & Zinsen“, ohne Steuern und Entgelte: am Rechner die letzten sieben, am Handy fünf
+function zuletztKachel(K) {
+  const l = zahlungen([...K.gef, ...K.offenGef]).filter(z => z.zahlung), da = l.slice(0, schmal() ? 5 : 7), ohne = da.reduce((n, z) => n + z.fehlt.size, 0);
+  const zeile = z => el('li', null, el('span', null, el('a', { href: seitenLink('papier', z.isin) }, papier(z.isin).name),
+    el('span', { class: 'sub' }, datum(z.tag), ', ', T.art[z.aus] || T.herkunft[z.aus] || T.art[z.typ] || z.typ, z.selbst_gebucht ? [', ', selbstWeg(z)] : null,
+      z.ohne ? [' ', el('mark', null, T.beleg.fehlt), ' ', belegAnhaengen('leise mini')] : z.keiner ? ', ' + T.beleg.keiner : null)), el('span', { class: 'ub-zahlung' }, B(z.n)));
+  return kachel('h-zuletzt', T.ueb.zuletztTitel, null, el('a', { href: seitenLink('ertraege') }, T.ueb.alleZahlungen),
+    da.length ? el('ul', { class: 'k-baender ub-zuletzt' }, da.map(zeile)) : leereAnsicht('klein', { satz: T.ertr.nichts }),
+    { klapp: 'zu', kern: l.length ? [el('b', null, B(l[0].n)), T.ueb.amTag(datum(l[0].tag))] : null,
+      gelb: belegeFehlen(ohne) });
+}
 
 /* ---------- Die Seite ---------- */
+// Für Kernzeile und Gelbes: Scheitert die Rechnung, sagt es schon der Inhalt der Kachel
+const still = fn => { try { return fn(); } catch (e) { return null; } };
 export function uebersicht(box, K) {
   if (!D.tranchen.length) { leeresKonto(box); return; }
   const n = K.gef.length + K.offenGef.length;
   let lage = null;
   const L = () => lage || (lage = lageVon(K));          // scheitert die Rechnung, erscheinen die übrigen Teile trotzdem
+  let gemerkt = null;                                   // der Vergleich mit der Bank steht unter den Zahlen oder zählt als Hinweis
+  const bank = () => gemerkt || (gemerkt = bankNotiz(K, L().s));
   const da = teil(() => !L().ohneBestand) !== false;
+  const melden = da && schmal();                         // am Handy zuerst die Zahlen, dann „Benachrichtigen, wenn …“
   ersetze(box,
-    kopf(T.seiten.uebersicht, T.ueb.unter(depotSatz(), gefiltert(K) ? T.ueb.vonAllen(n, K.alleD.length + K.offenR.length) : T.ueb.kaeufe(n), zrSatz(K.ZR)), [zeitraumWahl(), meldenHier(K)], depotWahl()),
+    kopf(T.seiten.uebersicht, T.ueb.unter(depotSatz(), gefiltert(K) ? T.ueb.vonAllen(n, K.alleD.length + K.offenR.length) : T.ueb.kaeufe(n), zrSatz(K.ZR)), [zeitraumWahl(), melden ? null : meldenHier(K)], depotWahl()),
     chips({ ohneWeg: !da }),
     // passt nichts, steht hier nur der Weg zurück: eine große Null sähe aus wie ein leeres Depot
     da ? null : leereAuswahl(K, K.alleD.length + K.offenR.length > 0, { treffer: T.leer.keinKauf, zeitraum: T.ueb.keinBestand }),
-    da ? [el('section', { class: 'ub-stand-wert' + (kurseLaufen() ? ' vorlaeufig' : ''), 'aria-label': T.ueb.depotwert }, teil(() => wertTeil(K, L()))),
-      teil(() => notizen(K, L())),
-      el('section', { class: 'ub-rechnung', 'aria-label': T.ueb.rechnungTitel }, teil(() => rechnungTeil(K, L()))),
+    da ? [el('div', { class: 'ub-oben' },
+      el('div', null,
+        el('section', { class: 'ub-stand-wert' + (kurseLaufen() ? ' vorlaeufig' : ''), 'aria-label': T.ueb.depotwert }, teil(() => wertTeil(K, L()))),
+        el('section', { class: 'ub-notizen', 'aria-label': T.ueb.kennzahlen }, teil(() => notizen(K, L(), bank))),
+        melden ? meldenHier(K) : null),
+      teil(() => hinweise(K, bank()))),
       teil(() => verlaufTeil(K)),
-      abschnittMit('h-beitrag', T.ueb.beitragTitel, T.erkl.beitrag, el('a', { href: seitenLink('kaeufe') }, T.ueb.allePapiere(new Set([...K.gef, ...K.offenGef].map(r => r.t.isin)).size)), el('div', { class: 'balken', id: 'cBeitrag' })),
-      el('div', { class: 'ub-paar' },
-        abschnittMit('h-auf', T.ueb.aufTitel, T.erkl.auf, segment(T.ueb.aufTitel, Object.entries(T.ueb.aufWahl), S.auf, w => gehe({ auf: w }, true)), el('div', { class: 'balken', id: 'cAuf' })),
-        abschnittMit('h-ertr', T.ueb.ertragTitel, T.erkl.ertragUeb, el('a', { href: seitenLink('ertraege') }, T.ueb.alleErtraege), el('div', { class: 'diagramm', id: 'cErtrag' }), teil(() => ertragTabelle(K))))] : null);
-  for (const [id, zeichnen] of [['cVerlauf', verlaufZeichnen], ['cBeitrag', beitragZeichnen], ['cAuf', aufteilungZeichnen], ['cErtrag', ertragZeichnen]]) if ($(id)) kasten($(id), b => zeichnen(b, K));   // erst im Dokument haben sie ihre Breite
+      kachel('h-rechnung', T.ueb.rechnungTitel, null, null, teil(() => rechnungTeil(K, L())), { klasse: 'ub-rechnung', klapp: 'zu', kern: still(() => rechnungKern(K, L())), gelb: still(() => rechnungGelb(K, L())) }),
+      kachelReihe('links',
+        kachel('h-beitrag', T.ueb.beitragTitel, T.erkl.beitrag, el('a', { href: seitenLink('kaeufe') }, T.ueb.allePapiere(new Set([...K.gef, ...K.offenGef].map(r => r.t.isin)).size)), el('div', { class: 'balken', id: 'cBeitrag' }), { klapp: 'zu', kern: still(() => beitragKern(K)) }),
+        teil(() => zuletztKachel(K))),
+      kachelReihe('links',
+        kachel('h-ertr', T.ueb.ertragTitel, T.erkl.ertragUeb, el('a', { href: seitenLink('ertraege') }, T.ueb.alleErtraege), [el('div', { class: 'diagramm', id: 'cErtrag' }), teil(() => ertragTabelle(K))], { klapp: 'zu', kern: still(() => ertragKern(K)) }),
+        kachel('h-auf', schmal() ? T.ueb.aufNach(T.dim[S.auf]) : T.ueb.aufTitel, T.erkl.auf, segment(T.ueb.aufTitel, Object.entries(T.ueb.aufWahl), S.auf, w => gehe({ auf: w }, true)), el('div', { class: 'balken', id: 'cAuf' }), { klapp: 'zu', kern: still(() => aufKern(K)) }))] : null);
+  for (const [id, zeichnen] of [['cVerlauf', verlaufZeichnen], ['cBeitrag', beitragZeichnen], ['cAuf', aufteilungZeichnen], ['cErtrag', ertragZeichnen]]) if ($(id)) sobaldOffen($(id), b => kasten(b, x => zeichnen(x, K)));   // erst im Dokument und offen haben sie ihre Breite
 }

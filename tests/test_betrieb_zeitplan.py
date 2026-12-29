@@ -475,3 +475,27 @@ def test_gescheiterte_neupruefung_haelt_wartende_belege_nicht_auf(env, lage, mon
     con = db.oeffnen(ms.datenbank(env, nutzer[1].id))
     assert db.einstellung(con, "wartende_bis") is None
     con.close()
+
+
+def test_eingang_merkt_sich_versuche_ueber_einen_neustart_und_sagt_was_beiseite_liegt(env, lage, monkeypatch):
+    """Eine nur vorübergehend nicht prüfbare Datei bleibt liegen; nach dem dritten Versuch, auch über Neustarts hinweg, nennt der Status sie."""
+    import os
+    app, nutzer, _, _, neu = lage
+    monkeypatch.setattr(zeitplan.annahme.kind, "im_kind",
+                        lambda *a, **kw: {"zustand": "abgewiesen", "grund": "nicht prüfbar", "voruebergehend": True})
+    eingang = nutzer[0].ordner / "eingang"
+    eingang.mkdir()
+    datei = eingang / "a.pdf"
+    datei.write_bytes(b"%PDF-a")
+    os.utime(datei, (MITTAG - 600, MITTAG - 600))
+    kopf = ms.kopfzeilen(env)
+    with TestClient(app, base_url=BASIS) as c:
+        for i in range(3):
+            assert datei.exists()
+            app.state.zeitplan = plan = neu(Uhr(MITTAG + 61 * i))                     # jedes Mal ein neuer Zeitplan: wie nach einem Neustart
+            assert "abgewiesen" not in c.get("/api/status", headers=kopf).json()["eingangsordner"]
+            plan.tick()
+        assert not datei.exists() and len(list((eingang / "abgewiesen").iterdir())) == 1
+        s = c.get("/api/status", headers=kopf)
+        assert s.json()["eingangsordner"]["abgewiesen"] == 1 and "a.pdf" not in s.text
+        assert "abgewiesen" not in c.get("/api/status", headers=ms.kopfzeilen(env, nutzer="zweit")).json()["eingangsordner"]

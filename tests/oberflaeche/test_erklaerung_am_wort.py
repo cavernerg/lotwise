@@ -1,4 +1,5 @@
 """Erklärung am Wort: Das gepunktete Wort selbst erklärt sich, schon beim Darüberfahren; Finger, Tastatur, Escape, Tippen daneben."""
+import pytest
 from playwright.sync_api import expect
 
 BLASE = "#erkl-blase"
@@ -190,4 +191,32 @@ def test_spaltenkopf_erklaert_und_sortiert(seite):
     k.click()
     p.wait_for_function("alt => location.href !== alt", arg=vorher)                      # der Klick sortiert, die Blase bleibt nicht hängen
     assert p.locator("#seite thead button.wort-an").nth(1).get_attribute("aria-describedby")
+    s.sauber()
+
+
+@pytest.mark.parametrize("adresse, feld", [("#/umsaetze?uf=a%3Dliste", "#umsSuche"), ("#/belege?t=alle", "#bsuche")])
+def test_suchfeld_erklaert_nicht_beim_tippen(seite_konto, adresse, feld):
+    """Nach jeder Tipppause ersetzt die Suche ihr Feld und setzt den Fokus darauf: Das ist kein neuer Besuch, die Erklärung läge über den
+    Treffern. Mit der Tabulatortaste erklärt sich das Feld weiter, bis man tippt."""
+    s = seite_konto(1440)
+    p = s.oeffne(adresse)
+    blase = p.locator(BLASE)
+    p.locator(feld).click()
+    p.locator(feld).press_sequentially("Div", delay=20)
+    p.wait_for_function("s => new URL(location.href).hash.includes(s)", arg="Div")
+    s.ruhig()
+    expect(p.locator(feld)).to_be_focused()
+    expect(blase).to_be_hidden()
+    p.locator("h1").click()
+    p.locator(feld).focus()                  # zurück mit der Tabulatortaste
+    p.keyboard.press("Shift+Tab")
+    p.keyboard.press("Tab")
+    expect(p.locator(feld)).to_be_focused()
+    expect(blase).to_be_visible()
+    p.keyboard.press("End")                  # mit Tab gekommen ist der alte Suchtext markiert
+    p.keyboard.type("x")
+    expect(blase).to_be_hidden()
+    p.wait_for_function("s => new URL(location.href).hash.includes(s)", arg="Divx")
+    s.ruhig()
+    expect(blase).to_be_hidden()
     s.sauber()

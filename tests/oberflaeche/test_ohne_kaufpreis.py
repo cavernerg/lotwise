@@ -61,6 +61,10 @@ def neu(browser, tmp_path):
 def test_uebersicht_wert_vollstaendig_gewinn_benannt(neu, breite):
     s = neu(breite)
     p = s.oeffne("#/uebersicht")
+    if breite == 390:                                                                          # die Rechnung ist zu: was fehlt, steht gelb darunter, mit Weg
+        expect(p.locator(".kachel[aria-labelledby=h-rechnung] .k-gelb")).to_have_text("Kaufpreis fehlt Kaufpreis eintragen")
+        expect(p.locator(".kachel[aria-labelledby=h-rechnung] .k-gelb a")).to_be_visible()
+        s.aufklappen("#h-rechnung .k-knopf", "#h-auf .k-knopf")
     z = zahlen(p)
     assert (z["wert"], z["netto"], z["gewinn"], z["summe"]) == (3100, 1500, 100, 100)          # 1.200 + 400 + 1.500; 1.600 − 1.500
     expect(satz(p)).to_contain_text("Davon mit Kaufpreis: 1.600 €. Dafür hast du unterm Strich 1.500 € eingezahlt.")
@@ -69,7 +73,7 @@ def test_uebersicht_wert_vollstaendig_gewinn_benannt(neu, breite):
     expect(notiz(p, "gewinn").locator(".erkl-text")).to_contain_text("Papiere ohne Kaufpreis oder Erlös zählen nicht mit.")
     assert betrag(p.locator(HINWEIS)) == 1500
     expect(p.locator(HINWEIS)).to_contain_text(re.compile(r"^Kaufpreis fehlt.*50 Stück Ohne AG\. Kaufpreis eintragen"))
-    expect(p.locator("h2", has=p.locator("#h-verlauf")).locator(".erkl-text")).to_contain_text("Ohne die 50 Stück Ohne AG.")
+    expect(p.locator("h2#h-verlauf .erkl-text")).to_contain_text("Ohne die 50 Stück Ohne AG.")
     expect(p.locator("#cAuf")).to_contain_text("3.100 €")
     p.locator("#cVerlauf").focus()
     p.keyboard.press("End")
@@ -137,12 +141,25 @@ def test_weder_kurs_noch_kaufpreis_steht_unter_der_rechnung(neu):
     s.sauber()
 
 
+def test_was_im_wert_fehlt_steht_auch_an_der_zugeklappten_rechnung(neu):
+    s = neu(390, stumm=True)
+    p = s.oeffne("#/uebersicht")
+    gelb = p.locator(".k-klappt:has(#h-rechnung) .k-gelb")
+    expect(p.locator("#wertFehlt")).to_be_hidden()
+    expect(gelb.locator("mark")).to_have_text(["Kaufpreis fehlt", "1 Papier fehlt im Wert"])
+    assert gelb.bounding_box()["width"] <= 390
+    gelb.locator("a").last.tap()
+    expect(p.locator("#kaufAuszug")).to_contain_text("Kaufpreis fehlt")
+    assert STUMM in p.url
+    s.sauber()
+
+
 def test_nur_papiere_ohne_kaufpreis_keine_nullen(neu):
     s = neu(nur_offen=True)
     p = s.oeffne("#/uebersicht")
     assert euro(p.locator("#depotwert").inner_text()) == 1500
     expect(p.locator(".ub-notizen")).to_contain_text("Gewinn und Rendite lassen sich erst rechnen, wenn der Kaufpreis eingetragen ist.")
-    expect(p.locator("#n-gewinn, #n-rendite, #n-index")).to_have_count(0)
+    expect(p.locator("#n-kapital, #n-gewinn, #n-rendite, #n-index")).to_have_count(0)
     expect(p.locator("#rechnung tr")).to_have_count(2)                                         # was fehlt und die Summe, keine Null dazwischen
     expect(posten(p, "Investiertes Kapital")).to_have_count(0)
     s.sauber()
@@ -182,6 +199,9 @@ def test_voller_hinweis_einmal_sonst_ein_kurzer_vermerk(neu, breite, weitere):
     """Die Zeile der Rechnung sagt, was fehlt, und führt hin: bei einem Papier zum Kauf, bei mehreren zur Liste. Ohne was der Gewinn gilt, sagt seine Erklärung."""
     s = neu(breite, weitere=weitere)
     p = s.oeffne("#/uebersicht")
+    if breite == 390:
+        expect(p.locator(".kachel[aria-labelledby=h-rechnung] .k-gelb a")).to_be_visible()          # auch zugeklappt steht der Weg da
+        s.aufklappen("#h-rechnung .k-knopf", "#h-beitrag .k-knopf")
     p.locator("#cBeitrag .ub-fehlt").wait_for()
     expect(p.locator("#seite .ohne-preis")).to_have_count(0)
     assert len(re.findall(r"Kaufpreis\s+(eintragen|fehlt)", p.locator("#rechnung").inner_text())) == (1 if weitere else 2)

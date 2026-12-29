@@ -2,6 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const seite = document.body.dataset.seite;
 const q = new URLSearchParams(location.search);
+// Der Code einer Einladung steht hinter dem #, das kein Browser mitschickt; in älteren Einladungen noch als ?einladung=
+const EINLADUNG = new URLSearchParams(location.hash.slice(1)).get('einladung') || q.get('einladung');
+addEventListener('hashchange', () => location.reload());   // eine Einladung, eingefügt in den Tab, der diese Seite schon zeigt
 
 try {   // Darstellung wie in der App (oberflaeche/js/thema.js)
   const t = localStorage.getItem('lotwise.thema');
@@ -18,6 +21,7 @@ const FEHLER = {
   anbieter: 'Die Anmeldung über SSO wurde abgebrochen.',
   einladung: 'Die Einladung ist ungültig oder abgelaufen.',
   abgemeldet: 'Du warst inzwischen abgemeldet. Melde dich an und verknüpfe SSO dann erneut.',
+  beschaeftigt: 'Gerade melden sich viele über SSO an. Versuch es gleich noch einmal.',
   sso: 'Die Anmeldung über SSO ist fehlgeschlagen. Versuch es noch einmal; bleibt es so, steht der Grund im Log.',
 };
 
@@ -102,10 +106,11 @@ function warten(knopf, text) {
 
 async function anmeldenSeite(z) {
   if (z.einrichtung) { location.replace('einrichten.html'); return; }
-  if (z.angemeldet && !q.get('einladung') && !q.get('neu')) { location.replace('/'); return; }
-  const einladung = q.get('einladung');
+  if (z.angemeldet && !EINLADUNG && !q.get('neu')) { location.replace('/'); return; }
+  const einladung = EINLADUNG;
   if (einladung) history.replaceState(null, '', location.pathname);   // Einmal-Code nicht in Verlauf und Lesezeichen
-  if (q.get('fehler')) melden(FEHLER[q.get('fehler')] || FEHLER.sso);
+  const fehler = q.get('fehler');
+  if (fehler) melden(Object.hasOwn(FEHLER, fehler) ? FEHLER[fehler] : FEHLER.sso);
   const form = $('lokal');
   form.hidden = !z.lokal || !!einladung;
   $('fuss').hidden = !!einladung;                                      // eine Einladung kennt kein Passwort

@@ -5,7 +5,7 @@ import { api, sende } from '../api.js';
 import { datum, zeitpunkt } from '../format.js';
 import { adresse, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
-import { abschnitt, hinweis, knopf, leereAnsicht, mehrKnopf } from '../ui/bausteine.js';
+import { abschnitt, aufklapper, hinweis, knopf, leereAnsicht, mehrKnopf } from '../ui/bausteine.js';
 import { erkl, erklAn } from '../ui/erklaerung.js';
 import { auswahl, fehlerAmKnopf, ladeFehler, option, optionen, textFeld } from '../ui/felder.js';
 import { leerPruefen } from '../ui/maske.js';
@@ -29,7 +29,7 @@ const kopfzeile = spalten => el('thead', null, el('tr', null, spalten.map(([name
 export const einstellungenTeil = box => laden(box).catch(e => ersetze(box, e.status === 404 || e.status === 400 ? abschnitt('h-leer', T.konto.keinKontoTitel, null, satz(T.ki.keinKonto)) : ladeFehler(T.laden.ki, e, () => einstellungenTeil(box))));
 async function laden(box) {
   const [d, k] = await Promise.all([api('/api/ki'), api('/api/konto')]);
-  const neu = el('div', { hidden: true }), schluessel = el('div'), verlauf = el('div');
+  const neu = el('div', { hidden: true }), schluessel = el('div', { class: 'k-rand' }), verlauf = el('div', { class: 'k-rand' });
   const zeichne = () => ersetze(schluessel, schluesselListe(d, k.konto.lokal, () => api('/api/ki').then(stand).catch(fehlerAmKnopf)));
   const stand = s => { d.erlaubt = s.erlaubt; d.schluessel = s.schluessel; zeichne(); };
   ersetze(box,
@@ -53,8 +53,8 @@ function schluesselListe(d, mitPasswort, danach) {
   const S = T.ki.sp, gueltig = d.schluessel.filter(s => s.gueltig), frueher = d.schluessel.filter(s => !s.gueltig);
   return [gueltig.length ? el('table', { class: 't schmal es-ki-t', id: 'kiSchluessel', 'aria-labelledby': 'h-ki-schl' },
     kopfzeile([[S.schluessel], [S.darf, 'nb'], [erkl(S.betraege, T.ki.betraegeSichtschutz)], [S.bis, 'nb'], [el('span', { class: 'vh' }, S.aktion)]]), el('tbody', null, gueltig.map(s => zeile(s, mitPasswort, danach)))) : leereAnsicht('klein', { satz: T.ki.keineSchluessel }),
-  frueher.length ? el('details', { class: 'auf', id: 'kiFrueher' }, el('summary', null, T.ki.frueher(frueher.length)), el('ul', { class: 'bn-liste' }, frueher.map(s => el('li', null, el('span', { class: 'bn-text' }, el('b', null, s.name), ' ', s.anfang + '…',
-    el('span', { class: 'es-zusatz' }, [s.widerrufen ? T.ki.widerrufenAm(tag(s.widerrufen)) : T.ki.abgelaufenAm(tag(s.bis)), benutzt(s), aufrufe(s)].filter(Boolean).join(', '))))))) : null,
+  frueher.length ? aufklapper('frueher', T.ki.frueher(frueher.length), el('ul', { class: 'bn-liste' }, frueher.map(s => el('li', null, el('span', { class: 'bn-text' }, el('b', null, s.name), ' ', s.anfang + '…',
+    el('span', { class: 'es-zusatz' }, [s.widerrufen ? T.ki.widerrufenAm(tag(s.widerrufen)) : T.ki.abgelaufenAm(tag(s.bis)), benutzt(s), aufrufe(s)].filter(Boolean).join(', ')))))), { id: 'kiFrueher' }) : null,
   el('div', { class: 'knopfreihe' }, knopf(T.ki.anlegen, { id: 'kiAnlegen', 'data-schreibt': '', disabled: !d.erlaubt, 'aria-describedby': d.erlaubt ? null : 'kiWarumNicht', onclick: () => anlegenDialog(d, mitPasswort) }, NEU ? '' : 'haupt')),
   d.erlaubt ? null : satz(T.ki.erstErlauben, null, { id: 'kiWarumNicht' })];
 }
@@ -129,7 +129,7 @@ function neuerSchluessel(box, danach) {
 // --- Programme verbinden ---
 function programme(d) {
   const schritte = l => el('ol', { class: 'es-ki-punkte' }, l.map(s => el('li', null, s)));
-  const auf = (titel, ...kinder) => el('details', { class: 'auf' }, el('summary', null, titel), kinder);
+  const auf = (titel, ...kinder) => aufklapper(titel, titel, kinder);
   return [auf(T.ki.code.titel, schritte(T.ki.code.schritte), kopierFeld('kiVorlage', T.ki.vorlage, T.ki.befehlZeile(d.adresse, T.ki.platzhalter), T.ki.vorlageKopieren)),
     auf(T.ki.desktop.titel, el('div', { class: 'knopfreihe' }, el('a', { class: 'knopf', href: '/api/ki/lotwise.mcpb', download: '' }, T.ki.desktop.laden)), schritte(T.ki.desktop.schritte), satz(T.ki.desktop.anleitungen),
       el('ul', { class: 'es-ki-punkte es-ki-laden' }, d.anleitungen.map(a => el('li', null, el('a', { href: `/api/ki/anleitungen/${encodeURIComponent(a.name)}.zip`, download: '' }, a.titel))))),
@@ -158,6 +158,7 @@ async function verlaufLaden(box, ab, zeilen) {
     const neue = r.vorgaenge.map(v => vorgang(v, fragen));
     l.append(...neue);
     if (!zeilen) box.replaceChildren(el('table', { class: 't schmal', id: 'kiVerlauf', 'aria-labelledby': 'h-ki-verl' }, kopfzeile([[S.was], [S.programm, 'nb'], [S.wann]]), l), el('div', { class: 'knopfreihe' }));
+    box.lastElementChild.hidden = r.weiter == null;
     ersetze(box.lastElementChild, r.weiter == null ? null : mehrKnopf(false, T.zeigen.aeltere(r.gesamt - r.weiter), () => verlaufLaden(box, r.weiter, l)));
     if (zeilen && neue.length) { neue[0].tabIndex = -1; neue[0].focus(); }   // weiter bei der ersten neuen Zeile
   } catch (e) { if (zeilen) fehlerAmKnopf(e); else ersetze(box, ladeFehler(T.laden.verlauf, e, () => verlaufLaden(box, 0))); }

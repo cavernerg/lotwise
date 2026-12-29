@@ -26,7 +26,7 @@ GEFILTERT = {
     "uebersicht": "#/uebersicht?f=land:Nirgends", "kaeufe": "#/kaeufe?f=land:Nirgends", "kaeufe-zwei": "#/kaeufe?f=land:Nirgends&q=xyzzy", "ertraege": "#/ertraege?f=land:Nirgends",
     "belege-alle": "#/belege?t=alle&st=fehler", "umsaetze-liste": "#/umsaetze?uf=a%3Dliste%26min%3D99999999",
 }
-ZEITRAUM = {"uebersicht": "#/uebersicht?zr=j2001", "kaeufe": "#/kaeufe?zr=j2001", "ertraege": "#/ertraege?zr=j2001", "papier": "#/papier/ZZ00POLA0004?zr=j2001", "kauf": "#/papier/ZZ00POLA0004?zr=j2001&k=3"}
+ZEITRAUM = {"uebersicht": "#/uebersicht?zr=j2001", "kaeufe": "#/kaeufe?zr=j2001", "ertraege": "#/ertraege?zr=j2001", "charts": "#/charts?zr=j2001", "charts-vergleich": "#/charts/vergleich?zr=j2001", "papier": "#/papier/ZZ00POLA0004?zr=j2001", "kauf": "#/papier/ZZ00POLA0004?zr=j2001&k=3"}
 LAGE = "#seite [data-lage={}]"
 
 
@@ -107,6 +107,10 @@ def test_jede_suche_ohne_treffer_zeigt_den_weg_zurueck(voll, breite):
             continue
         durchsucht.add(name)
         zeilen = p.locator("#seite tbody tr").count()
+        if name == "umsaetze":                                                      # von den Monaten führt die Suche in die Liste, geleert steht sie ganz da
+            p = s.oeffne(SEITEN["umsaetze-liste"])
+            zeilen = p.locator("#seite tbody tr").count()
+            p = s.oeffne(adresse)
         feld.fill("xyzzy")
         t = p.locator(LAGE.format("treffer") + ":visible")
         expect(t, name).to_have_count(1)                                            # die Suche wartet auf das Ende des Tippens

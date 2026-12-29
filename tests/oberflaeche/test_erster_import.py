@@ -62,7 +62,7 @@ def test_erster_import_depot_und_konto_auf_einer_seite(browser, tmp_path):
             p.locator("#formular button[type=submit]").click()
             p.locator("#toast", has_text="umbenannt").wait_for()
             nummern = p.locator("section", has=p.locator("#h-zuo")).locator("table tbody", has_text="Depot Familie")
-            expect(nummern).not_to_contain_text("Bankkonto")                               # die stehen unter „Bankkonto“
+            expect(nummern).not_to_contain_text("Bankkonto")                               # die stehen unter „Konten“
             p.get_by_role("link", name="Bankkonten verwalten").click()
             p.locator("#bankkontenTab").get_by_role("button", name=re.compile("^Depot ändern")).first.click()
             p.locator("#formular select[name=ziel]").select_option("")

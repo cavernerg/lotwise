@@ -26,7 +26,7 @@ ABSCHNITTE = {
     "darstellung": ["Farben"],
     "ueber": ["Stand der Daten", "Version und Lizenz"],
 }
-VERWALTER = {"papiere": ("Kurse", "Kurse tagsüber"), "benachrichtigungen": ("Verlauf", "Erlaubte eigene Server")}
+VERWALTER = {"papiere": ("Kurse", "Kurse tagsüber"), "ueber": (None, "Neue Versionen"), "benachrichtigungen": ("Verlauf", "Erlaubte eigene Server")}
 RUHE = "form.ruhe input[name=max_tag]"
 
 
@@ -101,7 +101,7 @@ def test_jeder_reiter_zeigt_seine_abschnitte_und_nur_diese(konto, verwalter, bre
         soll = list(ABSCHNITTE[name])
         if verwalter and name in VERWALTER:
             nach, neu = VERWALTER[name]
-            soll.insert(soll.index(nach) + 1, neu)
+            soll.insert(soll.index(nach) + 1 if nach else 0, neu)
         if name == "papiere" and not verwalter:                                             # das leere Konto: die leere Ansicht statt „Kurse“
             soll = ["Noch keine Papiere"]
         _wechsle(p, name)
@@ -180,7 +180,7 @@ MARKEN = {"einst-meldungen": ("benachrichtigungen", None), "h-zuo": ("depots", "
            "index-wahl": ("berechnung", "Vergleichsindex"), "h-index": ("berechnung", "Vergleichsindex"),
            "h-folge": ("berechnung", "Welche Stücke gelten als zuerst verkauft?"), "h-steuer": ("berechnung", "Vor oder nach Steuern"),
            "h-ie": ("daten", "Alles sichern"), "import-export": ("daten", "Alles sichern"), "h-import": ("daten", "Einlesen"), "h-pap": ("papiere", "Kurse"),
-           "h-stand-daten": ("ueber", "Stand der Daten"),
+           "h-stand-daten": ("ueber", "Stand der Daten"), "h-version": ("ueber", "Neue Versionen"),
            "h-einst-0": ("benachrichtigungen", None), "h-einst-5": ("darstellung", None), "h-einst-7": ("ueber", None)}
 
 
@@ -316,7 +316,7 @@ def test_depots_in_einer_tabelle_und_leere_nummern(seite):
     fremd = p.locator("tbody tr", has_text="wird nicht verwendet")
     expect(fremd.locator(".nr-ende")).to_have_text("05")
     expect(fremd.get_by_role("button", name=re.compile("^Doch verwenden"))).to_be_visible()
-    expect(p.locator("tbody tr", has_text="Bankkonto")).to_have_count(0)                         # die stehen unter „Bankkonto“
+    expect(p.locator("tbody tr", has_text="Bankkonto")).to_have_count(0)                         # die stehen unter „Konten“
     s.sauber()
 
 
@@ -382,4 +382,34 @@ def test_papiere_suchen_und_steuern_waehlen(seite):
     p.locator("nav a", has_text="Papiere").first.click()
     expect(p.locator("#seite h1")).to_have_text("Papiere")
     assert "steuer=0" in p.url and "div=0" in p.url                                              # die Wahl reist mit
+    s.sauber()
+
+
+# Je Bereich: die Kacheln in ihrer Reihenfolge (Überschrift oder Name) und je Kachel, was darin liegen muss
+KACHELN = {
+    "depots": [("h-zuo", "table.es-depots")],
+    "papiere": [("h-pap", "#papierSuche"), ("h-kurse-tag", "[name=kurse_tag_bedingungen]")],
+    "berechnung": [("h-folge", "[name=folge]"), ("h-steuer", "[name=steuer]"), ("h-index", "[name=kennung]")],
+    "daten": [("h-ie", "#exportSchutz"), ("h-andere", "#exportFormat"), ("h-import", "#importVorschau"), ("h-stapel", ".leere-ansicht, table.t")],
+    "darstellung": [("h-thema", "[name=thema]"), ("Beträge und Stückzahlen verbergen", "[name=verbergen]")],
+    "ueber": [("h-version", "[name=versionspruefung]"), ("h-stand-daten", "dl"), ("h-ueber", "a[href='/anmeldung/lizenz.txt']")],
+}
+WAS = "() => [...document.querySelectorAll('#seite .kachel')].filter(k => k.checkVisibility()).map(k => k.getAttribute('aria-labelledby') || k.getAttribute('aria-label'))"
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_je_abschnitt_eine_kachel(konto, breite):
+    s = konto(True, breite)
+    p = s.oeffne("#/einstellungen")
+    if breite < 760:                                                                # am Handy ist die Liste der Bereiche eine Kachel
+        assert p.evaluate(WAS) == ["Einstellungen"]
+    for name, soll in KACHELN.items():
+        p = s.oeffne(f"#/einstellungen/{name}")
+        s.ruhig()
+        assert p.evaluate(WAS) == [k for k, _ in soll], name
+        for k, drin in soll:
+            kachel = p.locator(f"#seite .kachel[aria-labelledby='{k}'], #seite .kachel[aria-label='{k}']")
+            expect(kachel.locator(drin).first).to_be_attached()
+        assert p.locator("#seite .es-reiter .kachel, #seite .kachel .es-reiter").count() == 0      # die Spalte der Bereiche bleibt frei
+        assert p.locator("#seite .kachel details.auf, #seite .k-knopf").count() == 0, name          # am Handy klappt hier keine Kachel zu
     s.sauber()

@@ -1,6 +1,6 @@
 """Was sich ganz zurücknehmen lässt, fragt nicht nach (docs/gestaltung.md 6): ein Klick, eine Meldung mit „Rückgängig“, und „Rückgängig“
 stellt den Stand davor her. Im Verlauf steht ein fester, verständlicher Grund. Dazu „Alle … weglassen“ in test_weglassen_weiter.py und
-die Regel am Bankkonto in test_einordnen.py. Nur erfundene Daten."""
+die Regel auf der Seite „Konten“ in test_einordnen.py. Nur erfundene Daten."""
 import json
 import re
 

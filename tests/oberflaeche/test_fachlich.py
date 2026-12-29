@@ -83,6 +83,8 @@ def test_ertraege_seite_und_uebersicht_grenzen_gleich_ab(neu, breite):
     expect(p.locator("#ertrRechnung")).to_contain_text("dazu 30,00 € ohne Auszahlung")
     expect(p.locator("#ertrRechnung .r")).to_have_class(re.compile("offen"))                                              # Buchungen ohne Beleg
     expect(p.locator("#ertrRechnung tr.su")).to_contain_text("fehlt der Beleg")
+    if breite == 390:
+        s.aufklappen("#h-ertr-jahr .k-knopf")
     expect(p.locator("#cErtrag2 .f-muster")).to_have_count(1)                                                             # was abging, ist schraffiert, nicht farbig
     expect(p.locator("#ertrZuletzt tr", has_text="Kapitalrückzahlung")).to_contain_text("Beleg fehlt")
     expect(p.locator("#seite")).to_contain_text("kein Geldzufluss")

@@ -56,3 +56,18 @@ export function verlassenFragen(weiter) {
 }
 // Eingaben, die ein Neuaufbau der Seite kosten würde: ein offenes Formular oder geänderte, noch nicht gesendete Felder
 export const ungesichert = () => !!document.querySelector('dialog.formular[open], #seite [data-geaendert]');
+// Was nur im Speicher dieses Tabs steht (Rest eines Uploads, Vorschau eines Imports): Es übersteht ein Neuzeichnen, aber kein Verlassen der Seite
+const WARTENDES = new Set();
+export const wartendes = da => WARTENDES.add(da);
+export const wartetHier = () => [...WARTENDES].some(da => da());
+// Abgemeldet, aber hier wartet noch etwas: Dieses Fenster verdeckt alles (app.css), bis app.js es wieder wegnimmt. Vom Depot ist nichts mehr zu
+// sehen, und verloren geht auch nichts
+export function warteblatt() {
+  if ($('warteblatt')) return;
+  const dlg = el('dialog', { class: 'formular', id: 'warteblatt', 'aria-labelledby': 'h-warteblatt', onkeydown: e => { if (e.key === 'Escape') e.preventDefault(); }, oncancel: e => e.preventDefault() },
+    el('form', { method: 'dialog' }, el('h2', { id: 'h-warteblatt' }, T.rahmen.blattTitel), el('p', null, T.rahmen.blatt), el('p', null, T.rahmen.blattWeg),
+      el('div', { class: 'fuss' }, knopf(T.rahmen.blattVerwerfen, { onclick: () => location.replace('/anmeldung/') }, 'leise'),
+        el('a', { class: 'knopf haupt', href: '/anmeldung/', target: '_blank', rel: 'noopener' }, T.rahmen.blattAnmelden))));
+  document.body.append(dlg);
+  dlg.showModal();
+}

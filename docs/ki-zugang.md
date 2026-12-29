@@ -141,7 +141,7 @@ vollständiger Schutz ist das nicht; prüfe, was das Programm ändern will.
 - **Beträge** lassen sich je Schlüssel jederzeit verbergen, das wirkt sofort. Zeigen verlangt dein Passwort. Was das Programm schon gelesen hat, bleibt
   gelesen.
 - **Widerrufen** sperrt einen Schlüssel sofort und endgültig.
-- **Der Haken oben** lässt alle Schlüssel des Kontos ruhen, bis du ihn wieder setzt.
+- **Der Haken „KI-Programme dürfen auf dieses Depot zugreifen“** lässt alle Schlüssel des Kontos ruhen, bis du ihn wieder setzt.
 - Setzt ein Verwalter dein Passwort zurück oder sperrt dein Konto, sind alle Schlüssel widerrufen. Änderst du dein Passwort selbst, gelten sie
   weiter; Lotwise nennt dir direkt danach ihre Zahl und bietet an, alle zu widerrufen. Tu das, wenn jemand anderes Zugang gehabt haben könnte.
 - Wird die Anmeldung aus einer Sicherung zurückgespielt, sind danach alle Schlüssel ungültig.

@@ -11,6 +11,7 @@ import re
 
 from lotwise.einlesen import datei_gemeinsam as g
 from lotwise.kern.ableitung import ERTRAG
+from lotwise.kern.buchen import genannt, zitat
 from lotwise.kern.regeln import REGELN
 
 ALIASE = {
@@ -67,7 +68,7 @@ def _zeile(format, eigen):
     def zeile(w: g.Werte) -> g.Zeile:
         typ = TYPEN.get(g.norm(w.text("typ")))
         if typ is None:
-            raise w.unlesbar("typ", f"Typ „{w.text('typ')}“ unbekannt")
+            raise w.unlesbar("typ", f"Typ {zitat(w.text('typ'))} unbekannt")
         datum, zeit = w.datum("datum")
         if datum is None:
             raise w.unlesbar("datum", "Datum fehlt")
@@ -83,7 +84,7 @@ def _zeile(format, eigen):
             return g.kontozeile(w, typ, datum, wert, feld="wert", konto=name, depot=name, notiz=w.text("notiz"))
         waehrung = w.text("waehrung").upper()
         if waehrung and waehrung != "EUR":
-            raise w.unlesbar("waehrung", f"Währung {waehrung}: Lotwise bucht in Euro (bitte als Lotwise-CSV in Euro)")
+            raise w.unlesbar("waehrung", f"Währung {genannt(waehrung)}: Lotwise bucht in Euro (bitte als Lotwise-CSV in Euro)")
         k, notiz = g.kennung_lesen(w.text("notiz")) if eigen else ({}, w.text("notiz") or None)   # Kennung nur aus eigenen Exporten
         kennung = {x: w.text(x).upper() if x == "isin" else w.text(x) for x in ("isin", "wkn", "symbol", "name") if w.text(x)}
         b, hin = {"datum": datum}, []

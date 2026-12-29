@@ -3,9 +3,10 @@ import re
 
 from . import leser_abrechnung, leser_ankuendigung, leser_bestand, leser_ertraegnis, leser_ertrag, leser_kontoauszug
 
+# Ein Muster, oder (Titelzeile, Merkmal irgendwo danach): Das Merkmal wird nur einmal gesucht, gleich wie oft der Titel vorkommt
 ANKER = [
     ("wertpapierabrechnung", r"Abrechnung: (Kauf|Verkauf|Rückgabe|Zeichnung) von Wertpapieren"),
-    ("vorabpauschale", r"\n\s*Vorabpauschale\s*\n[\s\S]*Vorabpauschale Jahreswert"),
+    ("vorabpauschale", (r"\n\s*Vorabpauschale\s*?\n", "Vorabpauschale Jahreswert")),
     ("thesaurierung", r"\n\s*Ertragsthesaurierung\s*\n"),
     ("dividende", r"\n\s*(Storno einer )?Dividendengutschrift\s*\n"),
     ("ausschuettung", r"\n\s*(Storno einer )?Ertragsgutschrift\s*\n"),
@@ -13,7 +14,7 @@ ANKER = [
     ("ankuendigung_rueckzahlung", r"Vorankündigung Kapitalrückzahlung"),
     ("kapitalrueckzahlung", r"\n\s*Kapitalrückzahlung [A-ZÄÖÜa-zäöü]+\s*\n"),
     ("kapitalmassnahme", r"Vorankündigung (Dividende|Dividendenzahlung|Ertragsgutschrift|Kapitalerhöhung|[A-ZÄÖÜ])"),
-    ("kontoauszug", r"\n\s*Kontoauszug( vom \d\d\.\d\d\.\d{4} bis \d\d\.\d\d\.\d{4})?\s*\n[\s\S]*Alter Saldo"),
+    ("kontoauszug", (r"\n\s*Kontoauszug( vom \d\d\.\d\d\.\d{4} bis \d\d\.\d\d\.\d{4})?\s*?\n", "Alter Saldo")),
     ("jahresdepotauszug", r"Ihr Jahresdepotauszug\*? zum"),
     ("kundenreporting", r"Bestandsaufstellung\s+per"),
     ("ertraegnisaufstellung", r"Erträgnisaufstellung über Kapitalerträge|Ihre Erträgnisaufstellung für Ihre Steuererklärung"),
@@ -49,7 +50,7 @@ def schreiben_merkmale(text) -> dict:
     isins = sorted(set(re.findall(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b", ganz)))[:10]
     return {"vorgang": bool(kennung and _VORGANG.search(ganz)) or bool(_GELD.search(ganz)),
             "massnahme": bool(kennung and _MASSNAHME.search(ganz)), "isin": isins}
-_ANKER = [(typ, re.compile(m)) for typ, m in ANKER]
+_ANKER = [(typ, re.compile(m if isinstance(m, str) else m[0]), "" if isinstance(m, str) else m[1]) for typ, m in ANKER]
 
 # Belegtyp -> Leser; Kontoauszug, Bestandsberichte, Erträgnisaufstellung und Ankündigungen eingeschlossen
 LESER = {"wertpapierabrechnung": leser_abrechnung.lesen,
@@ -63,4 +64,4 @@ LESER = {"wertpapierabrechnung": leser_abrechnung.lesen,
 
 def erkenne(text):
     ganz = "\n" + "\n".join(z[2] for z in text.zeilen) + "\n"
-    return next((typ for typ, m in _ANKER if m.search(ganz)), None)
+    return next((typ for typ, m, danach in _ANKER if (t := m.search(ganz)) and ganz.find(danach, t.end()) >= 0), None)

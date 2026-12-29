@@ -17,6 +17,9 @@ NUR_IN = {
     "Belege hochladen": (r"type: *'file'[^}]*(?:accept: *DATEITYPEN|webkitdirectory|multiple)|\$\('(?:datei|ordner|leOrdner)'\)\.click|-ablage\b", {"ui/ablage.js"}),
     "Suche über einer Liste": (r"type: *'search'(?![^}]*combobox)", {"ui/leiste.js"}),
     "Schildchen": (r"class: *'chips?'", {"ui/leiste.js"}),
+    "Kachel": (r"class: *[^,}]*['\"` ](?:kachel|k-kopf|k-inhalt|k-reihe)\b", {"ui/bausteine.js"}),
+    # Aufklapper einer Seite merken sich ihren Zustand; Fenster werden nicht neu gezeichnet und bauen ihre selbst, rahmen.js die Bänder über der Seite
+    "Aufklapper": (r"el\('details'(?!.*(?:mehrMerkmale|dienstHilfe|\.genauer))", {"ui/bausteine.js", "ui/rahmen.js", "ansichten/aktionen.js", "ansichten/eingabe.js", "ansichten/kontobuchung.js", "ansichten/sicher.js"}),
     "Schließen während des Laufs": (r"\.schliessenJa|\.weiterlaufen", {"ui/sammel.js"}),
 }
 

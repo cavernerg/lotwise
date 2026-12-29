@@ -1,6 +1,6 @@
 # Kontobewegungen
 
-Lotwise liest aus den Kontoauszügen (PDF) nicht nur die Zahlungen für Wertpapiere, sondern jede Zeile. Sie stehen auf der Seite **Bankkonto**: zuerst die
+Lotwise liest aus den Kontoauszügen (PDF) nicht nur die Zahlungen für Wertpapiere, sondern jede Zeile. Sie stehen auf der Seite **Konten**: zuerst die
 Monate mit Eingängen und Ausgängen, dahinter unter „Kontobewegungen“ jede Zeile, unter „Konten und Regeln“ die Namen der Bankkonten und
 deine Regeln. Die Übersicht rechnet daraus, was du wirklich eingezahlt hast.
 
@@ -16,7 +16,7 @@ deine Regeln. Die Übersicht rechnet daraus, was du wirklich eingezahlt hast.
 ## Einzahlungen und Auszahlungen von Hand
 
 Ohne lesbare Kontoauszüge (andere Bank, alte Jahre) trägst du selbst ein, was du eingezahlt und entnommen hast: **Hinzufügen → Einzahlung** oder
-**Auszahlung**, auf der Seite „Bankkonto“ über **Von Hand eintragen**. Nötig sind Bankkonto, Datum und Betrag; die Notiz ist freiwillig. Ein neues
+**Auszahlung**, auf der Seite „Konten“ über **Von Hand eintragen**. Nötig sind Bankkonto, Datum und Betrag; die Notiz ist freiwillig. Ein neues
 Bankkonto braucht nur Name und Währung, keine Kontonummer. Der Betrag steht immer in der Währung des Bankkontos. Gemeint ist Geld, das von außen
 kommt oder dich verlässt, nicht die Bezahlung eines Kaufs. Viele auf einmal gehen über eine CSV-Datei ([import.md](import.md)).
 
@@ -37,7 +37,7 @@ kommt oder dich verlässt, nicht die Bezahlung eines Kaufs. Viele auf einmal geh
 
 ## Bankkonto ausblenden
 
-Unter **Bankkonto → Konten und Regeln** lässt sich ein Bankkonto ausblenden. Seine Kontobewegungen werden dann aus Lotwise entfernt, auch
+Unter **Konten → Konten und Regeln** lässt sich ein Bankkonto ausblenden. Seine Kontobewegungen werden dann aus Lotwise entfernt, auch
 deine Notizen und bestätigten Arten dazu; Käufe, Verkäufe und Erträge ändern sich nicht. Buchungen von Hand auf diesem Bankkonto zählen dann nicht mit und gelten
 wieder, sobald du es einblendest. Der schon gelesene Text seiner Auszüge bleibt in der
 Datenbank, bis die Auszüge gelöscht sind; das geht beim Ausblenden mit, wenn keine Buchung an ihnen hängt. Wieder einblenden holt die Kontobewegungen
@@ -50,7 +50,7 @@ Gehört das Bankkonto zu einem Depot, kann die Übersicht „Investiertes Kapita
 | Weg | Inhalt |
 |---|---|
 | Datenbank, nächtliche Sicherung, Gesamtexport `gesamt.zip` | alle Kontobewegungen mit Verwendungszweck und Gegenpartei im Klartext |
-| CSV der Seite „Bankkonto“ (Kontobewegungen) | die gefilterten Zeilen mit Texten, Bankkonto nur mit seiner Endung |
+| CSV der Seite „Konten“ (Kontobewegungen) | die gefilterten Zeilen mit Texten, Bankkonto nur mit seiner Endung |
 | Lotwise-CSV | Buchungen im Depot und deine Einzahlungen und Auszahlungen von Hand mit Bankkonto und Notiz, keine Zeilen der Kontoauszüge |
 | Export für Portfolio Performance und Wealthfolio | nur Buchungen im Depot |
 | Logs und Status | nur Anzahlen, nie Beträge, Texte oder Nummern |
@@ -123,7 +123,7 @@ Gesamtexport, im Klartext.
 - Alte Sicherungen, die nicht mehr gebraucht werden, löschen: Sie behalten auch Texte, die in der App schon gelöscht sind.
 
 **Nachlesen:** Liest eine neue Version mehr aus den Auszügen, trägt Lotwise die Kontobewegungen einmal nach und liest die PDF-Dateien dafür im Hintergrund neu.
-Bei Hunderten Auszügen kann das eine halbe Stunde dauern. Lotwise bleibt dabei benutzbar, die Seite „Bankkonto“ zeigt den Fortschritt, und
+Bei Hunderten Auszügen kann das eine halbe Stunde dauern. Lotwise bleibt dabei benutzbar, die Seite „Konten“ zeigt den Fortschritt, und
 nach einem Neustart geht es dort weiter, wo es aufgehört hat. Fehlen PDF-Dateien, etwa weil nach einem Gesamtexport das ZIP der Belege noch nicht
 eingespielt ist, holt Lotwise ihre Texte nach, sobald die Dateien da sind. Lege vor jedem Update eine Sicherung des ganzen Volumes an: Zurück
 zur alten Version geht es nur mit ihr.

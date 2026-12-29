@@ -70,8 +70,8 @@ def test_name_im_dateinamen(name):
 
 def test_name_eines_papiers_verbirgt_betraege():
     f = {"name": F.N}
-    assert F.Sicht(False).sieb({"name": "Beispiel AG 1.234,56 EUR"}, f) == {"name": "Beispiel AG ••••• €"}
-    assert F.Sicht(True).sieb({"name": "Beispiel AG 1.234,56 EUR"}, f) == {"name": "Beispiel AG 1.234,56 EUR"}
+    assert F.Sicht(False).sieb({"name": "Beispiel AG 1.234,56 EUR"}, f) == {"name": {"inhalt_aus_dokument": "Beispiel AG ••••• €"}}
+    assert F.Sicht(True).sieb({"name": "Beispiel AG 1.234,56 EUR"}, f) == {"name": {"inhalt_aus_dokument": "Beispiel AG 1.234,56 EUR"}}
 
 
 def test_steuerzeichen_und_laenge():
@@ -111,7 +111,7 @@ def test_fremde_texte_sind_gekennzeichnet():
 
 def test_kennung_mit_freiem_text_geht_durch_den_filter():
     s = F.Sicht(betraege=False, bekannt=["Erika Muster"])
-    assert s.sieb({"id": "Erika Muster 1.234,56 €"}, {"id": F.K})["id"].startswith("[Inhaber]")
+    assert s.sieb({"id": "Erika Muster 1.234,56 €"}, {"id": F.K})["id"]["inhalt_aus_dokument"].startswith("[Inhaber]")
     assert s.sieb({"id": "9999999900"}, {"id": F.K})["id"] == "…00"
 
 

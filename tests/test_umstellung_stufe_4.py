@@ -44,7 +44,10 @@ def test_die_depotantwort_bleibt_gleich(ordner):
     d = _start(ordner)[0]
     alt = json.loads((STAND / "depot_antwort.json").read_text(encoding="utf-8"))
     _vergleiche(alt, d, "", neue)
-    assert neue == set() and d == alt
+    assert neue == {"papiere[].region"}      # später dazugekommen, aus dem Land abgeleitet
+    for p in d["papiere"].values():
+        del p["region"]
+    assert d == alt
 
 
 @pytest.mark.parametrize("nach", [1, 3, -1])

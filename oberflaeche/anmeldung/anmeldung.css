@@ -2,23 +2,23 @@
    oben, nur die hier benutzten): Ändert sich dort ein Wert, hier mitziehen; tests/oberflaeche/test_anmeldeseite.py vergleicht beide. */
 :root{
   color-scheme:light;
-  --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a; --rand:#7d8aa0;
+  --grund:#f2f6fa; --blatt:#ffffff; --durchschlag:#e8eff6; --tinte:#16233b; --tinte-2:#4a5872; --kuli:#1c4fae; --rot:#b42318; --marker:#ffe26a; --rand:#7d8aa0; --fein:#cfd9e4;
   --z:"Bahnschrift","DIN Alternate","Roboto",system-ui,sans-serif;
   --t:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Roboto",sans-serif;
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b;
+  --grund:#0e131d; --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b; --fein:#323e53;
 }
 @media (prefers-color-scheme:dark){
   :root:where(:not([data-theme="light"])){
     color-scheme:dark;
-    --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b;
+    --grund:#0e131d; --blatt:#141a26; --durchschlag:#1e2737; --tinte:#eaf0f8; --tinte-2:#a9b6ca; --kuli:#8db6ff; --rot:#ff9a8a; --marker:#5c4b00; --rand:#74829b; --fein:#323e53;
   }
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--blatt);color:var(--tinte);font:14px/1.5 var(--t)}
+body{margin:0;background:var(--grund);color:var(--tinte);font:14px/1.5 var(--t)}
 button,input{font:inherit;color:inherit}
 h1{margin:0 0 20px;font-family:var(--z);font-weight:600;font-size:28px;line-height:1.2}
 p{margin:0}
@@ -27,13 +27,14 @@ code{font-size:13px;background:var(--durchschlag);border-radius:4px;padding:1px 
 [hidden]{display:none!important}
 .klein{font-size:12.5px}
 
-/* Gerüst: links der Streifen der App mit Siegel und Wortmarke, rechts das Formular, linksbündig */
+/* Gerüst: links der Streifen der App mit Siegel und Wortmarke, rechts das Formular in einer Kachel, linksbündig */
 .huelle{min-height:100vh;display:grid;grid-template-columns:196px minmax(0,1fr)}
 .marke-feld{background:var(--durchschlag);padding:20px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 10px;align-items:center;align-content:start}
 .siegel{width:24px;height:24px}
 .marke{font-family:var(--z);font-weight:600;font-size:24px;line-height:1.2}
 .unter{grid-column:1/-1;color:var(--tinte-2)}
-.tafel{width:100%;max-width:432px;padding:72px 36px 48px}
+/* Die Kachel wie .kachel in app.css (Rand, Radius, Innenabstand --kp: 24, 16 und unter 360 px 12), an der Stelle, wo in der App die erste liegt */
+.tafel{align-self:start;min-width:0;max-width:410px;margin:28px 36px 48px;padding:24px;background:var(--blatt);border:1px solid var(--fein);border-radius:12px}
 .text{color:var(--tinte-2);margin-bottom:20px}
 
 .formular{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
@@ -65,10 +66,14 @@ a{color:inherit;text-decoration-color:var(--kuli);text-underline-offset:3px}
   body{font-size:15px}
   .huelle{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
   .marke-feld{padding:14px 16px;gap:4px 10px}
-  .tafel{padding:28px 16px 40px;max-width:none}
+  .tafel{margin:12px 16px 40px;padding:16px;max-width:none}
   .feld{min-height:44px;font-size:16px}
   .knopf{min-height:44px}
   .fuss summary{padding:10px 0}
   .fuss a{display:inline-block;padding:10px 0}
+}
+@media (max-width:359px){.tafel{padding:12px}}
+@media print{
+  :root,:root[data-theme="dark"]{color-scheme:light;--grund:#ffffff;--blatt:#ffffff;--durchschlag:#e8eff6;--tinte:#16233b;--tinte-2:#4a5872;--kuli:#1c4fae;--rot:#b42318;--marker:#ffe26a;--rand:#7d8aa0;--fein:#cfd9e4}
 }
 @media (forced-colors:active){.hinweis.warn{border:1px solid CanvasText}}

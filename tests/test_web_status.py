@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 import muster_server as ms
 from lotwise import db
+from lotwise.web import routen_status
 
 BASIS = "https://depot.muster.test"
 
@@ -55,6 +56,15 @@ def test_status_ok_ohne_laeufe(c):
     s = c.get("/api/status").json()
     assert s["zustand"] == "ok" and s["gruende"] == [] and s["laeufe"] == []
     assert s["kurse"]["letzter_lauf"] is None
+
+
+@pytest.mark.parametrize("stand,zeigt", [("voll", None), ("teilweise", "teilweise"), ("fehlt", "fehlt"), (None, None)])
+def test_fehlende_abschottung_des_lesers_steht_im_status_des_verwalters(c, monkeypatch, stand, zeigt):
+    monkeypatch.setattr(routen_status.sperren, "stand", lambda: stand)
+    monkeypatch.setattr(routen_status, "_verwalter", lambda request: True)
+    assert c.get("/api/status").json()["leseschutz"] == zeigt
+    monkeypatch.setattr(routen_status, "_verwalter", lambda request: False)
+    assert c.get("/api/status").json()["leseschutz"] is None
 
 
 def test_healthz_ohne_datenpfad_503_und_legt_nichts_an(env, tmp_path):

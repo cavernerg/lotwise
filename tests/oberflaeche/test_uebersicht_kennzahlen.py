@@ -106,7 +106,7 @@ def test_ohne_fragen_sagt_der_strich_seinen_grund(seite):
     expect(p.locator(".re-satz")).to_have_count(1)
     grund = p.locator(".re-satz mark").inner_text()
     assert "gestrichelt" not in grund                     # die Lage, nicht das Zeichen
-    expect(p.locator("#seite mark")).to_have_text([grund, "Kaufpreis fehlt"])                    # Textmarker nur, wo etwas offen ist
+    expect(p.locator("#seite mark")).to_have_text([grund, "Kaufpreis fehlt", "Beleg fehlt"])     # Textmarker nur, wo etwas offen ist
     s.sauber()
 
 
@@ -121,7 +121,7 @@ def test_zeitraum_wert_zu_beginn(seite):
         expect(satz(p)).to_contain_text("Zu Beginn des Zeitraums")
         zahlen(p)                                                                          # geht auch mit dem Wert zu Beginn auf
     expect(p.locator(".ub-titel")).to_contain_text("Depotwert am 31.12.2024")
-    expect(p.locator("#h-verlauf")).to_have_text("Verlauf im Jahr 2024")
+    expect(p.locator("#h-verlauf .wort")).to_have_text("Verlauf im Jahr 2024")
     s.sauber()
 
 
@@ -151,7 +151,6 @@ BESCHREIBUNG = """el => { const id = (el.getAttribute('aria-describedby') || '')
 def test_erklaerungen_maus_tastatur_vorlesehilfe(seite):
     s = seite()
     p = s.oeffne("#/uebersicht")
-    s.aufklappen("#zahlenHinweise")
     zeichen = p.locator("#seite .erkl :is(.wort, .wort-an)")
     assert zeichen.count() >= 18
     for i in range(zeichen.count()):                                                   # jedes Wort: Name und Beschreibung
@@ -183,10 +182,8 @@ def test_erklaerungen_maus_tastatur_vorlesehilfe(seite):
     expect(blase).to_contain_text("Je Kalenderjahr gerechnet")
     p.mouse.move(5, 5)
     expect(blase).to_be_hidden()
-    # die einzelnen Kalenderjahre als kleine Tabelle in derselben Erklärung
-    notiz(p, "rendite").locator(".erkl").hover()
-    expect(blase.locator("table tr").nth(1)).to_have_text(re.compile(r"20\d\d.*[+−-]?\d+,\d %"))
-    p.mouse.move(5, 5)
+    # die einzelnen Kalenderjahre zeigt am Rechner „Charts“; der Weg steht hinter dem Satz
+    expect(notiz(p, "rendite").get_by_role("link", name="Jahr für Jahr")).to_be_visible()
     # Käufe: jeder Spaltenkopf
     p = s.oeffne("#/kaeufe?g=kauf")
     kopf = p.locator("table.t thead th:not(.rand):not(.wahl)")
@@ -353,7 +350,7 @@ def test_index_auswahl_und_vorgabe_ohne_kurse(seite):
     # Übersicht: index_standard ist null; bis zu den Kursen steht ein anderer Index da, und das steht dabei
     p = s.oeffne("#/uebersicht")
     k = notiz(p, "index")
-    expect(k).to_contain_text("Bis Kurse für Vierter Musterindex da sind, vergleicht Lotwise mit dem Muster-Weltindex.")
+    expect(p.locator(".ub-index-satz")).to_contain_text("Bis Kurse für Vierter Musterindex da sind, vergleicht Lotwise mit dem Muster-Weltindex.")
     expect(k.locator("select")).to_have_value("Muster-Weltindex")
     expect(k.locator(".ub-zahl")).to_contain_text("€")
     s.sauber()
@@ -405,7 +402,7 @@ def test_index_echter_server_vorgaben_ohne_kurse(seite):
     s = seite()
     p = s.oeffne("#/uebersicht")
     k = notiz(p, "index")
-    expect(k).to_contain_text("Bis Kurse für MSCI World da sind, vergleicht Lotwise mit dem Muster-Weltindex.")
+    expect(p.locator(".ub-index-satz")).to_have_text("Bis Kurse für MSCI World da sind, vergleicht Lotwise mit dem Muster-Weltindex.")
     assert not any(t.strip().startswith(".") for t in p.locator("#n-index").all_inner_texts())
     expect(k.locator(".ub-zahl")).to_contain_text("€")
     p = s.oeffne("#/einstellungen/berechnung")
@@ -414,7 +411,7 @@ def test_index_echter_server_vorgaben_ohne_kurse(seite):
     s.ruhig()
     expect(p.locator("#index-wahl label", has_text="DAX").locator("input")).to_be_checked()
     p = s.oeffne("#/uebersicht")
-    expect(notiz(p, "index")).to_contain_text("Bis Kurse für DAX da sind")
+    expect(p.locator(".ub-index-satz")).to_contain_text("Bis Kurse für DAX da sind")
     p = s.oeffne("#/einstellungen/berechnung")
     p.locator("#index-wahl label", has_text="Muster-Weltindex").locator("input").check()
     toast(p, "Vergleichsindex: Muster-Weltindex.")
@@ -495,13 +492,13 @@ def test_rendite_pro_jahr_sagt_immer_worauf_sie_sich_bezieht(seite):
 
 
 def test_erster_schirm_am_handy(seite):
-    """390 × 844: Wert, Strich, offene Fragen, Gewinn, Rendite, Index und die Zeile der Hinweise ohne Rollen (über der Leiste unten)."""
+    """390 × 844: Wert, Strich, offene Fragen, investiertes Kapital, Gewinn, Rendite, Index und die Zeile der Hinweise ohne Rollen (über der Leiste unten)."""
     s = seite(390)
     p = s.oeffne("#/uebersicht")
     s.ruhig()
     assert p.viewport_size == {"width": 390, "height": 844}
     leiste = p.locator("#tabbar").bounding_box()["y"]
-    for k in (p.locator("#depotwert .r"), p.locator(".re-satz mark"), *(p.locator(x) for x in ("#n-gewinn", "#n-rendite", "#n-index", "#zahlenHinweise"))):
+    for k in (p.locator("#depotwert .r"), p.locator(".re-satz mark"), *(p.locator(x) for x in ("#n-kapital", "#n-gewinn", "#n-rendite", "#n-index", "#meldenBei", "#zahlenHinweise"))):
         b = k.bounding_box()
         assert b["y"] >= 0 and b["y"] + b["height"] <= leiste, (k, b, leiste)
     s.sauber()
@@ -539,6 +536,8 @@ def test_sehr_lange_namen_passen(seite, breite):
         route.fulfill(json=j)
     s.page.route(re.compile(r".*/api/depot$"), lang)
     p = s.oeffne("#/uebersicht")
+    if breite == 390:
+        s.aufklappen("#h-rechnung .k-knopf", "#h-beitrag .k-knopf", "#h-zuletzt .k-knopf")
     p.locator("#cBeitrag .ub-fehlt").wait_for()
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert p.evaluate("[...document.querySelectorAll('#seite .balken .name, #rechnung th, .ub-notiz p')].filter(k => k.scrollWidth > k.clientWidth + 1).map(k => k.textContent)") == []

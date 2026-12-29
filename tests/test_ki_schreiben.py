@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 import muster_server as ms
 from lotwise import db
 from lotwise.abgleich import bank
-from lotwise.einlesen import annahme, depots, papier_selbst
+from lotwise.einlesen import annahme, depots, papier_selbst, stapel
 from lotwise.kern import buchen
 from lotwise.ki import formen as fo, protokoll, rahmen, schreiben, zugang  # noqa: F401  (schreiben meldet die Werkzeuge an)
 from lotwise.ki.filter import K
@@ -581,6 +581,24 @@ def test_import_mit_neuem_papier_nur_mit_nennung(ki, con):
     assert "papiere" in ki.fehler("import_uebernehmen", vorschau_id=v["vorschau_id"], auswahl=nr)["felder"]
     r = ki("import_uebernehmen", vorschau_id=v["vorschau_id"], auswahl=nr, papiere=[{"isin": "ZZ00KN000020", "name": "Neu AG", "waehrung": "EUR"}])
     assert r["umfang"]["papiere_neu"] == 1
+
+
+def test_grosser_import_nimmt_denselben_platz_wie_in_der_oberflaeche(ki, monkeypatch):
+    """Vorschau und Einlesen einer großen Datei und das Lesen eines Belegs zählen für das Konto; danach ist der Platz wieder frei."""
+    from lotwise import plaetze
+    belegt = []
+    for name in ("vorschau", "uebernehmen"):
+        echt = getattr(stapel, name)
+        monkeypatch.setattr(stapel, name, lambda *a, echt=echt, **kw: (belegt.append(dict(plaetze._belegt)), echt(*a, **kw))[1])
+    klein = KOPF + "2026-03-02;kauf;ZZ00KN000020;7;543,21;Neu AG\n"
+    gross = klein + "".join(f"2026-03-03;kauf;ZZ00KN000020;{i + 1};{i + 1};{'Neu AG' * 20}\n" for i in range(1000))
+    assert len(gross) > stapel.GROSS_AB
+    papiere = [{"isin": "ZZ00KN000020", "name": "Neu AG", "waehrung": "EUR"}]
+    for csv, soll in ((klein, {}), (gross, {"1": plaetze.GROSS})):
+        belegt.clear()
+        v = ki("import_vorschau", inhalt=csv)
+        ki("import_uebernehmen", vorschau_id=v["vorschau_id"], auswahl=[v["zeilen"][0]["nr"]], papiere=papiere, probe=True)
+        assert belegt == [soll, soll] and not plaetze._belegt
 
 
 def _post(ki, adresse, daten, name="k.pdf", kopf=True):
@@ -1509,7 +1527,7 @@ def test_einzahlung_vorhandenes_bankkonto_und_vorhandene_zahlung(ki, con):
     assert ki("kontobuchung_anlegen", **ohne_neu, probe=True)["hinweis"]
     assert ki("kontobuchung_anlegen", **ohne_neu, trotz_vorhandener=True, bestaetigt=True)["kontobuchungen"][0]["neu"]
     f = ki.fehler("kontobuchung_anlegen", **{**ohne_neu, "bankkonto": "Tagesgled", "datum": "2026-05-07"})           # Tippfehler legt kein Konto an
-    assert "bankkonto" in f["felder"] and "Tagesgeld" in f["hilfe"]
+    assert "bankkonto" in f["felder"] and "Vorhanden sind „[1]“ (EUR)" in f["hilfe"] and f["zitate"] == [{"inhalt_aus_dokument": "Tagesgeld"}]
     assert con.execute("SELECT count(*) FROM bankkonto WHERE name LIKE 'Tages%'").fetchone()[0] == 1
     assert "betrag" in ki.fehler("kontobuchung_anlegen", **{**ohne_neu, "betrag": -5})["felder"]
 
@@ -1701,3 +1719,35 @@ def test_wieder_oeffnen_sagt_wenn_eine_entscheidung_verworfen_wird(ki, con):
                    VALUES (?, '2026-05-04', 'yahoo', 10, 'EUR', 'gesperrt', 'pruefliste', '2026-05-05T10:00:00')""", (pid,))
     con.commit()
     assert "verworfen" in ki("frage_wieder_oeffnen", frage_ids=[nr])["hinweis"]
+
+
+def test_wartende_grosse_importe_halten_andere_konten_nicht_auf(app, c, ki, monkeypatch):
+    """Ein Konto schickt viele große Dateien zugleich: Einer rechnet, einer wartet, die übrigen erfahren sofort, dass es gerade nicht geht. Die Threads
+    bleiben für alle anderen frei."""
+    from lotwise import plaetze
+    monkeypatch.setattr(rahmen, "SPERRE_WARTEN_S", 60)
+    los, da, echt = threading.Event(), threading.Event(), stapel.vorschau
+
+    def langsam(*a, **k):
+        da.set()
+        assert los.wait(60)
+        return echt(*a, **k)
+    monkeypatch.setattr(stapel, "vorschau", langsam)
+    gross = KOPF + "".join(f"2026-03-02;kauf;{NORD};{i + 1};{i + 5},21;Nord {'x' * 60}\n" for i in range(1500))
+    assert len(gross) > stapel.GROSS_AB
+    zweiter, max_ = h.Ki(c, h.schluessel(app, "schreiben", name="Zweiter")), h.Ki(c, h.schluessel(app, konto=2))
+    with ThreadPoolExecutor(8) as pool:
+        try:
+            erster = pool.submit(ki.roh, "import_vorschau", inhalt=gross)
+            assert da.wait(60)
+            offen = [pool.submit(x.roh, "import_vorschau", inhalt=gross) for x in (ki, ki, ki, zweiter, zweiter, zweiter, zweiter)]
+            ende = time.monotonic() + 60
+            while sum(x.done() for x in offen) < 6 and time.monotonic() < ende:
+                time.sleep(0.05)
+            fertig = [json.loads(x.result()[1])["fehler"]["grund"] for x in offen if x.done()]
+            assert fertig == ["beschaeftigt"] * 6
+            assert max_("zustand")["zugang"]["recht"] == "lesen"
+        finally:
+            los.set()
+        assert not erster.result()[0] and not next(x for x in offen if json.loads(x.result()[1]).get("zeilen")).result()[0]
+    assert not plaetze._belegt

@@ -1,5 +1,5 @@
 """Helfer der Tests aus der Sicht eines Neulings: alle Texte einer Seite einsammeln, auch Beschriftungen und Erklärungen."""
-SEITEN = ["#/uebersicht", "#/kaeufe?g=kauf", "#/kaeufe", "#/kaeufe?k=10", "#/ertraege", "#/belege", "#/abgleich", "#/umsaetze", "#/umsaetze?uf=a%3Dliste", "#/umsaetze?uf=a%3Dkonten", "#/meldungen",
+SEITEN = ["#/uebersicht", "#/kaeufe?g=kauf", "#/kaeufe", "#/kaeufe?k=10", "#/charts", "#/charts/vergleich", "#/ertraege", "#/belege", "#/abgleich", "#/umsaetze", "#/umsaetze?uf=a%3Dliste", "#/umsaetze?uf=a%3Dkonten", "#/meldungen",
           "#/einstellungen/depots", "#/einstellungen/papiere", "#/einstellungen/berechnung", "#/einstellungen/benachrichtigungen", "#/einstellungen/daten", "#/einstellungen/mcp", "#/einstellungen/darstellung", "#/einstellungen/ueber", "#/konto", "#/konten"]
 
 TEXTE_JS = """() => {

@@ -272,3 +272,81 @@ def test_spaete_antwort_ersetzt_den_neueren_stand_nie(zweit, weg):
       window.fetch = echt;
       return (weg === 'depot' ? d.D : d.STATUS).datenstand - alt; }""", weg)
     assert stand == 2
+
+
+# Womit man die Seite steuert, steht frei auf dem Grund; was sie zeigt, liegt in einer Kachel (docs/gestaltung.md, Abschnitt 5)
+IN_KACHEL = "q => [...document.querySelectorAll(q)].map(n => { const k = n.closest('.kachel'); return k && (k.id || k.getAttribute('aria-labelledby') || k.className); })"
+STEUERN = "#seite h1, #seite .reiter, #seite .fr-kopf button, #seite .leiste, #seite .chips, #seite a.fr-zurueck, #seite .fr-erledigt, #seite #ablage"
+
+
+def _frei(p):
+    assert set(p.evaluate(IN_KACHEL, STEUERN)) == {None}
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_fragen_liste_und_frage_je_eine_kachel(seite, breite):
+    s = seite(breite)
+    p = s.oeffne("#/belege")
+    _frei(p)
+    expect(p.locator("#seite .kachel")).to_have_count(2)
+    assert set(p.evaluate(IN_KACHEL, "#seite .pliste")) == {"kachel pliste-box"}
+    for nr in p.locator(".pliste-box .pliste a").evaluate_all("l => l.map(a => a.getAttribute('href'))"):
+        p = s.oeffne(nr)
+        expect(p.locator("#pfall #einzelheiten")).to_be_attached()
+        assert set(p.evaluate(IN_KACHEL, "#h-frage, #seite :is(.fr-quelle, .fr-eintrag, .fr-antworten, #einzelheiten)")) == {"pfall"}
+        assert p.locator("#pfall .kachel, #seite .k-knopf").count() == 0                        # die zwei Spalten sind keine Kacheln, und am Handy klappt keine zu
+        links = p.evaluate("""() => { const K = document.getElementById('pfall'), innen = K.getBoundingClientRect().left + 1 + parseFloat(getComputedStyle(K).paddingLeft);
+          const z = K.querySelector('.fr-quelle .fr-angaben th'); return z ? z.getBoundingClientRect().left + parseFloat(getComputedStyle(z).paddingLeft) - innen : 0; }""")
+        assert abs(links) < 1, (nr, links)                                                      # das Band beginnt auf der Höhe der Frage
+        liste, frage = p.locator(".pliste-box").bounding_box(), p.locator("#pfall").bounding_box()
+        assert liste["x"] + liste["width"] < frage["x"] if breite > 760 else frage["y"] + frage["height"] < liste["y"]
+    s.sauber()
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_alle_und_erledigte_je_eine_kachel(seite, breite):
+    s = seite(breite)
+    p = s.oeffne("#/belege?t=alle&st=gebucht")
+    _frei(p)
+    expect(p.locator("#seite .kachel")).to_have_count(1)
+    assert set(p.evaluate(IN_KACHEL, "#seite table.fr-belege, #belegeWeiter")) == {"h-alle"}
+    assert p.locator("#h-alle").bounding_box()["width"] <= 1                                    # der Reiter sagt es schon
+    p = s.oeffne("#/belege?t=alle&q=gibtsnicht")
+    expect(p.locator("#seite .leere-ansicht")).to_be_visible()
+    assert p.locator("#seite .kachel").count() == 0
+    for adresse in ("#/belege?t=erledigt", "#/belege?t=erledigt&pa=selbst"):
+        p = s.oeffne(adresse)
+        _frei(p)
+        expect(p.locator("#seite .kachel")).to_have_count(1)
+        expect(p.locator("#h-erledigt")).to_be_visible()
+        assert set(p.evaluate(IN_KACHEL, "#h-erledigt, #seite :is(.erledigt-l, .leere-ansicht)")) == {"h-erledigt"}
+    s.sauber()
+
+
+def test_vergleich_und_ergebnis_in_kacheln(zweit):
+    s = zweit
+    _laden(s, Z.kauf_kranich(), Z.kauf_lindenhof(), Z.bericht_maerz())
+    p = _hochladen(s, datei("Auszug Juni.pdf", Z.bericht_juni()))
+    _frei(p)
+    assert set(p.evaluate(IN_KACHEL, "#h-lauf, #lauf :is(.lauf-summen, .er-liste)")) == {"lauf"}
+    p = s.oeffne("#/belege?t=bank")
+    _frei(p)
+    expect(p.locator("#pfall #einzelheiten")).to_be_attached()
+    assert p.evaluate(IN_KACHEL, "#seite .berichte, #h-abg, #seite :is(.t-abgl, .fr-kurse), #h-frage") == ["kachel fr-berichte", "h-abg", "h-abg", "h-abg", "pfall"]
+    auszuege, ergebnis, frage = (p.locator(q).bounding_box() for q in (".fr-berichte", ".kachel[aria-labelledby=h-abg]", "#pfall"))
+    assert ergebnis["y"] + ergebnis["height"] < frage["y"] and abs(ergebnis["x"] - frage["x"]) < 1
+    assert auszuege["x"] + auszuege["width"] < ergebnis["x"] if p.viewport_size["width"] > 760 else auszuege["y"] + auszuege["height"] < ergebnis["y"]
+    s.sauber()
+
+
+def test_ohne_belege_steht_die_leere_ansicht_frei(browser, tmp_path):
+    with ms.laufender_server(ms.umgebung(tmp_path, muster=False, entwicklung=True)) as basis:
+        s = Seite(browser, basis, 1440)
+        try:
+            for reiter in ("", "?t=alle", "?t=erledigt", "?t=bank"):
+                p = s.oeffne("#/belege" + reiter)
+                expect(p.locator("#seite .leere-ansicht")).to_be_visible()
+                assert p.locator("#seite .kachel").count() == 0, reiter
+            s.sauber()
+        finally:
+            s.schliessen()

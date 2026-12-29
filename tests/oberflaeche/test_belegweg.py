@@ -47,6 +47,7 @@ def test_verborgene_betraege_fragen_vor_jedem_beleg(seite_konto, breite):
     frage = p.locator("#nachfrage[open]")
     for name, adresse in STELLEN.items():
         p = s.oeffne(adresse)
+        p.locator(".k-knopf[aria-expanded=false]").evaluate_all("l => l.forEach(k => k.click())")      # am Handy zugeklappte Kacheln
         if name in PFLICHT:
             p.locator(f"#seite {LINKS}:visible").first.wait_for()
         p.evaluate(OFFEN)

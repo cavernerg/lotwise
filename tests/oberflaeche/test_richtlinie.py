@@ -307,7 +307,7 @@ def test_fenster_nur_lesen_und_am_handy(seite, fall):
 
 @WEITEN
 def test_bankkonto_ohne_daten(browser, tmp_path, breite):
-    """Die leere Seite „Bankkonto“: kurze Sätze, ein Hauptknopf, am Handy 44 px, „nur lesen“ sperrt."""
+    """Die leere Seite „Konten“: kurze Sätze, ein Hauptknopf, am Handy 44 px, „nur lesen“ sperrt."""
     with ms.laufender_server(ms.umgebung(tmp_path, muster=True, entwicklung=True)) as basis:
         s = Seite(browser, basis, breite)
         try:

@@ -132,3 +132,34 @@ def test_am_handy_wert_und_gewinn_je_papier(seite):
     zeile(p, "Weltaktien ETF").get_by_role("link").first.click()
     expect(p).to_have_url(re.compile(f"#/papier/{WELT}"))
     s.sauber()
+
+
+# Womit man die Seite steuert, steht frei auf dem Grund; was sie zeigt, liegt in einer Kachel
+IN_KACHEL = "q => [...document.querySelectorAll(q)].map(n => !!n.closest('.kachel'))"
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_tabelle_in_der_kachel_bedienung_frei(seite, breite):
+    s = seite(breite)
+    p = s.oeffne("#/kaeufe")
+    expect(p.locator("#seite .kachel")).to_have_count(1)
+    assert p.evaluate(IN_KACHEL, "#seite table.wp-tabelle, #seite .wp-summe, #seite tfoot .gesamt") == [True] * 3
+    assert p.evaluate(IN_KACHEL, "#seite h1, #ansicht, #suche, #filterBtn, #csvBtn") == [False] * 5
+    expect(p.locator("#seite .kachel h2#h-tab")).to_have_text("Papiere")
+    assert p.locator("#h-tab").bounding_box()["width"] <= 1                     # die h1 sagt es schon
+    p = s.oeffne("#/kaeufe?q=gibtsnicht")
+    expect(p.locator("#seite .leere-ansicht")).to_be_visible()
+    assert p.locator("#seite .kachel").count() == 0                             # nichts gefunden: keine leere Kachel
+    s.sauber()
+
+
+def test_zusammen_ansehen_ist_eine_eigene_kachel(seite):
+    s = seite()
+    p = s.oeffne("#/kaeufe?g=kauf")
+    for tag in ("20.11.2018", "05.09.2023"):
+        p.locator("#seite tbody tr", has_text=tag).get_by_role("checkbox").check()
+    p.get_by_role("button", name="Zusammen ansehen").click()
+    expect(p.locator("#seite .kachel")).to_have_count(2)
+    expect(p.locator("#seite .kachel").first).to_have_id("kaufAuszug")
+    assert p.evaluate(IN_KACHEL, "#seite .auswahl, #ankreuzen") == [False]     # die Leiste unten bleibt frei; der Satz entfällt mit der Auswahl
+    s.sauber()

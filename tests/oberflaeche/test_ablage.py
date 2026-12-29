@@ -85,7 +85,7 @@ def test_hineinziehen_geht_ueberall(leer, ort, adresse):
 
 @pytest.mark.parametrize("breite", [1440, 390])
 def test_knoepfe_ohne_flaeche_oeffnen_auch_die_dateiauswahl(seite_konto, breite):
-    """Im Kopf von „Belege“ (es sind Fragen offen) und am Bankkonto; bestimmte Belege heißen beim Namen."""
+    """Im Kopf von „Belege“ (es sind Fragen offen) und auf der Seite „Konten“; bestimmte Belege heißen beim Namen."""
     s = seite_konto(breite)
     p = s.oeffne("#/belege")
     expect(p.locator("#seite .ablage")).to_have_count(0)

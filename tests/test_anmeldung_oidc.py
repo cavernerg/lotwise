@@ -228,8 +228,8 @@ def test_einladung(app, anbieter):
         lena = verwalter.post("/api/konten", json={"name": "lena"}).json()["konto"]["id"]
         link = verwalter.post(f"/api/konten/{lena}/einladung").json()["einladung"]["link"]
         assert verwalter.get("/api/konten").json()["konten"][2]["einladung_offen"] is True
-    code = parse_qs(urlsplit(link).query)["einladung"][0]
-    assert link.startswith(BASIS + "/anmeldung/?einladung=")
+    code = parse_qs(urlsplit(link).fragment)["einladung"][0]
+    assert link.startswith(BASIS + "/anmeldung/#einladung=")
     with client(app) as c:
         r = sso(c, anbieter, einladung=code)
         assert r.headers["location"] == "/"
@@ -423,3 +423,43 @@ def test_log_ohne_sub_code_token(app, anbieter, caplog):
 def eigenes_log(caplog):
     """Nur Meldungen aus Lotwise; fremde Logger (hier httpx des Tests) filtert im Betrieb betrieb/protokoll.py."""
     return "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("lotwise"))
+
+
+def test_ein_vorgang_erreicht_den_anbieter_nur_einmal(app, anbieter):
+    """Auch wer Cookie und Adresse des Rücksprungs aufhebt, kommt damit kein zweites Mal bis zum Anbieter, gleich mit welchem Code."""
+    verknuepft(app, anbieter)
+    fragen = lambda: sum(a["pfad"] == "/token" for a in anbieter.anfragen)      # noqa: E731
+    with client(app) as c:
+        pfad = beim_anbieter(anbieter, c.post("/api/anmeldung/oidc/start", json={}).json()["weiter"])
+        keks = c.cookies.get("__Host-lotwise-oidc")
+        state = parse_qs(urlsplit(pfad).query)["state"][0]
+        vorher = fragen()
+        for i in range(4):
+            r = c.get(f"/api/anmeldung/oidc/rueckruf?state={state}&code=erfunden{i}", headers={"Cookie": f"__Host-lotwise-oidc={keks}"}, follow_redirects=False)
+            assert fehler(r) == ("sso" if i == 0 else "state")
+        assert fragen() == vorher + 1
+        assert sso(c, anbieter).headers["location"] == "/"                       # ein neuer Vorgang geht sofort
+
+
+def test_gemerkte_vorgaenge_wachsen_nicht_ohne_ende(app, monkeypatch):
+    o = app.state.oidc
+    monkeypatch.setattr(oidc, "VERBRAUCHT_MAX", 5)
+    for i in range(20):
+        o._verbrauchen(f"s{i}")
+    assert len(o._verbraucht) == 5
+    with pytest.raises(oidc.Abgelehnt):
+        o._verbrauchen("s19")
+    echt = oidc.time.monotonic
+    monkeypatch.setattr(oidc.time, "monotonic", lambda: echt() + oidc.ABLAUF + 1)
+    o._verbrauchen("neu")
+    assert len(o._verbraucht) == 1
+
+
+def test_einladung_steht_hinter_dem_doppelkreuz(app):
+    """Was hinter dem # steht, schickt der Browser nicht mit: Der Code steht in keinem Log eines Proxys."""
+    with client(app) as c:
+        anmelden(c)
+        lena = c.post("/api/konten", json={"name": "lena"}).json()["konto"]["id"]
+        link = c.post(f"/api/konten/{lena}/einladung").json()["einladung"]["link"]
+        t = urlsplit(link)
+        assert (t.path, t.query) == ("/anmeldung/", "") and t.fragment.startswith("einladung=") and len(t.fragment) > 40

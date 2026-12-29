@@ -12,7 +12,7 @@ from lotwise.einlesen import (annahme, buchen_aus_extrakt as bx, depots, fraglic
                               uebertraege, von_hand, von_selbst, zweimal)
 from lotwise.kern import buchen, verknuepfen
 from lotwise.kern.ableitung import bestand
-from lotwise.kern.buchen import Konflikt, Regelverstoss, Ungueltig
+from lotwise.kern.buchen import Konflikt, Regelverstoss, Ungueltig, zitat
 from lotwise.kern.regeln import zu_lang
 from lotwise.kurse import festlegung, herkunft, regeln, rueckweg, splits, stammdaten
 from lotwise.zahlen import geld_text
@@ -233,7 +233,7 @@ def _papier_anlegen(c, p, daten, werte):
     fehler = {k: "unbekanntes Feld" for k in neu if k not in PAPIERFELDER}
     fehler.update({k: "Text erwartet" for k, x in neu.items() if x is not None and not isinstance(x, str)})
     fehler.update(zu_lang({k: x for k, x in neu.items() if k not in fehler}))
-    fehler.update(stammdaten.pruefe({k: v for k, v in neu.items() if k in ("art", "anlageklasse", "waehrung")}))
+    fehler.update(stammdaten.pruefe({k: v for k, v in neu.items() if k not in fehler and k in ("art", "anlageklasse", "waehrung", "symbol")}))
     isin = neu.get("isin") or daten.get("isin") or daten.get("wkn")
     if "isin" not in fehler:
         fehler.update(stammdaten.kennung_fehler(isin))
@@ -553,7 +553,7 @@ def _wirken(c, p, antwort, werte, grund):
             doppelt = list((e or {}).get("mehrere") or [])
             if doppelt and not trotzdem and not fehlend:
                 # „ein_beleg“: was doppelt gefunden wurde, steht im Hinweis; buchen nur mit trotzdem
-                raise Konflikt("Die Datei sieht nach mehreren Belegen aus (" + "; ".join(doppelt) + "); buchen nur mit „trotzdem“.",
+                raise Konflikt("Die Datei sieht nach mehreren Belegen aus (" + "; ".join(map(zitat, doppelt)) + "); buchen nur mit „trotzdem“.",
                                grund="mehrere_belege", merkmale=doppelt, proben=offen_, fehlend=fehlend)
             if fehlend or (offen_ and not trotzdem):
                 # Nie still buchen: fehlende Pflichtfelder lassen sich auch mit trotzdem nicht übergehen
@@ -567,7 +567,7 @@ def _wirken(c, p, antwort, werte, grund):
             if r["ergebnis"] == "pruefliste" and not r.get("buchungen") and p["id"] in r["pruefpunkte"]:
                 # dieselbe Frage käme wieder: nie stumm wieder öffnen, sondern sagen, was fehlt
                 texte = [pruefliste.zeile(c, x)["text"] for x in r["pruefpunkte"]]
-                raise Konflikt("„So buchen“ bucht diesen Beleg nicht: " + " ".join(dict.fromkeys(texte)),
+                raise Konflikt("„So buchen“ bucht diesen Beleg nicht: " + " ".join(map(zitat, dict.fromkeys(texte))),
                                grund="nicht_gebucht", pruefpunkte=r["pruefpunkte"])
             ids = _ergebnis_buchungen(r)
             if offen_ or doppelt:   # gebucht sind die Werte des Belegs; die Abweichung steht im Verlauf von Buchung und Dokument
@@ -756,7 +756,7 @@ def _hinweis(con, pp, antwort, ergebnis):
             return f"Die übrigen {(pp['daten'] or {}).get('anzahl', 0)} Zeilen warten noch auf ein Depot."
         andere = [r[0] for r in con.execute("SELECT text FROM pruefpunkt WHERE dokument_id = ? AND status = 'offen' AND id <> ?",
                                             (pp["dokument_id"], pp["id"]))] if pp["dokument_id"] else []
-        return "Die Frage bleibt offen: der Beleg ist noch nicht fertig." + (f" Offen ist noch: {andere[0]}" if andere else "")
+        return "Die Frage bleibt offen: der Beleg ist noch nicht fertig." + (f" Offen ist noch: {zitat(andere[0])}" if andere else "")
     if antwort in BUCHEND and not ergebnis.get("buchungen") and not ergebnis.get("korrekturen"):
         if pp["unterart"] == "luecke" and (pp["daten"] or {}).get("bleibt"):
             return "Die Buchung bleibt, wie sie ist."

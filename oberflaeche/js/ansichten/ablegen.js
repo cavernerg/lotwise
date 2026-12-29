@@ -7,13 +7,12 @@ import { liste } from '../daten.js';
 import { VERBORGEN, datum } from '../format.js';
 import { T } from '../texte.js';
 import { fussNachSchritt, knopf, marke } from '../ui/bausteine.js';
-import { alleHaken, auswahlStand, sammelFenster, schliessenFragen } from '../ui/sammel.js';
+import { alleHaken, auswahlStand, sammelFenster, schliessenFragen, paketSenden } from '../ui/sammel.js';
 import { belegWeg, seitenBild } from '../ui/beleg.js';
 import { fehlerBand, ladeFehler } from '../ui/felder.js';
 import { fehlerText, toast } from '../ui/meldung.js';
 import { kurzEl } from './fragebild.js';
 import { neuLaden } from './aktionen.js';
-import { paketSenden } from './paket.js';
 import { nachlauf } from './pruefung.js';
 
 const PAKET = 100;

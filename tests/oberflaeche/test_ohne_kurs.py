@@ -32,7 +32,6 @@ def test_uebersicht_mit_papier_ohne_jeden_kurs(seite):
     for k in KAESTEN:
         expect(p.locator(k).first).to_be_attached()
     expect(p.locator("#seite")).not_to_contain_text("ließ sich nicht anzeigen")
-    s.aufklappen("#zahlenHinweise")
     zeile = p.locator(".ub-stand", has_text="ohne Kurs")
     expect(zeile).to_contain_text("Kranich")
     expect(zeile).to_contain_text("zum Kaufpreis bewertet")

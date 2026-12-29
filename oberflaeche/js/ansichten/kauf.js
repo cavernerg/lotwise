@@ -3,13 +3,14 @@
 import { $, el, ersetze } from '../dom.js';
 import { D, E, depotName, depotsMitTranchen, papier } from '../daten.js';
 import { cls, datum, dauer, eur, heute, nf0, nf1, nf2, pct, stk, zeitpunkt } from '../format.js';
-import { annahme, geschaetzt, gruppe, kauftag, kursFehlt, offeneRechnen, strich, vonHand } from '../rechnen.js';
+import { annahme, geschaetzt, gruppe, kauftag, kursFehlt, offeneRechnen, ohneLinie, strich, vonHand } from '../rechnen.js';
 import { S, adresse, gehe } from '../zustand.js';
 import { T } from '../texte.js';
 import { sende } from '../api.js';
 import { ladeFehler } from '../ui/felder.js';
 import { sendeKnopf } from '../ui/senden.js';
-import { B, kasten, knopf, laedtText, leereAnsicht, nachtragen, paEl } from '../ui/bausteine.js';
+import { B, aufklapper, kasten, knopf, laedtText, leereAnsicht, nachtragen, paEl, sobaldOffen } from '../ui/bausteine.js';
+import { schmal } from '../ui/breite.js';
 import { belegAdresse, belegAnhaengen, belegOder, belegWeg } from '../ui/beleg.js';
 import { linien } from '../ui/diagramme.js';
 import { erkl } from '../ui/erklaerung.js';
@@ -18,7 +19,7 @@ import { ttK, ttZ } from '../ui/tooltip.js';
 import { indexName, indexSatz, kaufLink } from '../ui/rahmen.js';
 import { belegKommtNicht, buchungZuruecknehmen, einstandDialog, erloesDialog, handkursDialog, holeKorrekturen, loesenDialog, neuLaden } from './aktionen.js';
 import { eingabeDialog, meldenKnopf } from '../laden.js';
-import { gegenIndex, kaufkurs, keinBelegKommt, kursText, menge, nachSplit, reihe, stueckZu } from './kaeufe.js';
+import { gegenIndex, kaufkurs, keinBelegKommt, kursText, menge, nachSplit, reihe, stueckZu, vergleichLink } from './kaeufe.js';
 
 // Escape schließt den Auszug. Erklärung am Wort, Menü und Fenster gehen vor; sie halten das Ereignis an oder merken es als erledigt.
 addEventListener('keydown', e => {
@@ -105,10 +106,10 @@ function gezaehlt(K, r) {
   const zeilen = [...wertZeile(r, ZR), ...abgangZeilen([r], t.id, vor), ...ertragZeilen([r], t.id, vor),
     r.imZeitraum ? { name: T.kauf.kaufpreis, wert: -r.einsatz, sub: preisZusatz(t) } : { name: T.kauf.wertBeginn(datum(ZR.von)), wert: -r.einsatz, sub: T.kauf.wertBeginnText }];
   const kursBox = r.tage >= 20 ? el('div', { class: 'diagramm', id: 'cKauf', tabindex: '0', role: 'img', 'aria-label': T.kauf.kursAria }) : null;
-  if (kursBox) queueMicrotask(() => { if (kursBox.isConnected) kasten(kursBox, kb => kursBild(kb, r, ZR, t, idx)); });   // erst im Blatt hat das Bild eine Breite
+  if (kursBox) queueMicrotask(() => { if (kursBox.isConnected) sobaldOffen(kursBox, b => kasten(b, kb => kursBild(kb, r, ZR, t, idx))); });   // erst im Blatt hat das Bild eine Breite
   return [el('div', { class: 'ka-spalten' },
     el('div', null, el('h3', null, T.kauf.gebracht), rechnung({ name: T.kauf.gebracht, balken: false, ...mitGewinn(neutral(zeilen), kursFehlt(r) ? null : r.gewinn, s, satz) }), hinweise(r), angaben(r, ZR)),
-    el('div', null, notizen(r, 1, kursFehlt(r)), kursBox ? el('section', { class: 'ka-bild' }, el('h3', { class: 'kurs' }, T.kauf.kursTitel), kursBox) : el('p', { class: 'muted klein' }, T.kauf.zuKurz))),
+    el('div', null, notizen(r, 1, kursFehlt(r)), kursBox ? el('section', { class: 'ka-bild' }, el('h3', { class: 'kurs' }, T.kauf.kursTitel), kursBox, schmal() || ohneLinie([r], [], r) ? null : el('p', { class: 'klein' }, el('a', { href: vergleichLink('kauf', String(t.id), t.depot) }, T.charts.verweis.vergleich))) : el('p', { class: 'muted klein' }, T.kauf.zuKurz))),
   handlungen(t, r)];
 }
 const preisKnopf = t => knopf(T.kauf.einstandEintragen, { onclick: () => einstandDialog(t), 'data-schreibt': '' });
@@ -146,17 +147,16 @@ async function belegErwarten(t) {
   return { text: r ? r.hinweis || T.akt.zurueckgenommen : null, danach: neuLaden };
 }
 // Was in der Rechnung keinen Platz hat
-let angabenAuf = false;
 function angaben(r, ZR) {
   const t = r.t, [kursName, kursErkl, kurs] = kaufkurs(t), zeile = (k, v, klasse) => v == null ? null : el('div', null, el('dt', null, k), el('dd', { class: klasse }, v)), ende = ZR.bis < D.stand;
-  return el('details', { class: 'auf ka-angaben', open: angabenAuf, ontoggle: e => { angabenAuf = e.currentTarget.open; } }, el('summary', null, T.kauf.angaben), el('dl', null,
+  return aufklapper('angaben', T.kauf.angaben, el('dl', null,
     zeile(T.kauf.herkunft, T.herkunft[t.herkunft] || t.herkunft), zeile(T.kauf.kauftag, datum(kauftag(t))), t.eingang && t.eingang !== kauftag(t) ? zeile(T.kauf.eingang, datum(t.eingang)) : null,
     zeile(erkl(T.kauf.haltedauer, T.erkl.haltedauer), dauer(Math.round(r.tage))),
     zeile(erkl(kursName, kursErkl), kurs || '–', 'kurs'), zeile(erkl(ende ? T.kauf.kursEnde : T.kauf.kursHeute, T.erkl.kursEnde), r.kursEnde ? kursText(t.isin, r.kursEnde) : '–', 'kurs'),
     zeile(erkl(T.kauf.gebuehren, T.erkl.gebuehren), eur(r.gebuehren), 'eur'), zeile(erkl(T.kauf.steuern, T.erkl.steuern), eur(r.steuern), 'eur'),
     zeile(erkl(T.kauf.einstand, T.erkl.einstand), t.einstand_offen ? T.offen.fehlt : T.quelle[t.einstand_quelle] || t.einstand_quelle),
     t.faktor && t.faktor !== 1 ? zeile(T.kauf.stueck, T.kauf.split(stk(t.stueck_orig), nf2.format(t.faktor).replace(/,00$/, ''))) : null,
-    depotsMitTranchen().length > 1 ? zeile(T.kauf.depot, depotName(t.depot)) : null));
+    depotsMitTranchen().length > 1 ? zeile(T.kauf.depot, depotName(t.depot)) : null), { class: 'ka-angaben' });
 }
 function handlungen(t, r) {
   const name = papier(t.isin).name, offen = t.einstand == null || t.einstand_offen, tag = kauftag(t), melden = (arten, text, klasse) => meldenKnopf({ arten, ziel: 'kauf', ziel_id: String(t.buchung_id), fuer: name }, text, { class: 'knopf leise ' + klasse, id: null });

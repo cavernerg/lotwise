@@ -8,7 +8,7 @@ from tests.muster import kontobewegungen
 KAUF, PAPIER, OHNE_PREIS = "#/kaeufe?k=3", "#/papier/ZZ00POLA0004", "#/papier/ZZ00LIND0009"
 SEITEN = {
     "uebersicht": "#/uebersicht", "kaeufe": "#/kaeufe", "kaeufe-einzeln": "#/kaeufe?g=kauf", "kauf": KAUF, "papier": PAPIER,
-    "papier-ohne-preis": OHNE_PREIS, "papier-unbekannt": "#/papier/ZZ00GIBTS0000", "ertraege": "#/ertraege", "belege": "#/belege", "belege-alle": "#/belege?t=alle",
+    "papier-ohne-preis": OHNE_PREIS, "papier-unbekannt": "#/papier/ZZ00GIBTS0000", "charts": "#/charts", "charts-vergleich": "#/charts/vergleich", "ertraege": "#/ertraege", "belege": "#/belege", "belege-alle": "#/belege?t=alle",
     "belege-erledigt": "#/belege?t=erledigt", "abgleich": "#/belege?t=bank", "umsaetze": "#/umsaetze", "umsaetze-liste": "#/umsaetze?uf=a%3Dliste",
     "umsaetze-konten": "#/umsaetze?uf=a%3Dkonten",
     "einstellungen": "#/einstellungen", "einstellungen/depots": "#/einstellungen/depots", "einstellungen/papiere": "#/einstellungen/papiere", "einstellungen/berechnung": "#/einstellungen/berechnung",

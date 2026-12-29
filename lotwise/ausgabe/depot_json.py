@@ -13,7 +13,7 @@ from lotwise.einlesen import papier_selbst
 from lotwise.kern import buchen
 from lotwise.kern.ableitung import ableiten
 from lotwise.kern.buchen import kein_kurs
-from lotwise.kurse import indizes, reihen
+from lotwise.kurse import indizes, reihen, stammdaten
 from lotwise.kurse.reihen import bezugstag, letzter_kurstag, veraltet
 
 GZIP_STUFE = 1          # gut 5-mal schneller als 6 bei kaum größerer Antwort (die Zahlen selbst lassen sich kaum packen)
@@ -52,7 +52,7 @@ def _daten(con, version, heute):
         s["veraltet"] = veraltet(s["datum"], s["quelle"], bezug)
     prozent = {p for (p,) in con.execute("SELECT DISTINCT papier_id FROM buchung WHERE einheit = 'prozent'")}
     neu = papier_selbst.ungeprueft(con)
-    papiere = {p["isin"]: {**{k: p[k] for k in PAPIERFELDER}, "hat_marktkurs": p["kursquelle"] == "yahoo",
+    papiere = {p["isin"]: {**{k: p[k] for k in PAPIERFELDER}, "region": stammdaten.region(p["land"]), "hat_marktkurs": p["kursquelle"] == "yahoo",
                            "einheit": "prozent" if p["id"] in prozent else "stueck", **({"ungeprueft": True} if p["id"] in neu else {})}
                for p in con.execute(f"SELECT * FROM papier p WHERE ist_index = 0 AND NOT {buchen.AUFGEGANGEN} ORDER BY isin")}
     fluss = kontofluss.versuchen(con, e.tranchen)

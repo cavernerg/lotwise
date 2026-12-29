@@ -20,7 +20,7 @@ STAND = Path(__file__).with_name("stand_vor_stufe_3")
 BASIS, PW = "https://lotwise.muster.test", "erika-passwort-1"
 NEU_DEPOT, NEU_KONTEN = {"ki_vorgang", "ki_ziel", "kontobuchung", "kontobuchung_verlauf"}, {"ki_einstellung", "ki_zugang", "ki_nutzung"}
 # belegte Zahlen (Strich unter der Rechnung): kamen nach diesem Stand zur Antwort dazu
-NEUE_FELDER = {"papiere[].offene_fragen", "papiere[].fragen_wartend", *(f"{x}.{f}"
+NEUE_FELDER = {"papiere[].region", "papiere[].offene_fragen", "papiere[].fragen_wartend", *(f"{x}.{f}"
                                               for x in ("tranchen[]", "tranchen[].abgaenge[]", "tranchen[].ertraege[]") for f in ("probe", "offene_fragen", "fragen_wartend"))}
 UHR = 1798016198.0 + 20       # kurz nach dem Schreiben der Dateien: Sitzung und Einladung darin gelten noch
 

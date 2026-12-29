@@ -13,7 +13,7 @@ const HOLEN = {
   konto: () => import('./ansichten/konto.js'), ki: () => import('./ansichten/ki.js'), hilfe: () => import('./ansichten/hilfe.js'), meldungen: () => import('./ansichten/meldungen.js'),
   belege: () => import('./ansichten/belege.js'), umsaetze: () => import('./ansichten/umsaetze.js'), einstellungen: () => import('./ansichten/einstellungen.js'),
   hinzufuegen: () => import('./ansichten/hinzufuegen.js'), fragen: () => import('./ansichten/fragen.js'), aktionen: () => import('./ansichten/aktionen.js'),
-  kontobuchung: () => import('./ansichten/kontobuchung.js'), durchsicht: () => import('./ansichten/durchsicht.js'),
+  kontobuchung: () => import('./ansichten/kontobuchung.js'), charts: () => import('./ansichten/charts.js'), durchsicht: () => import('./ansichten/durchsicht.js'),
 };
 const DA = {}, LAEUFT = {};
 export const geladen = name => DA[name] || null;
@@ -28,8 +28,8 @@ export function lade(name) {
 export const REST = [
   ['uebersicht', 'kaeufe', 'papier', 'kauf', 'ertraege', 'aktionen', 'eingabe', 'meldungen', 'kurse_tag', '../ui/diagramme', '../ui/felder', '../ui/maske', '../ui/depotfeld', '../ui/menue', '../zahl'],
   ['belege', 'pruefung', 'vorschlaege', 'papiere', 'splits', 'sicher', 'ablegen', 'zuordnung', '../ordner', 'einstellungen', 'abgleich', 'umsaetze', 'bankkonten', 'einordnen', 'konto'],
-  ['../ui/sammel', '../ui/schalter', '../ui/ablage', '../ui/beleg', '../ui/rechnung', '../ui/jahresbild', '../ui/sortieren', 'hinzufuegen', 'hilfe', 'fragen', 'fragebild', 'paket', 'ki', 'kontobuchung', '../ui/senden'],
-  ['durchsicht'],
+  ['../ui/sammel', '../ui/schalter', '../ui/ablage', '../ui/beleg', '../ui/rechnung', '../ui/jahresbild', '../ui/sortieren', 'hinzufuegen', 'hilfe', 'fragen', 'fragebild', 'ki', 'kontobuchung', '../ui/senden'],
+  ['charts', 'charts_vergleich', 'durchsicht'],
 ];
 const holen = name => new Promise(fertig => {
   const l = document.createElement('link');

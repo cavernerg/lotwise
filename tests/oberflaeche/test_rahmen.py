@@ -107,7 +107,7 @@ def test_hilfe_nennt_jeden_punkt_der_leiste(seite):
     s = seite(1440)
     p = s.oeffne("#/hilfe")
     zeilen = p.locator(".hilfeseite dl.wo").first
-    expect(zeilen.locator("dt")).to_have_text(["Übersicht", "Papiere", "Dividenden & Zinsen", "Bankkonto", "Belege", "Einstellungen"])
+    expect(zeilen.locator("dt")).to_have_text(["Übersicht", "Papiere", "Charts", "Dividenden & Zinsen", "Konten", "Belege", "Einstellungen"])
     assert all(len(t) > 20 for t in zeilen.locator("dd").all_inner_texts())
     s.sauber()
 

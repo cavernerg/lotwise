@@ -1,4 +1,4 @@
-"""Tafel „Bankkonten“ unter Bankkonto › Konten und Regeln: Ausblenden mit den Zahlen der Vorschau, das Konto verschwindet aus „Umsätze“,
+"""Tafel „Bankkonten“ unter Konten › Konten und Regeln: Ausblenden mit den Zahlen der Vorschau, das Konto verschwindet aus „Umsätze“,
 Wiedereinblenden bringt die Umsätze zurück (eigene Angaben nicht), „Auszüge löschen“ ausgegraut bei Buchungsbezug, der Name
 erscheint in der Kontowahl, die volle Nummer nirgends, Hinweise an den Export-Knöpfen. Nur erfundene Daten."""
 import pytest

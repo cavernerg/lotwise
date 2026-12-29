@@ -76,6 +76,8 @@ def test_vom_hochladen_zur_buchung_und_zurueck_zur_frage(s):
     _ohne_rollen(s)
     s.foto("selbst-dividenden", ganz=False)
     s.oeffne(f"#/papier/{LIND}?dp=alle")
+    if s.breite < 500:
+        s.aufklappen("#h-pe .k-knopf")
     weg = p.locator("a.selbst-weg:visible").first
     weg.scroll_into_view_if_needed()
     expect(weg).to_have_text("von selbst gebucht")

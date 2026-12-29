@@ -163,7 +163,7 @@ NUR_MELDUNGEN = {"/api/meldungen/wege", "/api/meldungen/wege/{wid}", "/api/meldu
                  "/api/meldungen/vorschau", "/api/meldungen/einstellungen", "/api/meldungen/server"}
 # schreibt nur in konten.sqlite: Ein Verwalter bestätigt die Bedingungen der Kursquelle für den ganzen Server (kurse/tag/zustimmung.py).
 # Kein Depot ändert sich, also gibt es weder einen neuen Datenstand noch wartende Belege, die der Schreibweg vormerken müsste
-NUR_KONTEN = {"/api/kurse-tag/zustimmung"}
+NUR_KONTEN = {"/api/kurse-tag/zustimmung", "/api/versionspruefung"}      # der Schalter der Versionsprüfung (betrieb/version.py)
 KONTEN = ("/api/anmeldung/", "/api/konto/", "/api/konten", "/api/ki")      # Kontenverwaltung und Zugangsschlüssel: eigene Datenbank, keine Depotdaten
 
 

@@ -79,6 +79,16 @@ def browser():
     return _BROWSER["b"]
 
 
+@pytest.fixture
+def browser_mit_speicher():
+    """Ein Browser, der Seiten für „Zurück“ im Speicher behält wie bei jedem Nutzer; Playwright schaltet das sonst ab. Nie neben dem anderen offen."""
+    _browser_schliessen()
+    _BROWSER["p"] = playwright.sync_playwright().start()
+    _BROWSER["b"] = chrome.starten(_BROWSER["p"], channel="chrome", ignore_default_args=["--disable-back-forward-cache"])
+    yield _BROWSER["b"]
+    _browser_schliessen()
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_runtest_teardown(item, nextitem):
     """Vor einem Test außerhalb dieses Ordners ist der Browser zu: solange Playwright (sync) offen ist, kann im selben Faden niemand
@@ -140,12 +150,12 @@ def ruhe(p, timeout=WARTEN):
 
 def groesse(p, breite, hoehe):
     """Fenster ziehen und warten, bis Lotwise für die neue Breite neu gezeichnet hat (app.js: 150 ms danach), sonst liest der Test
-    mitten hinein."""
-    marken = "() => performance.getEntriesByName('lotwise:gezeichnet').length"
-    war, neu = p.evaluate(marken), p.viewport_size["width"] != breite
+    mitten hinein. Ein Zeichnen aus anderem Grund, etwa nach hell und dunkel, kommt früher und zählt nicht: Sonst hebt die nächste Größe
+    diese auf, bevor die Seite sie bemerkt, und das Warten endet nie."""
+    war, neu = p.evaluate("() => performance.getEntriesByName('lotwise:gezeichnet').length && performance.now()"), p.viewport_size["width"] != breite
     p.set_viewport_size({"width": breite, "height": hoehe})
     if war and neu:
-        p.wait_for_function("war => performance.getEntriesByName('lotwise:gezeichnet').length > war", arg=war)
+        p.wait_for_function("war => performance.getEntriesByName('lotwise:gezeichnet').some(m => m.startTime > war + 145)", arg=war)
     ruhe(p)
 
 
@@ -259,7 +269,7 @@ def seite(browser, server):
 
 @pytest.fixture
 def seite_konto(browser, server_mit_konto):
-    """Wie seite, dazu Kontoauszüge und Buchungen von Hand: so haben auch das Bankkonto und seine Listen Zeilen."""
+    """Wie seite, dazu Kontoauszüge und Buchungen von Hand: so haben auch die Seite „Konten“ und ihre Listen Zeilen."""
     offen = []
 
     def neu(breite=1440, schema="light"):

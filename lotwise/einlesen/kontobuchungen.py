@@ -1,7 +1,7 @@
 """Einzahlungen und Auszahlungen, die der Nutzer selbst nennt (Tabelle kontobuchung), von Hand oder aus einer Importdatei.
 
 Die Angabe steht mit ihrem Verlauf in `kontobuchung`. Solange kein Kontoauszug sie bestätigt, steht sie zusätzlich als Kontobewegung mit dem
-Schlüssel `hand:<id>` da, ohne Fundstelle und ohne Saldo: So zählt sie überall mit (Seite „Bankkonto“, investiertes Kapital, CSV), ohne
+Schlüssel `hand:<id>` da, ohne Fundstelle und ohne Saldo: So zählt sie überall mit (Seite „Konten“, investiertes Kapital, CSV), ohne
 dass eine Abfrage sie kennen muss. `abgleichen` läuft als Haken nach jedem Schreibvorgang und stellt beides immer aus den Angaben und den
 Auszügen her: Nennt ein Auszug desselben Bankkontos denselben Betrag am selben Tag oder höchstens NAEHE Tage daneben, und passt nur diese
 eine Zeile zu nur dieser einen Buchung, bestätigt er sie; dann zählt nur seine Zeile. Fällt der Auszug weg, zählt die Buchung wieder.

@@ -1,5 +1,5 @@
-"""Gliederung aus der Sicht eines Neulings: sechs Hauptpunkte in Alltagssprache, ein Knopf „Hinzufügen“, geprüft wird nur auf
-„Belege“, Wertpapiere beginnen je Papier, das Bankkonto beginnt mit den Monaten, und jede weitere Adresse
+"""Gliederung aus der Sicht eines Neulings: sieben Hauptpunkte in Alltagssprache, ein Knopf „Hinzufügen“, geprüft wird nur auf
+„Belege“, Wertpapiere beginnen je Papier, die Seite „Konten“ beginnt mit den Monaten, und jede weitere Adresse
 (Lesezeichen, Verweise in Nachrichten) führt samt Parametern ans richtige Ziel."""
 import re
 
@@ -10,7 +10,7 @@ from tests.oberflaeche.belege_muster import datei
 from tests.oberflaeche.test_umsaetze import neu, umsatz_server  # noqa: F401  (Muster mit Bankkonten)
 
 BREITEN = pytest.mark.parametrize("breite", [1440, 390])
-PUNKTE = ["Übersicht", "Papiere", "Dividenden & Zinsen", "Bankkonto", "Belege", "Einstellungen"]
+PUNKTE = ["Übersicht", "Papiere", "Charts", "Dividenden & Zinsen", "Konten", "Belege", "Einstellungen"]
 
 
 def _hinzufuegen(p):
@@ -45,7 +45,7 @@ def test_leiste_am_handy(seite):
     expect(leiste.nth(3)).to_have_attribute("aria-label", re.compile(r"^Belege, \d+"))
     assert leiste.evaluate_all("l => l.every(a => a.scrollWidth <= a.clientWidth + 1)")          # kein Name ist abgeschnitten
     leiste.nth(4).click()
-    for name in ("Bankkonto", "Einstellungen", "Hilfe"):
+    for name in ("Charts", "Konten", "Einstellungen", "Hilfe"):
         expect(p.locator("#seite").get_by_role("link", name=name).first).to_be_visible()
     s.sauber()
 
@@ -54,15 +54,15 @@ ALT = [("#/kaeufe", "Papiere", r"#/kaeufe$"),
        ("#/kaeufe?g=papier", "Papiere", r"#/kaeufe\?g=papier$"),
        ("#/kaeufe?zr=seit&f=status:bestand&sort=einsatz&dir=auf", "Papiere", r"f=status:bestand"),
        ("#/ertraege?zr=3j", "Dividenden & Zinsen", r"#/ertraege\?zr=3j$"),
-       ("#/umsaetze", "Bankkonto", r"#/umsaetze$"),
-       ("#/umsaetze?uf=min%3D100", "Bankkonto", r"min%3D100"),
+       ("#/umsaetze", "Konten", r"#/umsaetze$"),
+       ("#/umsaetze?uf=min%3D100", "Konten", r"min%3D100"),
        ("#/belege", "Belege", r"#/belege$"),
        ("#/belege?t=alle", "Belege", r"t=alle"),
        ("#/belege?t=erledigt", "Belege", r"t=erledigt"),
        ("#/abgleich", "Belege", r"#/belege\?t=bank$"),
        ("#/abgleich?st=abw&f=depot:eigen", "Belege", r"#/belege\?(?=.*t=bank)(?=.*st=abw)(?=.*f=depot:eigen)"),
        ("#/einstellungen/h-pap", re.compile("Einstellungen|Papiere & Kurse"), r"#/einstellungen/papiere$"),
-       ("#/einstellungen/h-bk", "Bankkonto", r"#/umsaetze\?uf=a%3Dkonten$"),
+       ("#/einstellungen/h-bk", "Konten", r"#/umsaetze\?uf=a%3Dkonten$"),
        ("#/papier/ZZ00KRAN0005", "Kranich", r"#/papier/ZZ00KRAN0005$"),
        ("#/meldungen", re.compile("Einstellungen|Benachrichtigungen"), r"#/einstellungen/benachrichtigungen$")]
 
@@ -242,9 +242,11 @@ def test_uebersicht_sagt_in_einem_satz_was_offen_ist(seite, breite):
     expect(zeile).to_have_text(f"{n} Fragen sind offen. Fragen klären" if n > 1 else "Eine Frage ist offen. Frage klären")
     assert len(re.findall("Fragen? (ist|sind) offen", p.locator("#seite").inner_text())) == 1
     expect(p.locator("#cVerlauf svg")).to_be_visible()
+    if breite == 390:
+        s.aufklappen("#h-beitrag .k-knopf", "#h-auf .k-knopf", "#h-ertr .k-knopf")
     for k in ("#cBeitrag", "#cAuf", "#cErtrag svg"):
         expect(p.locator(k)).to_be_visible()
-    p.locator(".ub-paar button", has_text="Branche").click()
+    p.locator(".kachel button", has_text="Branche").click()
     expect(p.locator("#cAuf")).to_be_visible()
     zeile.locator("a").click()
     expect(p.locator("#seite h1")).to_have_text("Belege")

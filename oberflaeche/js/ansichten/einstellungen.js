@@ -2,30 +2,31 @@
 // MCP (KI-Zugang); Darstellung; Über Lotwise. Am Rechner Reiter links neben dem Bereich, am Handy erst die Liste, dann der Bereich als eigene Ansicht.
 import { $, el, ersetze } from '../dom.js';
 import { api, sende } from '../api.js';
-import { D, E, EINST, STATUS, kennungText, liste, papier, vergessen } from '../daten.js';
+import { D, E, EINST, STATUS, kennungText, ladeStatus, liste, papier, vergessen } from '../daten.js';
 import { VERBORGEN, betrag, datum, eur, stk, zahlText, zeitpunkt } from '../format.js';
 import { R, REITER, S, SPRUNG, STD, adresse, gehe, merke, seitenLink, umziehen } from '../zustand.js';
 import { kopfZellen, sortWahl, sortiert } from '../ui/sortieren.js';
 import { T } from '../texte.js';
-import { abschnitt, hinweis, knopf, laedtText, leereAnsicht, marke } from '../ui/bausteine.js';
+import { abschnitt, hinweis, kachelFlaeche, knopf, laedtBaender, laedtText, leereAnsicht, marke, zeigeStelle } from '../ui/bausteine.js';
 import { erkl, erklAn } from '../ui/erklaerung.js';
 import { leiste, schildchen, suchChip, suchFeld } from '../ui/leiste.js';
 import { wahlKnopf } from '../ui/ablage.js';
 import { auswahl, fehlerBand, ladeFehler, option, optionen, textFeld, zahlFeld } from '../ui/felder.js';
 import { schalter, sofort } from '../ui/schalter.js';
 import { leerPruefen, sendet } from '../ui/maske.js';
-import { fehlerText } from '../ui/meldung.js';
+import { wartendes } from '../ui/dialogschutz.js';
+import { fehlerText, toast } from '../ui/meldung.js';
 import { formDialog, neuLaden, rueckfrage } from './aktionen.js';
 import { kursText, menge } from './kaeufe.js';
 import { gegenueber, klaerung } from './fragebild.js';
 import { ergebnis } from './fragen.js';
 import { nummerEl } from './zuordnung.js';
-import { kopf } from '../ui/rahmen.js';
+import { kopf, neueVersion } from '../ui/rahmen.js';
 import { breiteTabellen, schmal } from '../ui/breite.js';
 import { uploadErgebnis } from './belege.js';
 import { kurseTagBestaetigen, satz } from './kurse_tag.js';
 import { senden } from '../ui/senden.js';
-import { THEMA, themaSetzen } from '../thema.js';
+import { THEMA, themaSetzen, versionAusblenden } from '../thema.js';
 import { geladen, mit } from '../laden.js';
 
 const FOLGEN = ['fifo', 'lifo', 'anteilig'];
@@ -33,17 +34,17 @@ const ANDERE = ['pp-depot.csv', 'pp-konto.csv', 'wealthfolio.csv', 'lotwise.csv'
 // Ist der KI-Zugang auf dem Server abgeschaltet (LOTWISE_KI=aus), gibt es seinen Bereich nicht
 const bereiche = () => REITER.filter(x => x && (x !== 'mcp' || !STATUS || STATUS.ki !== false));
 
-const laedt = cls => el('div', { class: cls || null }, laedtText());
+const laedt = (cls, was = laedtText) => el('div', { class: cls || null }, was());
 
 // Bereich (Schlüssel wie in der Adresse, zustand.js REITER) → { teile, fertig?: worauf ein Sprung zu einem Abschnitt wartet }.
 // Nur der gewählte wird gebaut und fragt den Server.
 const BAUEN = {
   depots() {
-    const zuo = laedt();
+    const zuo = laedt('k-rand');
     return { teile: [abschnitt('h-zuo', T.einst.zuo.titel, T.einst.zuo.unter, zuo)], fertig: [zuordnungen(zuo)] };
   },
   papiere() {
-    const fehlen = el('div', { hidden: true }), papiere = laedt(), { bis } = STATUS && STATUS.kurse || {};
+    const fehlen = el('div', { hidden: true }), papiere = laedt('k-rand'), { bis } = STATUS && STATUS.kurse || {};
     return { teile: [fehlen, abschnitt('h-pap', T.einst.kurse, T.einst.kursVonHand, bis ? satz(T.einst.kursStand(datum(bis))) : null, papiere), kurseTagBestaetigen()],
       fertig: [papierTabelle(papiere, fehlen)] };
   },
@@ -53,25 +54,25 @@ const BAUEN = {
   },
   // Den Inhalt baut das Modul der Benachrichtigungen (laden.js holt es bei Bedarf)
   benachrichtigungen() {
-    const ort = laedt('es-inhalt'), m = geladen('meldungen');
+    const ort = laedt('es-inhalt', laedtBaender), m = geladen('meldungen');
     ort.id = 'meldungenInhalt';
     return { teile: [ort], fertig: [m ? m.einstellungenTeil(ort) : mit('meldungen', x => x.einstellungenTeil(ort))] };
   },
   daten() {
-    const imp = el('div', { class: 'import-bereich' }), stapel = laedt();
+    const imp = el('div', { class: 'import-bereich' }), stapel = laedt('k-rand');
     importBereich(imp);
     return { teile: [el('div', { class: 'es-inhalt', id: 'import-export' }, sichernTafel(), andereTafel()), abschnitt('h-import', T.einst.import, T.einst.importHilfe, imp), abschnitt('h-stapel', T.einst.stapelTitel, null, stapel)], fertig: [stapelListe(stapel)] };
   },
   mcp() {
-    const ort = laedt('es-inhalt es-ki'), m = geladen('ki');
+    const ort = laedt('es-inhalt es-ki', laedtBaender), m = geladen('ki');
     return { teile: [ort], fertig: [m ? m.einstellungenTeil(ort) : mit('ki', x => x.einstellungenTeil(ort))] };
   },
   darstellung() {
     return { teile: [abschnitt('h-thema', T.einst.thema, null, sofort(optionen(T.einst.thema,
       Object.entries(T.einst.themen).map(([t, text], i) => option(el('input', { type: 'radio', name: 'thema', id: 'thema-' + t, value: t, checked: THEMA.wert === t }), text, null, !i)), { stumm: true }), t => { themaSetzen(t); dispatchEvent(new Event('lotwise:thema')); })),
-    el('div', { class: 'abschnitt', id: 'h-verbergen' }, schalter('verbergen', erkl(T.einst.verbergenHaken, T.einst.verbergenText), VERBORGEN.an, {}, () => { dispatchEvent(new Event('lotwise:verbergen')); }))] };
+    kachelFlaeche('section', { id: 'h-verbergen', 'aria-label': T.einst.verbergenHaken }, schalter('verbergen', erkl(T.einst.verbergenHaken, T.einst.verbergenText), VERBORGEN.an, {}, () => { dispatchEvent(new Event('lotwise:verbergen')); }))] };
   },
-  ueber: () => ({ teile: [standTafel(), ueberTafel()] }),
+  ueber: () => ({ teile: [versionTafel(), standTafel(), ueberTafel()] }),
 };
 
 export function einstellungen(box) {
@@ -89,7 +90,7 @@ export function einstellungen(box) {
   const ziel = SPRUNG.ziel;
   if (ziel) Promise.allSettled(fertig).then(() => { if (inhalt.isConnected && SPRUNG.ziel === ziel) { SPRUNG.ziel = ''; springe(ziel); } });
 }
-const bereichListe = () => el('nav', { 'aria-label': T.seiten.einstellungen }, el('ul', { class: 'es-liste' }, bereiche().map(x => el('li', null,
+const bereichListe = () => kachelFlaeche('nav', { class: 'es-wege', 'aria-label': T.seiten.einstellungen }, el('ul', { class: 'es-liste' }, bereiche().map(x => el('li', null,
   el('a', { href: seitenLink('einstellungen', x) }, el('span', null, el('b', null, T.einst.reiter[x]), el('span', { class: 'es-zusatz' }, T.einst.reiterSatz[x])), el('span', { 'aria-hidden': 'true' }, '›'))))));
 // Echte Links (neuer Tab, Adresse kopieren), der gewählte Bereich mit aria-current wie in der Leiste
 const reiterSpalte = r => el('nav', { class: 'es-reiter', 'aria-label': T.seiten.einstellungen },
@@ -98,7 +99,7 @@ function springe(id) {
   const o = $(id), h = o && (o.matches('h2') ? o : o.querySelector('h2'));
   if (!h) return;
   h.tabIndex = -1;
-  h.scrollIntoView({ block: 'start' });
+  zeigeStelle(h).scrollIntoView({ block: 'start' });
   h.focus({ preventScroll: true });
 }
 
@@ -121,10 +122,33 @@ function andereTafel() {
     satz([T.einst.tabelle, ' ', el('a', { href: '/api/bewegungen.csv', download: '' }, T.bankkonten.csv)]));
 }
 
+// Neue Version: alle sehen, was es gibt, der Verwalter dazu Befehle und Schalter. Die Verweise stehen fest hier; aus der Antwort der
+// Registry kommt nur die geprüfte Nummer (betrieb/version.py)
+const PROJEKT = 'https://github.com/cavernerg/lotwise';
+const neuZeichnen = () => gehe({}, true);
+function versionTafel() {
+  const v = STATUS && STATUS.versionspruefung, W = T.einst.version;
+  if (!v || !v.neu && !v.schalten) return null;
+  const zeile = (t, d) => el('div', null, el('dt', null, t), el('dd', null, d)), extern = (href, text, klasse) => el('a', { class: klasse, href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  const ausblenden = () => {
+    const neu = v.neu;
+    versionAusblenden(neu); neuZeichnen(); springe('h-version');
+    toast(W.ausgeblendet(neu), () => { versionAusblenden(''); neuZeichnen(); });
+  };
+  return abschnitt('h-version', W.titel, null,
+    v.neu ? [el('dl', { class: 'dl2' }, zeile(W.hier, STATUS.version), zeile(W.neu, v.neu)),
+      v.schalten ? [satz(W.aktualisieren), el('pre', { class: 'befehle' }, el('code', null, W.befehle.join('\n'))), el('p', null, extern(PROJEKT + '/blob/main/README.de.md#aktualisieren', W.anleitung, 'allein'))] : satz(W.betreiber),
+      el('div', { class: 'knopfreihe' }, extern(PROJEKT + '/releases', W.neuerungen, 'knopf'), neueVersion() ? knopf(W.ausblenden, { onclick: ausblenden }, 'leise') : null)] : null,
+    v.schalten ? [schalter('versionspruefung', W.schalter, v.an, { 'data-schreibt': '', disabled: v.fest, 'aria-describedby': 'versionHinaus' },
+      an => sende('/api/versionspruefung', { an }, 'PUT').then(() => an ? W.an : W.aus), () => ladeStatus().then(neuZeichnen)),
+    satz(v.fest ? W.fest : W.hinaus, v.fest ? 'warnung' : 'einwilligung', { id: 'versionHinaus' }), v.geprueft && v.an ? el('p', { class: 'muted klein' }, W.zuletzt(zeitpunkt(v.geprueft))) : null] : null);
+}
+
 // AGPL Abschnitt 13: Lizenz und Quellcode dieser Installation für jeden Nutzer erreichbar
 function ueberTafel() {
-  const s = STATUS || {};
-  return abschnitt('h-ueber', T.einst.ueber, null, satz(T.einst.ueberText(s.version || '')),
+  const s = STATUS || {}, oben = s.versionspruefung && s.versionspruefung.neu;   // dann nennt die Kachel „Neue Versionen“ die eigene schon
+  return abschnitt('h-ueber', T.einst.ueber, null, satz(T.einst.ueberText(oben ? '' : s.version || '')),
+    s.leseschutz ? satz(T.einst.leseschutz[s.leseschutz] || T.einst.leseschutz.fehlt, 'warnung', { id: 'leseschutz' }) : null,
     el('div', { class: 'knopfreihe' }, el('a', { class: 'knopf', href: '/anmeldung/lizenz.txt', target: '_blank', rel: 'noopener' }, T.einst.lizenz),
       s.quellcode ? el('a', { class: 'knopf', href: s.quellcode, target: '_blank', rel: 'noopener' }, T.einst.quellcode) : null));
 }
@@ -224,6 +248,7 @@ async function papierTabelle(box, fehlen) {
       const l = papiere.filter(p => !gesucht || [p.name, p.isin, p.wkn, p.symbol].some(x => x && x.toLowerCase().includes(gesucht)));
       ersetze(tab.tBodies[0], (o.sort ? sortiert(l, o, { papier: p => p.name || p.isin, quelle: p => T.einst.quelle[p.kursquelle] || p.kursquelle, kurs: stand }) : l).map(p => zeilen.get(p)));   // nur die Treffer: sonst stimmt der Wechsel der Bänder nicht
       tab.hidden = !l.length;                          // keine Spaltenköpfe ohne Zeilen
+      keins.hidden = !!l.length;                       // leer bliebe er das Letzte in der Kachel: Die Tabelle reicht dann nicht bis unten
       ersetze(keins, l.length ? null : leereAnsicht('treffer', { satz: T.einst.keinTreffer, nurSuche: true, zurueck: leeren }));
       ersetze(gesetzt, schildchen([suchChip(S.pq, leeren)], l.length && leeren));
     };
@@ -288,6 +313,7 @@ function papierDialog(p) {
 // Import: erst Vorschau je Zeile, Fragen beantworten, Auswahl ändern, dann übernehmen; Stapel lassen sich zurücknehmen.
 // Formate: lotwise, pp-depot, pp-konto, wealthfolio (CSV), gesamt (ZIP des Gesamtexports), belege (ZIP der Belege, eigene Ansicht).
 let IMPORT = null, ZIP_ERG = null;
+wartendes(() => !!IMPORT);
 // Eine auf „Belege“ abgelegte Import-Datei: hierher und gleich die Vorschau laden
 export function importAusBelege(f) {
   IMPORT = { datei: f, format: null, optionen: {}, laden: true }; ZIP_ERG = null;
@@ -365,7 +391,7 @@ function betroffenZeilen(f) {
 // antworten(wert, betraege): betraege nur bei eigenen Beträgen, {Zeile: Betrag}; jede andere Antwort nimmt sie zurück
 function dateiFrage(f, antworten) {
   const F = T.einst.frage[f.frage] || { titel: f.text }, zahl = ['dezimal', 'einheit'].includes(f.frage) && VERBORGEN.an, g = f.gegenstand || {}, eigene = IMPORT.optionen.betraege, alle = betroffenZeilen(f), DATEI = { feld: 'datei', typ: 'text', wert: IMPORT.datei.name };
-  const knoten = klaerung({ 'data-frage': f.frage, titel: F.titel, satz: F.satz, mehr: F.mehr, quelle: { art: 'import', dokumente: [], angaben: alle.length ? [DATEI, ...alle] : [DATEI, { feld: 'zeile', typ: 'text', wert: g.nr }, { feld: 'name', typ: 'text', wert: g.name }, { feld: 'tag', typ: 'tag', wert: g.datum }, { feld: 'stueck', typ: 'stueck', wert: g.stueck },
+  const knoten = klaerung({ schluessel: f.frage, 'data-frage': f.frage, titel: F.titel, satz: F.satz, mehr: F.mehr, quelle: { art: 'import', dokumente: [], angaben: alle.length ? [DATEI, ...alle] : [DATEI, { feld: 'zeile', typ: 'text', wert: g.nr }, { feld: 'name', typ: 'text', wert: g.name }, { feld: 'tag', typ: 'tag', wert: g.datum }, { feld: 'stueck', typ: 'stueck', wert: g.stueck },
     { feld: 'kurs_datei', typ: 'text', wert: g.kurs == null ? null : zahlText(Number(g.kurs)) }, g.kurs != null && ['einheit', 'waehrung'].includes(f.frage) ? { feld: 'beispiel' } : f.frage === 'betrag_kurs' ? { feld: 'beispiel', typ: 'betrag', wert: Number(f.beispiel) } : { feld: 'beispiel', typ: 'text', wert: zahl ? betrag(0) : f.frage === 'umtausch' ? String(f.beispiel).split(' → ').map(mitName).join(' → ') : f.beispiel }].filter(a => a.wert != null) },
     eintrag: { eintraege: [], weitere: 0 }, antworten: f.antworten.map(o => ({ id: o.wert, name: antwortName(f, o), gewaehlt: IMPORT.optionen[f.frage] === o.wert && !(eigene && f.frage === 'betrag_kurs'), tun: () => antworten(o.wert) }))
       .concat(f.frage === 'betrag_kurs' && f.zeilen ? [{ id: 'eigen', name: T.einst.antwort.betrag_kurs.eigen(f.zeilen.length), gewaehlt: !!eigene, tun: () => { form.hidden = false; felder[0].input.focus(); } }] : []) });
@@ -389,7 +415,7 @@ function zeilenFrage(z, cb, entschieden) {
     x.betrag != null && { feld: 'betrag', typ: 'betrag', wert: Math.abs(x.betrag), waehrung: x.waehrung }].filter(Boolean);
   const paare = treffer.map(t => gegenueber(angaben(b), angaben({ isin: b.isin, ...t }))), quelle = paare.length ? paare[0][0] : angaben(b);
   const namen = { nein: K.nein(z.nr), ja: T.vorschlag.eintragen(ergebnis(b)) }, waehle = an => () => { cb.checked = an; cb.dispatchEvent(new Event('change')); };
-  const knoten = klaerung({ 'data-frage': 'zeile', wozu: K.inZeile(z.nr), titel: K.doppelt, satz: !treffer.length ? K.ohneTreffer[(z.treffer || [{}])[0].stufe] || K.gleichSatz : z.ergebnis === 'schon_gebucht' ? K.gebuchtSatz : K.doppeltSatz, mehr: K.mehr,
+  const knoten = klaerung({ schluessel: 'zeile ' + z.nr, 'data-frage': 'zeile', wozu: K.inZeile(z.nr), titel: K.doppelt, satz: !treffer.length ? K.ohneTreffer[(z.treffer || [{}])[0].stufe] || K.gleichSatz : z.ergebnis === 'schon_gebucht' ? K.gebuchtSatz : K.doppeltSatz, mehr: K.mehr,
     quelle: { art: 'import', dokumente: [], angaben: quelle }, eintrag: { eintraege: paare.slice(0, 3).map(x => ({ angaben: x[1] })), weitere: Math.max(0, paare.length - 3) },
     antworten: [{ id: 'nein', name: namen.nein, zeile: K.neinZeile, tun: waehle(false), gewaehlt: false }, { id: 'ja', name: namen.ja, zeile: K.jaZeile, tun: waehle(true), gewaehlt: false }] });
   const neu = () => { for (const [id, an] of [['ja', cb.checked], ['nein', !cb.checked && entschieden()]]) { const kn = knoten.querySelector(`[data-antwort=${id}]`); kn.setAttribute('aria-pressed', String(!!an)); kn.textContent = an ? T.fragen.gewaehlt(namen[id]) : namen[id]; } };
@@ -473,7 +499,7 @@ function zeigeVorschau(box) {
   const neuePapiere = Object.values(papiere).flat().filter((v, i, l) => l.findIndex(x => x.isin === v.isin) === i);
   ersetze(box, kopfZ, fragen, hinweise,
     neuePapiere.length ? hinweis('', 'ca', T.einst.erg.papier_unbekannt, T.einst.papiereBestaetigen(neuePapiere.map(v => (v.name || v.isin) + ' (' + v.isin + ')').join(', '))) : null,
-    el('div', { class: 'tabelle-box' }, el('div', { class: 'tab-scroll' }, el('table', { class: 't schmal imp' }, el('thead', null, el('tr', null, el('th', { class: 'wahl' }, el('span', { class: 'vh' }, T.einst.einlesen)),
+    el('div', { class: 'tabelle-box k-rand' }, el('div', { class: 'tab-scroll' }, el('table', { class: 't schmal imp' }, el('thead', null, el('tr', null, el('th', { class: 'wahl' }, el('span', { class: 'vh' }, T.einst.einlesen)),
       ['nr', 'ergebnis', 'art', 'papier', 'tag', 'stueck', 'betrag'].map(s => el('th', { class: ['stueck', 'betrag'].includes(s) ? 'n' : '' }, T.einst.isp[s])))), el('tbody', null, zeilen)))),
     el('div', { class: 'knopfreihe' }, knopfU, verwerfen(box)), erst);
   breiteTabellen();
@@ -522,7 +548,7 @@ async function einlesen(box, auswahlNr, papiere) {
   }
 }
 // Depots und Nummern (api_formate 16) in einer Tabelle: je Depot eine Zeile mit seinem Namen (umbenennen, leere löschen), darunter
-// seine Nummern; Bankkonten stehen unter „Bankkonto“. Ändern zeigt vorher, was sich dadurch ändert (Vorschau). Nicht verwendete Nummern und Papiere stehen am Ende.
+// seine Nummern; Bankkonten stehen unter „Konten“. Ändern zeigt vorher, was sich dadurch ändert (Vorschau). Nicht verwendete Nummern und Papiere stehen am Ende.
 async function zuordnungen(box) {
   try {
     const [{ depots }, { zuordnungen: l }] = await Promise.all([liste('/api/depots'), liste('/api/einlesen/zuordnungen').then(r => ({ zuordnungen: r.zuordnungen.filter(n => n.art !== 'konto') }))]);

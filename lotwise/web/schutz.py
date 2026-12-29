@@ -10,11 +10,13 @@ Reihenfolge, fail-closed:
    Seitenaufrufe 303 nach /anmeldung/. Entwicklungsschalter: Musternutzer, nur wenn Server UND Aufrufer 127.0.0.1 sind
    (die Konfiguration hat geprüft, dass an 127.0.0.1 gebunden ist und nicht unter dem echten Datenpfad gearbeitet wird).
 3. Alles außer GET/HEAD, auch auf den offenen Pfaden: Origin gleich LOTWISE_BASIS_URL; ohne Origin Sec-Fetch-Site:
-   same-origin; sonst 403 ohne Inhalt. Mit Inhalt nur JSON oder multipart (sonst 415). Kein CORS.
+   same-origin; sonst 403 ohne Inhalt. Lesend unter /api/ (außer den offenen Pfaden): 403, wenn der Browser mit Sec-Fetch-Site sagt,
+   dass eine andere Seite den Aufruf auslöst; ein fremder Link lädt sonst den Export des Angemeldeten herunter. Lesezeichen und
+   getippte Adressen (none) und Programme ohne diese Kopfzeile gehen weiter. Mit Inhalt nur JSON oder multipart (sonst 415). Kein CORS.
 4. Größe: JSON und alles andere 1 MiB, multipart 50 MiB, auch ohne Content-Length gezählt (413). Schreibend unter
    /api/anmeldung/ nur JSON bis 16 KiB, abgewiesen bevor etwas gelesen wird. Höchstens UPLOADS_JE_KONTO Uploads (multipart)
    je Konto zugleich (429), ab GROSS_AB (oder ohne Größenangabe) einer auf dem ganzen Server, Oberfläche und KI-Zugang gemeinsam:
-   Zwischenspeicher und Arbeitsspeicher des Containers reichen nur dafür. Dateiteile legt die Formular-Bibliothek ab 1 MiB auf den Datenträger.
+   Zwischenspeicher und Arbeitsspeicher des Containers reichen nur dafür. Dateiteile legt die Formular-Bibliothek ab 16 KiB auf den Datenträger.
 5. KI-Zugang (KI_PFAD, KI_DATEI): der einzige Weg ohne Sitzung zu Daten eines Kontos. Anmeldung nur über `Authorization: Bearer`
    mit einem Zugangsschlüssel (lotwise/ki/zugang.py), bei jeder Anfrage neu geprüft; Cookies zählen hier nie, der Schlüssel zählt
    nirgends sonst. Host gleich LOTWISE_BASIS_URL (421), ein mitgeschickter Origin auch (403); fehlen darf er, denn die Programme
@@ -39,6 +41,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from starlette.concurrency import run_in_threadpool
+from starlette.formparsers import MultiPartParser
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -51,6 +54,7 @@ KOPF = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"same-ori
 GRENZE = 1024 * 1024
 GRENZE_MULTIPART = 50 * 1024 * 1024
 GRENZE_ANMELDUNG = 16 * 1024
+MultiPartParser.spool_max_size = 16 * 1024     # größere Dateiteile liegen in der Zwischenablage auf dem Datenträger, nicht im Speicher
 KOERPER_PAUSE = 15            # Sekunden ohne neue Daten im Körper einer Anfrage, dann 408
 KOERPER_RATE = 100_000        # Bytes je Sekunde, mit denen die Gesamtfrist rechnet (etwas unter 1 MBit/s)
 
@@ -65,6 +69,7 @@ GROSS_BELEGT = {"fehler": {"code": "bremse", "grund": "grosser_upload", "warten"
 VERBOTEN_IM_PFAD = (b"..", b"\\", b"%2e", b"%2f", b"%5c", b"%00", b"\x00")
 LESEND = ("GET", "HEAD")
 ERLAUBTE_TYPEN = ("application/json", "multipart/form-data")
+FREMDE_SEITE = {"cross-site", "same-site"}
 OFFEN = ("/anmeldung/", "/api/anmeldung/")
 ANMELDESEITE = b"/anmeldung/"
 KI_PFAD, KI_DATEI = "/mcp", "/mcp/datei"
@@ -230,6 +235,8 @@ class Schutz:
             scope["depot_nutzer"] = nutzer
         if not ki and methode not in LESEND and not self.herkunft_ok(kopf):
             return await abweisen(403, "herkunft")
+        if api and methode in LESEND and not pfad.startswith(OFFEN) and set(kopf.get("sec-fetch-site", ())) & FREMDE_SEITE:
+            return await abweisen(403, "fremde_seite")
         laenge = kopf.get("content-length")
         mit_inhalt = laenge is not None and laenge != ["0"] or "transfer-encoding" in kopf
         typ = (_einer(kopf, "content-type") or "").split(";")[0].strip().lower()

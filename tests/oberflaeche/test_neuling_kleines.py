@@ -85,6 +85,8 @@ def test_ertraege_ohne_null_zeilen_und_ohne_zerrissenes_datum(seite, breite):
         route.fulfill(json=neu)
     s.page.route("**/api/depot", null)
     p = s.oeffne("#/ertraege")
+    if breite == 390:
+        s.aufklappen("#h-ertr-papier .k-knopf")
     je = p.locator("section", has=p.locator("h2", has_text="Je Papier"))
     expect(je.locator(".balken a").first).to_be_visible()
     expect(je).not_to_contain_text(d["papiere"][ohne["isin"]]["name"])

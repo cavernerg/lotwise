@@ -9,8 +9,8 @@ Dienst.
 **Keine Anlageberatung.** Benachrichtigungen berichten, was ist („ist eingegangen“, „liegt über deiner Marke“). Sie empfehlen nie
 einen Kauf oder Verkauf und schätzen nichts ein.
 
-Empfänger, Nachtruhe und Kurse tagsüber stellst du unter **Einstellungen → Benachrichtigungen** ein (`#/einstellungen/benachrichtigungen`), die
-Anlässe und den Verlauf findest du auf der Seite Benachrichtigungen (im Menü „Mein Konto“, am Handy unter „Mehr“). Jedes Konto hat eigene
+Anlässe, Empfänger, Nachtruhe, Kurse tagsüber und den Verlauf findest du unter **Einstellungen → Benachrichtigungen**
+(`#/einstellungen/benachrichtigungen`), auch über das Menü an deinem Namen und am Handy unter „Mehr“. Jedes Konto hat eigene
 Empfänger, Regeln und Ruhezeiten; kein Konto sieht die Empfänger eines anderen, auch ein Verwalter nicht.
 
 ## Kurzanleitung
@@ -114,7 +114,7 @@ Höchststand, ein Verkauf kein Rückgang. Erträge zählen nach Steuern am Ex-Ta
 Wie bei den Kursregeln zählt erst ein neuer Schlusskurs nach dem Anlegen, und solange zu einem Papier darin eine Frage zu einer
 Kapitalmaßnahme offen ist, ruht die Regel. „Nur Prozente“ nennt auch hier keinen Betrag und nicht den Namen eines Depots.
 
-Am schnellsten legst du solche Regeln dort an, wo du gerade bist: „Benachrichtigen, wenn …“ steht oben rechts auf der Seite eines Papiers (die Marke ist mit
+Am schnellsten legst du solche Regeln dort an, wo du gerade bist: „Benachrichtigen, wenn …“ steht am Rechner oben rechts und am Handy unter den Zahlen auf der Seite eines Papiers (die Marke ist mit
 dem letzten Kurs vorbelegt), bei den Dividenden, bei den Belegen, beim Vergleich mit der Bank und in der Übersicht (dort für das
 gewählte Depot oder alles; mit anderen Filtern gibt es den Knopf nicht). An einem Kauf heißt es „Am Jahrestag benachrichtigen“ und „Bei Gewinn benachrichtigen …“. Der Dialog zeigt an einem Beispiel, wie die
 Nachricht bei jedem Empfänger aussieht. Gibt es mehrere Empfänger, gehen Nachrichten an alle oder nur an bestimmte. Der Abstand bis zur

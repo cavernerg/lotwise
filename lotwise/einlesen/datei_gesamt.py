@@ -9,13 +9,16 @@ rechnet dieselbe Transaktion einmal die Auswertung (GET /api/depot), die Zuordnu
 geht alles zurück. Pfade der Dokumente setzt Lotwise selbst. Ältere Schemastände hebt ANHEBEN Stufe für Stufe an, neuere werden
 abgelehnt. datenstand danach: größer als vorher und als im Export, damit kein ETag eines früheren Stands wieder passt.
 ZIP der Belege: jede Datei läuft durch den normalen Belegweg (erst lesen, dann übernehmen); fehlt zu einem vorhandenen Dokument nur die Datei
-(nach einem Gesamtexport), wird sie über die SHA-256 wieder abgelegt."""
+(nach einem Gesamtexport), wird sie über die SHA-256 wieder abgelegt, aber erst, wenn auch sie gelesen und geprüft ist wie jeder Upload."""
 import hashlib
 import io
 import json
 import math
 import re
 import sqlite3
+import zipfile
+import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 from lotwise import db, waehrung
@@ -25,9 +28,12 @@ from lotwise.kern.ableitung import BELEGFELDER
 from lotwise.kern.buchen import Konflikt, Regelverstoss, tag_oder_leer
 from lotwise.kern.regeln import TEXT_SONST
 from lotwise.kurse import stammdaten
+from lotwise.lesen import kind
 
 MAX_BYTES = 50 * 2**20            # ZIP, wie die Grenze für Uploads
-MAX_ENTPACKT = 1024 * 2**20       # alle Tabellen zusammen
+MAX_ENTPACKT = 512 * 2**20        # alle Tabellen zusammen
+# Ein echter Export wird entpackt 8- bis 20-mal so groß (gemessen am Musterdepot und an Beständen mit bis zu 4.800 Belegen und 400.000 Kursen)
+VERHAELTNIS, VERHAELTNIS_AB = 50, 4 * 2**20
 MAX_ZEILE = 4 * 2**20             # eine Zeile (größter Extrakt)
 MAX_ZEILEN = 5_000_000
 MAX_DATENSTAND = 10**12
@@ -102,10 +108,19 @@ class _Leser:
     """Zeilen einer Tabelle aus dem ZIP, mit Grenzen für Zeilenlänge und entpackte Gesamtgröße."""
 
     def __init__(self, z):
-        self.z, self.summe, self.zeilen, self.grenze = z, 0, 0, g.entpackt_hoechstens(z, MAX_ENTPACKT)
+        self.z, self.summe, self.zeilen, self.grenze = z, 0, 0, g.entpackt_hoechstens(z, MAX_ENTPACKT, VERHAELTNIS_AB, VERHAELTNIS)
+
+    @contextmanager
+    def _offen(self, name):
+        """Ein Eintrag mit falscher Prüfsumme oder kaputtem Datenstrom fällt erst beim Lesen auf."""
+        try:
+            with self.z.open(name) as f:
+                yield f
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError):
+            raise _fehler(f"{name[:40]} beschädigt") from None
 
     def json(self, name, rest_ok=False):
-        with self.z.open(name) as f:
+        with self._offen(name) as f:
             roh = f.read(MAX_ZEILE + 1)
         if len(roh) > MAX_ZEILE:
             raise _fehler(f"{name} zu groß")
@@ -113,7 +128,7 @@ class _Leser:
         return _laden(roh, name)
 
     def zeilen_von(self, name):
-        with self.z.open(name) as f:
+        with self._offen(name) as f:
             nr = 0
             while zeile := f.readline(MAX_ZEILE + 1):
                 nr += 1
@@ -168,6 +183,7 @@ def kopf(z) -> dict:
         raise _fehler("Datei fehlt im ZIP: " + ", ".join(n[:40] for n in fehlt[:3]))
     if any(x["zeilen"] < 0 or x["zeilen"] > (MAX_KURSE if x["name"] == "kurs" else MAX_ZEILEN) for x in t):
         raise _fehler(f"zu viele Zeilen (Kurse höchstens {MAX_KURSE})")
+    g.nicht_zu_viele(sum(x["zeilen"] for x in t if x["name"] == "buchung"), g.MAX_BUCHUNGEN_GESAMT)
     return {**k, "schema_original": v}
 
 
@@ -495,25 +511,34 @@ def belege_vorschau(con, roh, ordner) -> dict:
             "anhaengen": anhaengen, "datenstand": db.datenstand(con)}
 
 
-def belege_lesen(con, roh, lesen=None) -> list:
-    """Erster Schritt, ohne Schreibsperre: das ganze ZIP prüfen, dann jedes neue PDF einzeln lesen (Kindprozess, Sekunden je
-    Datei). Behalten werden nur die gelesenen Werte; die Datei holt belege_uebernehmen noch einmal aus dem ZIP."""
+def belege_lesen(con, roh, ordner, lesen=None) -> list:
+    """Erster Schritt, ohne Schreibsperre: das ganze ZIP prüfen, dann jedes neue PDF einzeln lesen (ein Kindprozess je Datei). Fehlt zu einem
+    bekannten Dokument nur die Datei, genügt der Filter, viele auf einmal (kind.filtern); was dabei offen bleibt, geht einzeln. Behalten werden nur die gelesenen Werte; die Datei holt belege_uebernehmen noch einmal aus dem ZIP."""
     dateien = _zip(roh)
     bekannt = annahme.bekannte(con, [sha for _, sha, _ in dateien])
+    fehlend = {sha for sha in bekannt if _fehlt(con, ordner, sha)}
+    gefiltert = kind.filtern([(sha, holen) for _, sha, holen in dateien if sha in fehlend]) if fehlend and lesen is None else {}
+    bekannt -= fehlend - set(gefiltert)
     vorlagen = annahme.vorlesen([(name, holen) for name, _, holen in dateien], lesen, bekannt)
-    for v, (_, sha, holen) in zip(vorlagen, dateien):   # auch abgewiesene: ein bekanntes Dokument bekommt seine Datei über die SHA-256
+    for v, (_, sha, holen) in zip(vorlagen, dateien):   # auch abgewiesene: belege_uebernehmen erkennt daran, zu welchem Dokument die Datei weiter fehlt
         v.sha, v.daten = sha, holen
+        if sha in gefiltert and not v.abgewiesen:
+            v.gelesen, v.abgewiesen = {"zustand": "geprueft"}, gefiltert[sha]
     return vorlagen
 
 
 def belege_uebernehmen(con, vorlagen, ordner, *, trocken=False, weiter=None) -> dict:
-    """Zweiter Schritt, unter der Schreibsperre: fehlende Dateien bekannter Dokumente ablegen, alles andere wie jeder Upload
-    (annahme.uebernehmen). Antwort wie POST /api/dokumente. trocken: nichts speichern, auch keine Datei. weiter: wie dort."""
-    angehaengt, rest = {}, []
+    """Zweiter Schritt, unter der Schreibsperre: fehlende Dateien bekannter Dokumente ablegen, wenn sie geprüft sind, alles andere wie jeder
+    Upload (annahme.uebernehmen). Antwort wie POST /api/dokumente, dazu `angehaengt` und `nicht_angehaengt` (Dokumente, deren Datei weiter
+    fehlt, weil sie nicht angenommen wurde). trocken: nichts speichern, auch keine Datei. weiter: wie dort."""
+    angehaengt, rest, nicht = {}, [], set()
     for v in vorlagen:
-        if v.sha not in angehaengt.values() and _fehlt(con, ordner, v.sha):
+        fehlt = v.sha not in angehaengt.values() and _fehlt(con, ordner, v.sha)
+        if fehlt and (v.abgewiesen or not v.gelesen):
+            nicht.add(v.sha)
+        if fehlt and v.sha not in nicht:
             if not trocken:
-                annahme._ablegen(ordner, v.sha, v.daten())
+                annahme.ablegen(ordner, v)
             angehaengt[v.nr] = v.sha
         else:
             rest.append(v)
@@ -526,10 +551,10 @@ def belege_uebernehmen(con, vorlagen, ordner, *, trocken=False, weiter=None) -> 
             zeilen[v.nr] = {"datei": v.datei, "ergebnis": "schon_vorhanden", "dokument_id": dok, "angehaengt": True}
     aus["dateien"] = [zeilen[i] for i in sorted(zeilen)]
     aus["summen"] = {k: sum(z["ergebnis"] == k for z in aus["dateien"]) for k in annahme.ERGEBNISSE}
-    aus["angehaengt"] = len(angehaengt)
+    aus["angehaengt"], aus["nicht_angehaengt"] = len(angehaengt), len(nicht)
     return aus
 
 
 def belege_einspielen(con, roh, ordner, lesen=None) -> dict:
     """Beide Schritte auf einer Verbindung (ohne Webserver)."""
-    return belege_uebernehmen(con, belege_lesen(con, roh, lesen), ordner)
+    return belege_uebernehmen(con, belege_lesen(con, roh, ordner, lesen), ordner)

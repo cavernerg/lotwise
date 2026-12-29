@@ -125,6 +125,21 @@ def test_alle_werkzeuge_am_grossen_bestand_klein_und_verstaendlich(welt, antwort
         assert len(w["description"]) < 2000 and re.fullmatch("[a-z_]+", name) and w["annotations"]["readOnlyHint"], name
 
 
+def test_suche_der_oberflaeche_bleibt_draussen(welt, monkeypatch):
+    """Die Suche der Belege findet Beträge und Nummern, die der Kontobewegungen auch private Zeilen: Ein Treffer verriete, was der Schlüssel
+    verbirgt. Kein Werkzeug nimmt ein Suchwort dafür an, und `belege` kommt ohne die Suche aus."""
+    from lotwise.web import routen_bewegungen, routen_dokumente
+    for modul, name in ((routen_dokumente, "_gesucht"), (routen_bewegungen, "_worte")):
+        monkeypatch.setattr(modul, name, lambda *a, **k: pytest.fail("Suche der Oberfläche benutzt"))
+    ki = _ki(welt, konto=2, betraege="verborgen")
+    assert set(ki.werkzeuge()["belege"]["inputSchema"]["properties"]) == {"zustand", "jahr", "seit", "ab", "anzahl"}
+    assert [n for n, w in ki.werkzeuge().items() if {"q", "suche"} & set(w["inputSchema"].get("properties", {}))] == ["papiere"]
+    alle = ki("belege")["gesamt"]
+    for wort in ("7654,32", "7000001"):
+        fehler, text = ki.roh("belege", q=wort)
+        assert fehler or json.loads(text)["gesamt"] == alle, text
+
+
 def test_persoenliches_nie(antworten):
     voll = m.voll("05").replace(" ", "")
     for texte in antworten.values():
@@ -276,4 +291,4 @@ def test_zustand(welt):
 def test_antworten_mit_namen_sagen_dass_texte_daten_sind(welt):
     from lotwise.ki.rahmen import FREMDES
     k = _ki(welt)
-    assert k("papiere")["texte"] == FREMDES and k("buchungen")["texte"] == FREMDES and "texte" not in k("depots")
+    assert k("papiere")["texte"] == FREMDES and k("buchungen")["texte"] == FREMDES and k("depots")["texte"] == FREMDES and "texte" not in k("import_vorlage")

@@ -43,6 +43,7 @@ def test_schmale_zeilen_brechen_an_der_richtigen_stelle(seite, breite):
     name, zeile = turbo.locator("th").bounding_box(), turbo.bounding_box()
     assert name["width"] >= zeile["width"] * 0.45, (name, zeile)
     p = s.oeffne(PAPIER)
+    s.aufklappen("#h-pv .k-knopf")                                   # zugeklappt hat der Text gar kein Rechteck
     steuern = p.locator("table.schmal th .nw", has_text=re.compile("Steuern|Stück"))
     assert steuern.count() >= 4
     assert steuern.evaluate_all("l => l.every(n => n.getClientRects().length === 1)")

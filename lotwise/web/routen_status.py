@@ -1,15 +1,20 @@
-"""GET /healthz und GET /api/status (api_formate.md 12). Ohne Finanzdaten: nur Zeiten, Zustände, Anzahlen."""
+"""GET /healthz, GET /api/status und PUT /api/versionspruefung (api_formate.md 12). Ohne Finanzdaten: nur Zeiten, Zustände, Anzahlen."""
+import datetime as dt
 import json
 import os
 import sqlite3
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
 from lotwise import db
 from lotwise.ausgabe import belegt
+from lotwise.betrieb import version
 from lotwise.einlesen import annahme, nachpruefung, nachtragen, pruefliste, von_selbst
+from lotwise.konten import Verboten
+from lotwise.kern.buchen import Ungueltig
 from lotwise.kurse import reihen
+from lotwise.lesen import sperren
 from lotwise.web import stoerungen
 from lotwise.web.app import konfiguration, lesend, nutzer
 
@@ -68,6 +73,13 @@ def _nachholen(request, con):
         return None
 
 
+def _eingang(request, con):
+    """Letzter Lauf des überwachten Ordners; `abgewiesen` nur, wenn dort Dateien liegen, die Lotwise beiseitegelegt hat."""
+    plan = getattr(request.app.state, "zeitplan", None)
+    zahl = plan.abgewiesene(nutzer(request)) if plan is not None else 0
+    return {**_letzter(con, "eingang%"), **({"abgewiesen": zahl} if zahl else {})}
+
+
 def _meldungen(request):
     """Nur Anzahlen (gestört, wartend, unklar), nie Inhalte; None, wenn Meldungen abgeschaltet sind. Darf nie stören."""
     try:
@@ -78,6 +90,37 @@ def _meldungen(request):
         return s and {**s, "kurse_tag": routen_kurse_tag.status(request.app, n)}
     except Exception:
         return None
+
+
+def _verwalter(request) -> bool:
+    n = nutzer(request)
+    return bool(request.app.state.konten.ist_verwalter(int(n.id)) if str(n.id).isdigit() else n.verwalter)
+
+
+def _leseschutz(request):
+    """Nur für Verwalter und nur, wenn dem Leser der PDFs auf diesem Kernel Sperren fehlen (lesen/sperren.py): „teilweise“ oder „fehlt“."""
+    s = sperren.stand()
+    return s if s != "voll" and _verwalter(request) else None
+
+
+def _version(request, konfig):
+    """Neuere Version (für alle) und der Schalter des Verwalters; None, wenn sich der Stand nicht lesen lässt. Darf nie stören."""
+    try:
+        s = version.stand(request.app.state.konten, konfig)
+        return {**s, "geprueft": s["geprueft"] and dt.datetime.fromtimestamp(s["geprueft"], dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "schalten": _verwalter(request)}
+    except Exception:
+        return None
+
+
+@router.put("/api/versionspruefung")
+def versionspruefung(request: Request, daten: dict = Body(...), konfig=Depends(konfiguration), _=Depends(nutzer)):
+    if not _verwalter(request):
+        raise Verboten("Nur für Verwalter.")
+    if set(daten) != {"an"} or not isinstance(daten["an"], bool):
+        raise Ungueltig("an als true oder false erwartet")
+    if konfig.versionspruefung:                       # sonst gilt die Variable des Betreibers
+        version.schalten(request.app.state.konten, daten["an"])
+    return {"versionspruefung": _version(request, konfig)}
 
 
 def _kursstand(con, heute):
@@ -99,7 +142,8 @@ def status(request: Request, con=Depends(lesend), konfig=Depends(konfiguration))
     je_art = dict(con.execute("SELECT art, count(*) FROM pruefpunkt WHERE status = 'offen' GROUP BY art ORDER BY art").fetchall())
     stichtag = _eins(con, "SELECT max(stichtag) FROM abgleich")
     return {"name": NAME, "zustand": "warnung" if gruende else "ok", "gruende": gruende, "version": konfig.version, "quellcode": konfig.quellcode or None,
-            "schema_version": _eins(con, "PRAGMA user_version"), "datenstand": db.datenstand(con),
+            "versionspruefung": _version(request, konfig),
+            "leseschutz": _leseschutz(request), "schema_version": _eins(con, "PRAGMA user_version"), "datenstand": db.datenstand(con),
             "kurse": {"bis": bis, **_letzter(con, "kurse%"), "abgelehnt": _abgelehnt(con), "veraltet": veraltet,
                       "gesperrt": _eins(con, "SELECT count(*) FROM kurs WHERE status = 'gesperrt'"),
                       "nachholen": _nachholen(request, con)},
@@ -110,7 +154,7 @@ def status(request: Request, con=Depends(lesend), konfig=Depends(konfiguration))
             "abgleich": {"letzter_stichtag": stichtag,
                          "abweichungen": _eins(con, "SELECT count(*) FROM abgleich WHERE stichtag = ? AND status = 'abweichung'", stichtag),
                          "je_depot": belegt.je_depot(con)},
-            "eingangsordner": _letzter(con, "eingang%"), "laeufe": laeufe,
+            "eingangsordner": _eingang(request, con), "laeufe": laeufe,
             "belege": {"wartend": annahme.wartend(con)}, "nachpruefung": nachpruefung.ergebnis(con),
             "kontobewegungen": nachtragen.status(con),
             "muster": bool(db.einstellung(con, "muster", False)), "entwicklung": konfig.entwicklung, "ki": konfig.ki,

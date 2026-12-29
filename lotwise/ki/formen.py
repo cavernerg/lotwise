@@ -5,7 +5,7 @@ import hmac
 import json
 
 from lotwise.einlesen import depots, sammelweg, schluessel
-from lotwise.ki.filter import D, G, K, N, T, Je, kennung
+from lotwise.ki.filter import D, G, K, N, T, W, Je, kennung
 
 GELD = ("stueck", "brutto", "stueckzinsen", "gebuehren", "steuern", "netto", "betrag_fw_brutto", "betrag_fw_netto")
 WERTE_BUCHUNG = {**{k: K for k in ("depot", "art", "isin", "datum", "zeit", "ex_tag", "kaufdatum", "datum_von", "datum_bis", "einheit", "kurs", "kurs_waehrung",
@@ -13,38 +13,40 @@ WERTE_BUCHUNG = {**{k: K for k in ("depot", "art", "isin", "datum", "zeit", "ex_
                                     "gegen_isin", "gehoert_zu", "storno_von", "beleg_erwartet")}, **{k: G for k in GELD}}
 BUCHUNG = {**WERTE_BUCHUNG, "id": K, "name": N, "quelle": K, "aktiv": K, "ersetzt_durch": K, "stapel_id": K, "selbst_gebucht": K,
            "belege": [{"dokument_id": K, "rolle": K}], "korrekturen": K}
-KONTOBUCHUNG = {**{k: K for k in ("id", "art", "datum", "waehrung", "aktiv")}, "betrag": G, "bankkonto": T, "notiz": T}      # Einzahlung, Auszahlung
-PAPIER = {**{k: K for k in ("isin", "wkn", "land", "art", "anlageklasse", "branche", "waehrung", "kursquelle", "symbol", "boerse")},
+KONTOBUCHUNG = {**{k: K for k in ("id", "art", "datum", "waehrung", "aktiv")}, "betrag": G, "bankkonto": D, "notiz": D}      # Einzahlung, Auszahlung
+STAMMDATEN = {**{k: K for k in ("isin", "art", "anlageklasse", "waehrung", "kursquelle")}, **{k: W for k in ("wkn", "land", "branche", "symbol", "boerse")}}
+PAPIER = {**STAMMDATEN,
           "name": N, "bankname": N, "basiswert": N, "bestand": G, "kursstand": {"datum": K, "quelle": K}, "kurs_veraltet": K, "ungeprueft": K}
-VERMERK = {"zugang": T, "werkzeug": K, "zeit": K, "neu": K}
-KORREKTUR = {"id": K, "buchung_id": K, "isin": K, "feld": K, "alt": K, "neu": K, "betrag_alt": G, "betrag_neu": G, "text_alt": T, "text_neu": T,
-             "grund": T, "nimmt_zurueck": K, "zurueckgenommen_durch": K, "erstellt": K}
+VERMERK = {"zugang": D, "werkzeug": K, "zeit": K, "neu": K}
+KORREKTUR = {"id": K, "buchung_id": K, "isin": K, "feld": K, "alt": W, "neu": W, "betrag_alt": G, "betrag_neu": G, "text_alt": D, "text_neu": D,
+             "grund": D, "nimmt_zurueck": K, "zurueckgenommen_durch": K, "erstellt": K}
 TEXTFELDER = ("notiz", "name", "bankname", "basiswert")
 UMSATZ = {"position": K, "buchungstag": K, "valuta": K, "betrag": G, "waehrung": K, "kategorie": K, "stueck": G, "isin": K, "wkn": K, "name": N,
           "vorgang": D}
 WERTE = {"buchung": WERTE_BUCHUNG, "netto": G, "kurs": K, "isin": K, "wkn": K, "typ": K, "buchung_id": K, "buchung_ids": [K], "dokument_id": K,
-         "depot": K, "name": T, "papier": PAPIER, "trotzdem": K, "bewegung": K}
+         "depot": K, "name": D, "papier": PAPIER, "trotzdem": K, "bewegung": K}
 VORSCHLAG = {"vorschlag": K, "titel": T, "antwort": K, "werte": WERTE, "fehlt": [K], "hinweis": T, "einklick": K, "empfohlen": K, "geschaetzt": [K],
              "bucht": WERTE_BUCHUNG, "zu": {"art": K, "datum": K, "stueck": G, "netto": G, "beleg": K, "weicht_ab": [K]}}
 # Eine Angabe aus Quelle oder Eintrag einer Frage: Ihr Wert steht je nach Art in einem eigenen Feld, damit jede Art ihre Sorte hat
-ANGABE = {"feld": K, "typ": K, "wert": K, "betrag": G, "name": N, "vorgang": D, "text": T, "waehrung": K, "abweichend": K, "grund": T, "bezeichnung": T}
+ANGABE = {"feld": K, "typ": K, "wert": K, "betrag": G, "name": N, "vorgang": D, "text": D, "waehrung": K, "abweichend": K, "grund": T, "bezeichnung": D}
 BELEGE = [{"id": K, "dateiname": D}]
 # Was Lotwise von selbst getan hat (einlesen/von_selbst.py), und der Aufruf, der es zurücknimmt: für alle fünf Arten hier
 SELBST = {"art": K, "depot": K, "papier": K, "buchung": K, "rueckweg": {"werkzeug": K, "eingaben": {"buchung_id": K, "frage_ids": [K], "papier": K}, "fehlt": [K], "hinweis": T}}
-FRAGE_KURZ = {"id": K, "art": K, "unterart": K, "bereich": K, "text": T, "isin": K, "name": N, "dokument_id": K, "buchung_id": K, "erstellt": K,
+# Der Text einer Frage ist von Lotwise, nennt aber manchmal den Namen eines Papiers mitten im Satz
+FRAGE_KURZ = {"id": K, "art": K, "unterart": K, "bereich": K, "text": D, "isin": K, "name": N, "dokument_id": K, "buchung_id": K, "erstellt": K,
               "wartet": K, "antworten": [K], "einklick": K, "selbst": SELBST}
-FRAGE = {**FRAGE_KURZ, "status": K, "loesung": K, "erledigt": K, "wartet_auf": T, "wartet_beleg": {"dokument_id": K, "frage_id": K, "antwort_noetig": K}, "depot": K, "depots": [{"id": K, "name": T}], "depot_hinweis": T,
-         "wieder_offen": {"am": K, "grund": T}, "ki": VERMERK, "vorschlaege": [VORSCHLAG],
+FRAGE = {**FRAGE_KURZ, "status": K, "loesung": K, "erledigt": K, "wartet_auf": T, "wartet_beleg": {"dokument_id": K, "frage_id": K, "antwort_noetig": K}, "depot": K, "depots": [{"id": K, "name": D}], "depot_hinweis": D,
+         "wieder_offen": {"am": K, "grund": D}, "ki": VERMERK, "vorschlaege": [VORSCHLAG],
          "quelle": {"art": K, "dokumente": BELEGE, "angaben": [ANGABE]}, "eintrag": {"eintraege": [{"art": K, "buchung_id": K, "dokumente": BELEGE, "angaben": [ANGABE]}], "weitere": K},
          "eigene": [{"antwort": K, "feld": K, "typ": K}],
          "daten": {**{k: K for k in ("isin", "wkn", "stammpapier", "waehrung", "tag", "depot", "datum", "datum_von", "datum_bis", "stichtag", "von",
-                                     "bis", "anzahl", "position", "nummer", "konto", "ursache", "z", "n", "anschaffung", "quelle", "kennung")},
-                   "stichtage": [K], "bank": G, "app": G, "stueck": G, "bankname": N, "name": N, "grund": T, "gruende": [T], "felder": Je(T),
-                   "kontobuchung": K, "buchungstag": K, "betrag": G, "art": K, "bankkonto_name": T, "ziel_name": T,
+                                     "bis", "anzahl", "position", "nummer", "konto", "ursache", "z", "n", "anschaffung")}, "quelle": T, "kennung": W,
+                   "stichtage": [K], "bank": G, "app": G, "stueck": G, "bankname": N, "name": N, "grund": T, "gruende": [D], "felder": Je(T),
+                   "kontobuchung": K, "buchungstag": K, "betrag": G, "art": K, "bankkonto_name": D, "ziel_name": D,
                    "kandidaten": [{"buchung_id": K, "stufe": K}],
                    "zeilen": [{"dokument_id": K, "position": K, "bewegung": K, "buchungstag": K, "betrag": G, "waehrung": K}], "buchungen": [K], "belege": [K],
-                   "umsatz": UMSATZ, "buchung": WERTE_BUCHUNG, "proben": [{"name": K, "soll": G, "ist": G, "ok": K}],
-                   "herkunft": {"symbol": K, "namen": [N], "boerse": K},
+                   "umsatz": UMSATZ, "buchung": WERTE_BUCHUNG, "proben": [{"name": T, "soll": G, "ist": G, "ok": K}],
+                   "herkunft": {"symbol": W, "namen": [N], "boerse": W},
                    "selbst": {"davor": K, "danach": K, "dokument": K}}}
 
 

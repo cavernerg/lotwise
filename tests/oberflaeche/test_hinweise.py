@@ -71,3 +71,18 @@ def test_hinweise_auch_mit_verborgenen_betraegen(neu):
     expect(p.locator("#ohneKaufpreis")).to_contain_text("Kaufpreis fehlt")
     assert p.evaluate(FORM) == []
     s.sauber()
+
+
+@pytest.mark.parametrize("breite", [1440, 390])
+def test_nicht_eingetragener_proxy_steht_bei_den_nutzern(seite, breite):
+    s = seite(breite)
+    fehlt = [True]
+    s.page.route("**/api/konten", lambda r: r.fulfill(json={"konten": [s.ersatz.konto], "anzahl": 1, "lokal_aus": False, "proxy_fehlt": fehlt[0]}))
+    p = s.oeffne("#/konten")
+    expect(p.locator("#seite .hinweis.proxy-fehlt")).to_contain_text("LOTWISE_PROXY")
+    assert p.evaluate(FORM) == []
+    fehlt[0] = False
+    p.reload()
+    expect(p.locator("#h-nutzerliste")).to_be_visible()
+    expect(p.locator("#seite .hinweis.proxy-fehlt")).to_have_count(0)
+    s.sauber()

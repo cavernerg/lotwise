@@ -1,4 +1,4 @@
-// Darstellung hell/dunkel/System und „Beträge verbergen“; nur diese Einstellungen liegen dauerhaft im Browser, nie Daten.
+// Darstellung hell/dunkel/System, „Beträge verbergen“ und die ausgeblendete neue Version; nur diese Einstellungen liegen dauerhaft im Browser, nie Daten.
 import { VERBORGEN } from './format.js';
 
 const SCHLUESSEL = 'lotwise.thema', VERBERGEN = 'lotwise.verborgen';
@@ -13,6 +13,16 @@ export function themaSetzen(t = THEMA.wert) {
 // Was gerade gilt: die eigene Wahl, sonst das Gerät
 export const geraetDunkel = () => matchMedia('(prefers-color-scheme: dark)');
 export const ansicht = () => THEMA.wert !== 'system' ? THEMA.wert : geraetDunkel().matches ? 'dunkel' : 'hell';
+
+// Hinweis auf eine neue Version: Ausgeblendet ist genau eine; kommt eine noch neuere, steht er wieder da
+const VERSION = 'lotwise.version.weg';
+let versionWeg = '';
+try { versionWeg = localStorage.getItem(VERSION) || ''; } catch (e) { /* ohne Speicher */ }
+export const versionAusgeblendet = v => versionWeg === v;
+export function versionAusblenden(v) {
+  versionWeg = v;
+  try { localStorage.setItem(VERSION, v); } catch (e) { /* ohne Speicher: bis zum Neuladen */ }
+}
 
 // Beim Laden gelesen, bevor irgendetwas gezeichnet wird: wer bei geteiltem Bildschirm neu lädt, sieht keine Zahl
 export function verbergenSetzen(an) {

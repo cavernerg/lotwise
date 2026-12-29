@@ -185,6 +185,8 @@ def _betreiben(konfig, log):
     if konfig.entwicklung:
         log.warning("entwicklung anmeldung=musternutzer")
     from lotwise.betrieb import zeitplan
+    from lotwise.lesen import sperren
+    sperren.melden()
     try:
         s = server(konfig)
     except StartFehler as e:

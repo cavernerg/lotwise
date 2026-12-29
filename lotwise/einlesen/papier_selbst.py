@@ -534,7 +534,7 @@ def trennen(con, isin) -> dict:
         von, haupt, ziel = r["id"], merk["id"], merk["ziel"]
         if weiter := buchen.zusammengefuehrt(c, ziel):
             b, d = (c.execute("SELECT name FROM papier WHERE id = ?", (p,)).fetchone()[0] for p in (ziel, weiter["ziel"]))
-            raise Konflikt(f"„{b}“ ist inzwischen selbst mit „{d}“ zusammengeführt. Trenn zuerst diese beiden.", grund="weiter_zusammengefuehrt")
+            raise Konflikt(f"{buchen.zitat(b)} ist inzwischen selbst mit {buchen.zitat(d)} zusammengeführt. Trenn zuerst diese beiden.", grund="weiter_zusammengefuehrt")
         jetzt = c.execute("SELECT papier_id FROM papier_kennung WHERE typ = 'isin' AND kennung = ?", (isin,)).fetchone()
         if not jetzt or jetzt[0] != ziel:
             raise Konflikt("Die ISIN dieses Papiers steht inzwischen an einem dritten Papier. Berichtige das zuerst.", grund="kennung_vergeben")

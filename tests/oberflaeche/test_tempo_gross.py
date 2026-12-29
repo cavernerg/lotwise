@@ -66,7 +66,7 @@ def test_uebersicht_geruest_sofort_und_einmal_gerechnet(seite):
     p.goto("about:blank")
     p.goto(s.basis + "/#/uebersicht")
     # Server rechnet noch: Navigation, Seitenkopf und ein ehrlicher Ladezustand stehen schon
-    expect(p.locator("#nav a")).to_have_count(6)
+    expect(p.locator("#nav a")).to_have_count(7)
     expect(p.locator("#seite h1")).to_have_text("Übersicht")
     expect(p.locator("#seite .geruest")).to_contain_text("Die Zahlen werden geladen")
     expect(p.locator("#nav a[href*=belege] .zahl")).to_have_text(str(gk.FRAGEN))       # Status schon da, Depot nicht

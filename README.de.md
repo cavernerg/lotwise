@@ -20,6 +20,8 @@ ein; Käufe bei anderen Banken trägst du von Hand ein oder liest sie aus einer 
   Kauf in einer Importdatei: Lotwise erkennt das. Was nicht sicher ist, wird zur Frage an dich; geraten wird nie.
 - **Wenige Fragen:** Was sich aus deinen Belegen sicher ergibt, tut Lotwise von selbst: das erste Depot, Bankkonten, neue Papiere,
   bestätigte Splits und einige Zeilen des Kontoauszugs. Alles davon steht an einem Ort und lässt sich zurücknehmen.
+- **Charts** (am Tablet oder Rechner): dein Gewinn neben einem Index, jedes Jahr mit seiner Rechnung, der Rückgang vom Höchststand, der Anteil je
+  Papier und bis zu 50 Papiere, Käufe oder Gruppen im Vergleich in einem Bild.
 - **Tägliche Kurse** von Yahoo Finance und Devisenkurse der Europäischen Zentralbank; Vergleich mit den Bestandsberichten
   deiner Bank.
 - **Kontobewegungen:** Jede Zeile der hochgeladenen Kontoauszüge ist durchsuchbar, Lücken sind benannt, und die Übersicht
@@ -103,8 +105,9 @@ Einstellungen gehören in eine Datei `.env` neben `compose.yml` (je Zeile `NAME=
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Adresse, die du im Browser eintippst, z. B. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port auf deinem Rechner; `LOTWISE_BASIS_URL` mit ändern, sonst scheitert die Anmeldung |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Zeitzone für die nächtlichen Arbeiten |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.2.1` legt eine Version fest |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.3.0` legt eine Version fest |
 | `LOTWISE_KI` | `an` | `aus` schaltet den Zugang für KI-Programme auf diesem Server ganz ab |
+| `LOTWISE_VERSIONSPRUEFUNG` | `an` | `aus`: Lotwise sieht nie nach neuen Versionen (siehe [Datenschutz](#datenschutz-was-deinen-server-verlässt)) |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Adresse des Quellcodes, den du betreibst; nur ändern, wenn du Lotwise veränderst (siehe [Lizenz](#lizenz)) |
 
 Um Lotwise ohne Proxy im eigenen Netz zu erreichen, in `compose.yml` `"127.0.0.1:${LOTWISE_PORT_AUSSEN:-8000}:8000"` durch
@@ -130,6 +133,10 @@ deinen eigenen Anmeldedienst mit zweitem Faktor an und schalte die Anmeldung mit
 Lotwise hat eigene Konten mit Passwort. Anmelden über einen OIDC-Anbieter (Authelia, Authentik, Keycloak …) lässt sich
 zuschalten; beides geht gleichzeitig. Reverse Proxy, OIDC und die Befehle für Konten: [docs/anmeldung.md](docs/anmeldung.md).
 Ein Beispiel für Proxy-Netz und SSO: [`compose.override.example.yml`](compose.override.example.yml).
+
+**Nenne Lotwise deinen Proxy:** Setze `LOTWISE_PROXY` in `.env` auf seine Adresse oder sein Netz, zum Beispiel `172.18.0.0/16`. Sonst
+zählen alle Besucher als einer, und wer Passwörter rät, lässt auch die anderen warten. Fehlt die Angabe, sieht ein Verwalter unter
+„Nutzer verwalten“ einen Hinweis ([Abhilfe](docs/anmeldung.md#alle-müssen-bei-der-anmeldung-warten)).
 
 ## Zugang für KI-Programme (MCP)
 
@@ -204,6 +211,9 @@ docker compose pull
 docker compose up -d
 ```
 
+Gibt es eine neuere Version, steht es unten in der Leiste, am Handy unter „Mehr“. Hast du mit `LOTWISE_IMAGE` eine Version
+festgelegt, trage dort zuerst die neue ein.
+
 Baust du selbst, hole den neuen Stand mit `git pull` und führe die beiden Befehle aus [Selbst bauen](#selbst-bauen) aus.
 
 Die Daten bleiben im Volume. Ändert eine neue Version die Datenbank, stellt Lotwise sie beim Start um und legt vorher eine
@@ -245,6 +255,10 @@ als Kopie bereit; mit der neueren Version kannst du ihn zurückholen. Gab es vor
 - **Yahoo Finance:** die ISIN, wenn Lotwise ein neues Papier nachschlägt, und die Kürzel der Papiere für die Tageskurse. Nie
   Stückzahlen, Beträge oder Namen.
 - **Europäische Zentralbank:** Abfragen der Devisenkurse.
+- **GitHub (`ghcr.io`):** Einmal am Tag, im nächtlichen Kurslauf, fragt Lotwise anonym nach, welche Versionen seines Images es gibt,
+  und zeigt einen kleinen Hinweis, wenn eine neuere dabei ist. Die Anfrage enthält kein Konto, keine Kennung und nicht deine
+  Version; GitHub sieht die Internetadresse deines Servers, wie bei jedem Laden des Images. Abschalten kannst du es als Verwalter
+  unter Einstellungen → Über Lotwise oder mit `LOTWISE_VERSIONSPRUEFUNG=aus` in `.env`.
 - **Nur wenn du sie einrichtest:** dein OIDC-Anbieter (Anmeldung), eine Adresse deiner Wahl für ein Lebenszeichen
   (`LOTWISE_HERZSCHLAG_URL_DATEI`) und die Dienste deiner Empfänger (Text der Nachricht in der gewählten Stufe, siehe
   [docs/meldungen.md](docs/meldungen.md)).

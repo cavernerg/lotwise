@@ -80,3 +80,11 @@ def test_belege_in_teilen(env, monkeypatch):
         assert r.status_code == 200 and f'filename="belege-teil-2-von-{n}.zip"' in r.headers["content-disposition"]
         for falsch in ("0", str(n + 1)):
             assert c.get(f"/api/export/belege.zip?teil={falsch}").status_code == 422
+
+
+@pytest.mark.parametrize("pfad", ["/api/export/gesamt.zip", "/api/export/belege.zip", "/api/export/pp-depot.csv", "/api/bewegungen.csv", "/api/depot"])
+def test_download_nur_von_der_eigenen_seite(c, pfad):
+    """Ein Link auf einer fremden Seite löst keinen Download aus; Lesezeichen, getippte Adressen und Programme ohne die Kopfzeile gehen."""
+    for wert, status in (("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200), (None, 200)):
+        r = c.get(pfad, headers={"Sec-Fetch-Site": wert} if wert else {})
+        assert r.status_code == status and (status == 200 or r.content == b""), wert

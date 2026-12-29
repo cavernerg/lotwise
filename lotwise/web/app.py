@@ -48,9 +48,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 
 import lotwise
-from lotwise import db, vorrang
+from lotwise import db, plaetze, vorrang
 from lotwise.kern.buchen import Konflikt, NichtGefunden, Ungueltig
-from lotwise.web import eingaben, fehler, stoerungen
+from lotwise.web import abbruch, eingaben, fehler, stoerungen
 from lotwise.web.schutz import Nutzer, Schutz
 
 ROUTEN = ("routen_anmeldung", "routen_status", "routen_depot", "routen_buchungen", "routen_papiere", "routen_einstellungen",
@@ -83,6 +83,7 @@ class Konfiguration:
     entwicklung: bool
     quellcode: str = ""
     ki: bool = True             # LOTWISE_KI=aus: /mcp gibt es auf diesem Server nicht
+    versionspruefung: bool = True   # LOTWISE_VERSIONSPRUEFUNG=aus: nie nach neuen Versionen sehen (betrieb/version.py)
     hsts: str = ""          # Wert von Strict-Transport-Security, leer = nicht senden
 
     @property
@@ -109,19 +110,24 @@ class Konfiguration:
         bekannt = zoneinfo.available_timezones()   # leer, wenn das System keine Zeitzonen-Datenbank hat (Windows ohne tzdata)
         if not re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+-]+)*", zeitzone) or (bekannt and zeitzone not in bekannt):
             raise StartFehler("LOTWISE_ZEITZONE unbekannt")
-        ki = env.get("LOTWISE_KI", "an").strip().lower() or "an"
-        if ki not in ("an", "aus"):
-            raise StartFehler("LOTWISE_KI ist weder an noch aus")
+        ki, versionspruefung = _an_aus(env, "LOTWISE_KI"), _an_aus(env, "LOTWISE_VERSIONSPRUEFUNG")
         k = cls(pfad=Path(env.get("LOTWISE_PFAD", str(DATENPFAD))), basis_url=basis, zeitzone=zeitzone,
                 host=host, port=port, version=env.get("LOTWISE_VERSION", lotwise.__version__),
                 oberflaeche=Path(env.get("LOTWISE_OBERFLAECHE", str(OBERFLAECHE))), entwicklung=entwicklung,
-                quellcode=_quellcode(env.get("LOTWISE_QUELLCODE_URL", "")), ki=ki == "an",
+                quellcode=_quellcode(env.get("LOTWISE_QUELLCODE_URL", "")), ki=ki, versionspruefung=versionspruefung,
                 hsts=_hsts(env.get("LOTWISE_HSTS", ""), basis))
         if k.entwicklung:
             echt = DATENPFAD.resolve()
             if k.host != "127.0.0.1" or k.pfad.resolve() == echt or k.pfad.resolve().is_relative_to(echt):
                 raise StartFehler("Entwicklungsschalter nur an 127.0.0.1 und nicht unter dem echten Datenpfad")
         return k
+
+
+def _an_aus(env, name) -> bool:
+    wert = env.get(name, "an").strip().lower() or "an"
+    if wert not in ("an", "aus"):
+        raise StartFehler(f"{name} ist weder an noch aus")
+    return wert == "an"
 
 
 def _hsts(wahl, basis):
@@ -243,13 +249,11 @@ def lesend(request: Request):
 
 async def schreibend(request: Request):
     st, n = request.app.state, nutzer(request)
-    if getattr(st, "wartende", None) is None:   # eigene Thread-Grenze: Wartende nehmen den Handlern keine Threads weg
-        st.wartende = anyio.CapacityLimiter(64)
     sperre = _sperre(request.app, n)
     if n.id not in st.geoeffnet:                # erstes Öffnen braucht dieselbe Sperre, also vorher
         (await run_in_threadpool(oeffne, request.app, n)).close()
     with anyio.CancelScope(shield=True):         # sonst bliebe die Sperre bei Abbruch genau nach acquire gehalten
-        await anyio.to_thread.run_sync(sperre.acquire, limiter=st.wartende)
+        await anyio.to_thread.run_sync(sperre.acquire, limiter=abbruch.faeden(request.app, n.id, "schreibsperre", 1))
     weg = _unter_sperre(request.app, n, sperre)
     con = await run_in_threadpool(weg.__enter__)
     try:
@@ -347,13 +351,16 @@ def erstellen(konfig: Konfiguration | None = None) -> DepotApp:
     app.state.nutzer_aus_anfrage = _anmeldung(app)
     app.state.schutz = Schutz(konfig, app.state)
     app.state.sperren, app.state.sperren_sperre, app.state.geoeffnet = {}, threading.Lock(), set()
+    app.state.faeden = {}                    # eigene Thread-Grenzen je Konto (abbruch.faeden)
     app.state.nicht_geoeffnet, app.state.stoerungen = {}, {}
     app.state.depot_json, app.state.depot_json_sperre = {}, threading.Lock()
+    app.state.rueckgang, app.state.rueckgang_sperren = {}, {}      # je Konto: (ETag-Stamm, {Depotwahl: Reihe}); gerechnet unter depot_json_sperre
     # Zwischenstand der Prüfliste je Konto (routen_pruefliste._offene, _marke)
     app.state.pruefliste, app.state.pruefliste_sperren, app.state.pruefliste_waechter = {}, {}, {}
     app.state.pruefliste_sperre = threading.Lock()
     fehler.einrichten(app)
     app.add_exception_handler(OSError, _datentraeger)
+    app.add_exception_handler(plaetze.Abgebrochen, abbruch.niemand_da)
     for name in ROUTEN:
         app.include_router(importlib.import_module(f"lotwise.web.{name}").router)
     from lotwise.ki import server as ki          # fängt eigene Fehler ab; vor dem Mount, der sonst jeden Pfad nimmt
@@ -364,8 +371,9 @@ def erstellen(konfig: Konfiguration | None = None) -> DepotApp:
 
 
 class _Statisch(StaticFiles):
-    """Oberfläche: richtige MIME-Typen (oben), immer neu prüfen lassen (ETag/Last-Modified von StaticFiles)."""
-    def file_response(self, *a, **kw):
-        r = super().file_response(*a, **kw)
-        r.headers["cache-control"] = "no-cache"
+    """Oberfläche: richtige MIME-Typen (oben), immer neu prüfen lassen (ETag/Last-Modified von StaticFiles). Die Seiten selbst hebt der
+    Browser gar nicht auf: „Zurück“ nach dem Abmelden fragt dann den Server und landet bei der Anmeldung."""
+    def file_response(self, full_path, *a, **kw):
+        r = super().file_response(full_path, *a, **kw)
+        r.headers["cache-control"] = "no-store" if str(full_path).endswith(".html") else "no-cache"
         return r

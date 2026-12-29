@@ -159,14 +159,14 @@ def _ziel(c, antwort, werte):
 
 def _schon_entschieden(c, art, kennung):
     """Eine Nummer gehört höchstens einem Depot: schon zugeordnet oder ignoriert -> 409."""
-    from lotwise.kern.buchen import Konflikt
+    from lotwise.kern.buchen import Konflikt, genannt
     if art == "depot":
         da = depot_zu(c, kennung)
     else:
         konten = db.einstellung(c, "verrechnungskonten", {})
         da = (konten[kennung] or IGNORIERT) if kennung in konten else None
     if da is not None:
-        raise Konflikt("Diese Nummer ist schon " + ("ignoriert." if da == IGNORIERT else f"dem Depot {da} zugeordnet.")
+        raise Konflikt("Diese Nummer ist schon " + ("ignoriert." if da == IGNORIERT else f"dem Depot {genannt(da)} zugeordnet.")
                        + " Ändern über Einstellungen › Depots.", grund="schon_zugeordnet", depot=da)
 
 

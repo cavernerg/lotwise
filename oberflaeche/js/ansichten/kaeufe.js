@@ -3,11 +3,11 @@
 import { $, el, ersetze } from '../dom.js';
 import { D, E, depotsMitTranchen, papier } from '../daten.js';
 import { MINUS, datum, eur, nf1, nf2, pct, stk, waehrung } from '../format.js';
-import { DIM, DIMS, DIM_BEDARF, annahme, filtere, geschaetzt, ggIndex, gruppe, kauftag, kommtNicht, offenerWert, ohneBeleg, vonHand } from '../rechnen.js';
-import { S, STD, adresse, filterLesen, filterText, gehe, seitenLink } from '../zustand.js';
+import { DIM, DIMS, DIM_BEDARF, annahme, belegOffen, filtere, geschaetzt, ggIndex, gruppe, kauftag, kommtNicht, offenerWert, vonHand } from '../rechnen.js';
+import { S, STD, adresse, filterLesen, filterText, gehe, seitenLink, wahlText } from '../zustand.js';
 import { richtung, sortKnopf } from '../ui/sortieren.js';
 import { T } from '../texte.js';
-import { B, BF, knopf, leer, mehrKnopf, paEl, PF, teil } from '../ui/bausteine.js';
+import { B, BF, kachel, kachelFlaeche, knopf, leer, linkKnopf, mehrKnopf, paEl, PF, teil } from '../ui/bausteine.js';
 import { belegAdresse, belegWort } from '../ui/beleg.js';
 import { filterKnopf, leiste, suchFeld } from '../ui/leiste.js';
 import { chipZahl, chips, depotWahl, dimWert, indexMehr, indexSatz, kopf, leereAuswahl, offenLink, zeitraumWahl, zrSatz } from '../ui/rahmen.js';
@@ -40,8 +40,8 @@ export const nachSplit = t => t.faktor && t.faktor !== 1 ? T.kaeufe.nachSplit(st
 export const fehlt = () => el('span', { class: 'wp-platz' }, el('span', { class: 'nur-vorlesen' }, T.offen.fehlt));
 export const reihe = teile => teile.filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]);
 export { kommtNicht as keinBelegKommt };
-// Was vom Üblichen abweicht, in Worten
-export function worte(r) {
+// Was vom Üblichen abweicht, in Worten. mitVerkauf: auch der fehlende Beleg eines Verkaufs; auf der Seite des Papiers steht er unter „Verkäufe“
+export function worte(r, mitVerkauf = false) {
   const t = r.t, ks = D.kursstand[t.isin], w = [];
   if (r.status === 'verkauft') w.push(r.abgIn.length && r.abgIn.every(a => a.uebertrag) ? T.kaeufe.uebertragen : T.kaeufe.verkauft);
   else if (r.status === 'teil') w.push(T.kaeufe.nochDa(inProzent(t.isin) ? menge(t.isin, r.endStk) : stk(r.endStk)));
@@ -50,7 +50,10 @@ export function worte(r) {
   if (geschaetzt(t) && !t.einstand_offen) w.push(T.kaeufe.geschaetzt);
   if ((t.korrigiert || []).some(f => f !== 'beleg_erwartet')) w.push(T.kaeufe.eigeneAngabe);
   if (ks && ks.veraltet && r.endStk > 0) w.push(T.kaeufe.kursVom(datum(ks.datum)));
-  if (ohneBeleg(t)) w.push(belegWort(t));
+  if (t.ohne_beleg) w.push(belegWort(t));
+  const offen = t.abgaenge.filter(belegOffen);
+  if (offen.some(a => a.uebertrag)) w.push(el('mark', null, T.beleg.fehltUebertrag));
+  if (mitVerkauf && offen.some(a => !a.uebertrag)) w.push(el('mark', null, T.beleg.fehltVerkauf));
   return w;
 }
 // Vergleich mit dem Index für einen Kauf oder eine Summe: ggIndex und dazu „punkte“, der Unterschied der Rendite im Jahr in
@@ -121,7 +124,7 @@ export function zahlZellen(z, stueck, { mitIndex = false } = {}) {
       zelle('gewinn', fehlt()), zelle('pa', leer()), zelle('idx', leer())];
   }
   const gi = gegenIndex(g), davon = (alle, mit) => alle !== mit ? el('span', { class: 'sub wp-eng' }, erkl(T.offen.davon, T.offen.davonErkl), ' ', B(mit)) : null;
-  return [zelle('einsatz', B(einsatz), davon(einsatz, g.einsatz)), zelle('erhalten', erhalten ? B(erhalten) : leer(), erhalten < 0 ? sub(T.kaeufe.nurSteuern) : null, davon(erhalten, g.verkauf + g.ertraege)),
+  return [zelle('einsatz', B(einsatz), davon(einsatz, g.einsatz)), zelle('erhalten', erhalten ? B(erhalten) : leer(), erhalten < 0 ? el('span', { class: 'sub wp-eng' }, T.kaeufe.nurSteuern) : null, davon(erhalten, g.verkauf + g.ertraege)),
     zelle('wert', wert ? B(wert) : leer(), an ? el('span', { class: 'sub wp-eng' }, an.ganz ? T.kaeufe.zumKaufpreis : [T.kaeufe.davonKaufpreis, ' ', B(an.wert)]) : null, handy ? null : [davon(wert, g.wert), stueck ? sub(stueck) : null]),
     ...(an && an.ganz ? [zelle('gewinn', leer()), zelle('pa', leer()), zelle('idx', leer())] : [zelle('gewinn', BF(g.gewinn), an ? el('span', { class: 'sub wp-eng' }, T.rahmen.ohneKurs(an.n)) : null, !handy ? sub(PF(g.rendite)) : mitIndex && gi ? el('span', { class: 'sub wp-eng' }, indexSatz(gi.diff)) : null), zelle('pa', paEl(g, E.pa(g))),
     zelle('idx', !gi ? leer() : [indexMehr(gi.diff), gi.punkte == null ? null : sub(T.kaeufe.punkte(punkteText(gi.punkte)))])])];
@@ -158,7 +161,7 @@ function kaufZeile(z, stufe, sel) {
     sel ? el('td', { class: 'wahl' }, el('input', { type: 'checkbox', checked: sel.has(z.id), 'aria-label': T.kaeufe.waehlen(papier(z.isin).name, datum(z.datum)),
       onchange: e => { const s = new Set(S.sel ? S.sel.split(',') : []); e.target.checked ? s.add(z.id) : s.delete(z.id); gehe({ sel: [...s].join(','), k: '' }, true); } })) : null,
     el('th', { scope: 'row' }, el('a', { class: 'wp-haupt', 'data-k': z.id, href: ziel }, stufe ? T.kaeufe.kaufVom(datum(z.datum)) : papier(z.isin).name, weiter()),
-      sub(reihe([stufe ? null : datum(z.datum), stueckZu(t), nachSplit(t), ...worte(r)]))),
+      sub(reihe([stufe ? null : datum(z.datum), stueckZu(t), nachSplit(t), ...worte(r, true)]))),
     zahlZellen(z, r.status === 'teil' ? stueckText(z.isin, r.endStk) : null));
 }
 function offenZeile(r, stufe, mitWahl) {
@@ -234,6 +237,13 @@ export function sortierFeld(o = ordnung(), namen = Object.keys(SPALTEN).filter(k
   if (!l.some(([w]) => w === jetzt)) l.push([jetzt, T.kaeufe.sortiertNach(T.kaeufe.sortNamen[o.sort], o.dir)]);
   return auswahlFeld('sortierung', T.kaeufe.sortiert, l, jetzt, w => o.setze(...w.split('|')));
 }
+// Verweis in „Charts“: diese Linie (ein Papier oder ein Kauf) ausgewählt neben „Alles zusammen“ (Schlüssel „*“). Suche und Filter nach Land oder
+// Branche fallen weg, sonst fehlte die Linie vielleicht; das Depot bleibt gewählt, wenn die Linie darin liegt.
+export function vergleichLink(li, schluessel, depot = null) {
+  const gew = filterLesen().depot, f = gew && (depot == null || gew.includes(depot)) ? filterText({ depot: gew }) : '';
+  return adresse('charts', 'vergleich', { li, wa: wahlText(['*', schluessel]), hl: schluessel, f, q: '', k: '', ks: '', sel: '' });
+}
+
 export function kaeufe(box, K) {
   if (!D.tranchen.length) { ersterSchritt(box, T.seiten.kaeufe); return; }
   const zk = 'zeilen|' + S.g + '|' + S.sort + '|' + S.dir, zs = K.merk[zk] || (K.merk[zk] = zeilen(K.gef, K.offenGef)), summe = summeVon(K), sel = S.sel ? S.sel.split(',') : [];
@@ -245,17 +255,20 @@ export function kaeufe(box, K) {
   const datei = knopf(T.filterleiste.csv, { id: 'csvBtn', onclick: () => nachfragen(() => csv(zs, S.g === 'kauf' ? offen : []), T.kaeufe.csvName(D.stand)) }, 'leise');
   const neue = Object.values(D.papiere).filter(p => p.ungeprueft).length;
   const durchsehen = neue ? knopf(T.durchsicht.knopf(neue), { 'data-schreibt': '', onclick: () => mit('durchsicht', m => m.durchsichtDialog()) }, 'leise') : null;
+  // Am Rechner dieselbe Auswahl als Linien; das Handy hat keine Charts
+  const linienArt = Object.hasOwn(T.charts.vergleich.je, S.g) ? S.g : 'papier';
+  const vergleichen = K.gef.length ? linkKnopf(T.charts.verweis.vergleich, adresse('charts', 'vergleich', { li: linienArt, wa: '', hl: '', k: '', sel: '' }), 'leise') : null;
   const klappAlle = () => { if (OFFEN.size) OFFEN.clear(); else zs.forEach(z => OFFEN.add(String(z.gruppe))); gehe({}, true); };
   const zusammen = S.k === 'auswahl' ? sel.filter(id => K.alle.some(r => String(r.t.id) === id)) : [], neu = zusammen.length && !$('kaufAuszug');
   const unter = [T.kaeufe.unter(K.gef.length + offen.length, imBestand, K.ZR.von ? zrSatz(K.ZR) : ''), S.steuer === '1' ? '' : T.kaeufe.vorSteuern, S.div === '1' ? '' : T.kaeufe.ohneErtraege];
   ersetze(box,
     kopf(T.seiten.kaeufe, unter.filter(Boolean).join(' '), zeitraumWahl(), depotWahl()),
     leiste({ ansicht, suche, mehr, sortierung: handy || S.g === 'kauf' || S.sort === 'kauf' ? sortierFeld() : null,   // das Kaufdatum hat keinen Spaltenkopf
-      ausgabe: handy ? [] : [durchsehen, S.g !== 'kauf' ? knopf(OFFEN.size ? T.kaeufe.alleZu : T.kaeufe.alleAuf, { onclick: klappAlle }, 'leise') : null, datei] }, 'wp-werkzeug'),
+      ausgabe: handy ? [] : [durchsehen, S.g !== 'kauf' ? knopf(OFFEN.size ? T.kaeufe.alleZu : T.kaeufe.alleAuf, { onclick: klappAlle }, 'leise') : null, vergleichen, datei] }, 'wp-werkzeug'),
     chips({ ohneWeg: !K.gef.length && !offen.length }),
-    zusammen.length ? el('section', { id: 'kaufAuszug', class: 'wp-auszug', tabindex: '-1', 'aria-label': T.kauf.zusammen(zusammen.length) }, teil(() => geladen('kauf').auswahlInhalt(K, zusammen))) : null,
+    zusammen.length ? kachelFlaeche('section', { id: 'kaufAuszug', class: 'wp-auszug', tabindex: '-1', 'aria-label': T.kauf.zusammen(zusammen.length) }, teil(() => geladen('kauf').auswahlInhalt(K, zusammen))) : null,
     S.g === 'kauf' && !handy && !sel.length && K.gef.length > 1 ? el('p', { class: 'muted klein', id: 'ankreuzen' }, T.kaeufe.ankreuzen) : null,
-    K.gef.length || offen.length ? tabelle(zs, { sel: S.g === 'kauf' && !handy ? new Set(sel) : null, summe: K.gef.length ? summe : null, ohne: ohneZeilen(K, summe), bis: K.ZR.bis, offen: S.g === 'kauf' ? offen : [], summeOffen: offen })
+    K.gef.length || offen.length ? kachel('h-tab', T.seiten.kaeufe, null, null, tabelle(zs, { sel: S.g === 'kauf' && !handy ? new Set(sel) : null, summe: K.gef.length ? summe : null, ohne: ohneZeilen(K, summe), bis: K.ZR.bis, offen: S.g === 'kauf' ? offen : [], summeOffen: offen }), { stumm: true })
       : leereAuswahl(K, K.alleD.length + K.offenR.length > 0, { treffer: T.leer.keinKauf, zeitraum: T.ertr.keineKaeufeZr }),
     handy ? el('div', { class: 'knopfreihe' }, durchsehen, datei) : null,
     sel.length ? auswahlLeiste(K.gef, sel) : null);
@@ -271,7 +284,7 @@ function auswahlLeiste(gef, ids) {
 }
 
 // Filter: Merkmale der Käufe und die Rechenweise; der Hauptknopf zählt mit. Am Handy auch die Ansicht.
-const SELTEN = new Set(['herkunft', 'kurs', 'waehrung']);
+const SELTEN = new Set(['herkunft', 'kurs', 'waehrung', 'papier']);
 function filterFenster(K, gruppen) {
   const f = filterLesen(), dlg = $('formular'), alle = [...K.alle, ...K.offenA];
   const block = (legende, ...inhalt) => el('fieldset', { class: 'feldgruppe' }, el('legend', null, legende), inhalt);

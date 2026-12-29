@@ -172,7 +172,7 @@ def test_eine_adresse_sperrt_den_inhaber_nicht_aus(k, uhr):
         uhr[0] = start + stunde * 3600
         # ohne Erfolg des Inhabers zählen: der setzte die Bremse zurück und machte den Test zu leicht
         with k._con() as con:
-            assert not k._gebremst(con, k._bremse("erika", "198.51.100.7"))
+            assert not k._pruefen(con, k._bremse("erika", "198.51.100.7"), uhr[0])[0]
     assert versuche < 800                                            # für den Angreifer selbst bleibt die Bremse eng
     assert k.anmelden("erika", PW, "198.51.100.7")
 

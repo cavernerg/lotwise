@@ -9,12 +9,11 @@ import { api } from '../api.js';
 import { datum, stk } from '../format.js';
 import { T } from '../texte.js';
 import { fussNachSchritt, knopf, leereAnsicht, marke } from '../ui/bausteine.js';
-import { alleHaken, auswahlStand, sammelFenster, schliessenFragen } from '../ui/sammel.js';
+import { alleHaken, auswahlStand, sammelFenster, schliessenFragen, paketSenden } from '../ui/sammel.js';
 import { fehlerBand, ladeFehler } from '../ui/felder.js';
 import { fehlerText, toast } from '../ui/meldung.js';
 import { erkl } from '../ui/erklaerung.js';
 import { neuLaden } from './aktionen.js';
-import { paketSenden } from './paket.js';
 import { nachlauf, neuGefragt } from './pruefung.js';
 
 const PAKET = 25;

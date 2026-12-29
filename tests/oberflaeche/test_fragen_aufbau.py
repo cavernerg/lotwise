@@ -288,7 +288,7 @@ def test_zuordnen_ist_eine_auswahl_mit_allem_was_die_buchungen_unterscheidet(bro
         expect(wahl.locator("input:checked")).to_have_count(0)
         flaeche = "n => getComputedStyle(n).backgroundColor"
         leer = zeilen.first.locator("input").evaluate(flaeche)                   # noch nichts gewählt: Die Punkte sind leer, nicht gefüllt
-        assert leer == p.locator("body").evaluate(flaeche)
+        assert leer == fall.evaluate(flaeche)
         zu = wahl.locator("[data-antwort=gehoert_zu]")
         expect(zu).to_be_disabled()
         expect(wahl).to_contain_text("Wähl zuerst eine Buchung.")
@@ -313,18 +313,23 @@ def test_zuordnen_ist_eine_auswahl_mit_allem_was_die_buchungen_unterscheidet(bro
 
 def test_kleine_formulare_am_handy_und_am_rechner(browser, muster, frage):
     """Storno: je Zeile ein Satz, und warum die Knöpfe gesperrt sind, steht unter ihnen. Die Depotauswahl ist am Handy so breit wie
-    der Kasten darunter, und das Dreieck eines Aufklappers steht neben seinem Text."""
+    der Inhalt des Bands darunter, und das Dreieck eines Aufklappers steht neben seinem Text."""
     storno, depot, zeilen = (frage(f"eingang_ohne_beleg/{x}") for x in ("teilstorno", "ohne_depot", "ohne_papier"))
     s = Seite(browser, muster[0], 320)
     try:
         p = s.oeffne(f"#/belege?t=pruefen&p={storno}")
         expect(p.locator("#pfall .fr-wahl label").first).to_contain_text(re.compile(r"Nordlicht Energie AG, gleicher Betrag"))
+        assert all(re.match(r"[A-ZÄÖÜ\d]", x) for x in p.locator("#pfall summary").all_inner_texts()), p.locator("#pfall summary").all_inner_texts()
+        weitere = p.locator("#pfall .fr-wahl details")                              # Buchungen, die in Betrag und Stück nicht passen
+        if weitere.count():
+            weitere.locator("summary").click()
+            expect(weitere.locator("label").first).to_be_visible()
         knopf = p.locator("#pfall [data-antwort=gehoert_zu]")
         expect(knopf).to_be_disabled()
         expect(knopf).to_have_accessible_description("Wähl zuerst eine Buchung.")
         assert knopf.evaluate("n => document.getElementById(n.getAttribute('aria-describedby')).getBoundingClientRect().top >= n.getBoundingClientRect().bottom")
         p = s.oeffne(f"#/belege?t=pruefen&p={depot}")
-        breite = "n => Math.round(n.getBoundingClientRect().width)"
+        breite = "n => { const s = getComputedStyle(n); return Math.round(n.getBoundingClientRect().width - (n.matches('select') ? 0 : parseFloat(s.paddingLeft) + parseFloat(s.paddingRight))); }"   # das Band geht bis an den Rand der Kachel
         assert p.locator(".vorschlaege select[name=depot]").evaluate(breite) == p.locator(".vorschlaege .vorschlag").first.evaluate(breite)
         p = s.oeffne(f"#/belege?t=pruefen&p={zeilen}")
         expect(p.locator(".ohne-papier-zeilen > summary")).to_be_visible()

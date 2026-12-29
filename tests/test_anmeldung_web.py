@@ -225,7 +225,8 @@ def test_untergeschobene_kennung_wird_ersetzt(app, b):
 @pytest.mark.parametrize("ziel, erwartet", [
     ("/#papiere", "/#papiere"), ("/?x=1", "/?x=1"), (None, "/"), ("", "/"), ("//boese.test", "/"), ("https://boese.test", "/"),
     ("/\\boese.test", "/"), ("\\\\boese.test", "/"), ("/\tboese", "/"), ("javascript:alert(1)", "/"), ("/api/depot", "/"),
-    ("/anmeldung/", "/"), ("http:/boese.test", "/"), (5, "/"), ("/" + "a" * 600, "/"),
+    ("/js/../api/export/gesamt.zip", "/"), ("/%61pi/export/gesamt.zip", "/"), ("/./api/depot", "/"), ("/js/app.js", "/"), ("/index.html#/konto", "/index.html#/konto"),
+    ("/#/kaeufe?zr=1j&f=land:x", "/#/kaeufe?zr=1j&f=land:x"), ("/anmeldung/", "/"), ("http:/boese.test", "/"), (5, "/"), ("/" + "a" * 600, "/"),
 ])
 def test_ziel_nur_lokal(app, ziel, erwartet):
     with client(app) as c:

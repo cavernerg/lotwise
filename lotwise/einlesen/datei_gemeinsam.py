@@ -16,11 +16,16 @@ import zlib
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from lotwise import waehrung
+from lotwise import plaetze, waehrung
+from lotwise.kern.buchen import Regelverstoss, zitat
 from lotwise.zahlen import cent
 
 MAX_ZEILEN = 20_000
 MAX_SPALTEN = 200
+MAX_BUCHUNGEN = 30_000          # so viele hat ein Konto nach einem Import höchstens; die Auswertung hält sie alle zugleich im Speicher (5 KiB je Buchung)
+# Ein Gesamtexport darf mehr: Belege und Einträge von Hand zählen beim Import nicht mit, und was Lotwise exportiert, muss zurück können. Die
+# Auswertung eines solchen Depots braucht nach dem Einspielen nicht mehr Speicher als vorher auf dem alten Server
+MAX_BUCHUNGEN_GESAMT = 50_000
 MAX_ZEICHEN = 30                # je Zahl; längere sind nie Geld oder Stück
 MAX_ZIP_DATEIEN = 2_000
 MAX_ENTPACKT = 160 * 2**20      # alle Dateien eines ZIP zusammen (PDFs sind schon gepackt: etwa so groß wie das ZIP)
@@ -59,6 +64,13 @@ class Unlesbar(Exception):
         self.grund, self.spalte, self.frage, self.beispiel = grund, spalte, frage, beispiel
         self.betraege = betraege             # {betrag, errechnet}: laut Datei und laut Stück × Kurs (None: nicht errechenbar)
         self.uebersprungen = uebersprungen   # lesbar, aber bewusst nicht übernommen (z. B. Einlage, Kontoseite eines Kaufs)
+
+
+def nicht_zu_viele(anzahl, hoechstens=None):
+    hoechstens = hoechstens or MAX_BUCHUNGEN
+    if anzahl > hoechstens:
+        raise Regelverstoss(f"Damit hätte dein Depot {anzahl} Buchungen; mehr als {hoechstens} kommen durch einen Import nicht zusammen.",
+                            {"datei": f"höchstens {hoechstens} Buchungen"})
 
 
 def entschluesseln(daten: bytes) -> str:
@@ -192,25 +204,25 @@ def zahl(text, dezimal) -> Decimal | None:
         raise Unlesbar("Zahl zu lang")
     roh = re.sub(r"\s*(€|EUR)$", "", (text or "").strip())
     if _LEER.search(roh) and not re.fullmatch(r"[+-]?[0-9]{1,3}([\s\u00a0\u202f'][0-9]{3})+([.,][0-9]+)?", roh):
-        raise Unlesbar(f"„{text.strip()}“ ist keine Zahl (Leerzeichen nur als Tausendertrenner)")
+        raise Unlesbar(f"{zitat(text.strip())} ist keine Zahl (Leerzeichen nur als Tausendertrenner)")
     t = _LEER.sub("", roh)
     if not t:
         return None
     if len(t) > MAX_ZEICHEN:
         raise Unlesbar("Zahl zu lang")
     if not _ZAHL.fullmatch(t):
-        raise Unlesbar(f"„{text.strip()}“ ist keine Zahl")
+        raise Unlesbar(f"{zitat(text.strip())} ist keine Zahl")
     art = _art(t)
     if art == "mehrdeutig" and dezimal is None:
-        raise Unlesbar(f"„{text.strip()}“ ist mehrdeutig (Tausenderpunkt oder Dezimaltrenner?)", frage="dezimal", beispiel=text.strip())
+        raise Unlesbar(f"{zitat(text.strip())} ist mehrdeutig (Tausenderpunkt oder Dezimaltrenner?)", frage="dezimal", beispiel=text.strip())
     if dezimal and art not in (None, "mehrdeutig", dezimal):
-        raise Unlesbar(f"„{text.strip()}“ passt nicht zum Zahlenformat der Datei")
+        raise Unlesbar(f"{zitat(text.strip())} passt nicht zum Zahlenformat der Datei")
     d = dezimal if art in (None, "mehrdeutig") else art
     dez, tausend = (",", ".") if d == "komma" else (".", ",")
     vz = "-" if t.startswith("-") else ""
     ganz, _, rest = t.lstrip("+-").partition(dez)
     if dez in rest or (tausend in ganz and not _gruppen(ganz, tausend)) or tausend in rest or not ganz.replace(tausend, ""):
-        raise Unlesbar(f"„{text.strip()}“ ist keine Zahl")
+        raise Unlesbar(f"{zitat(text.strip())} ist keine Zahl")
     return Decimal(vz + ganz.replace(tausend, "") + ("." + rest if rest else ""))
 
 
@@ -228,11 +240,11 @@ _STRICH = re.compile(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})(?: ([0-9]{1,2}):([0-
 
 def _tag(j, m, t, text):
     if not 1900 <= int(j) <= 2199:
-        raise Unlesbar(f"„{text}“: Jahr außerhalb 1900 bis 2199")
+        raise Unlesbar(f"{zitat(text)}: Jahr außerhalb 1900 bis 2199")
     try:
         return dt.date(int(j), int(m), int(t)).isoformat()
     except ValueError:
-        raise Unlesbar(f"„{text}“ ist kein gültiges Datum") from None
+        raise Unlesbar(f"{zitat(text)} ist kein gültiges Datum") from None
 
 
 def _zeit(h, mi, s):
@@ -258,13 +270,13 @@ def datum(text, reihenfolge) -> tuple[str, str | None]:
     if m := _STRICH.fullmatch(t):
         art = _strich_art(m[1], m[2])
         if art is None and reihenfolge is None:
-            raise Unlesbar(f"„{t}“ ist mehrdeutig (Tag oder Monat zuerst?)", frage="datum", beispiel=t)
+            raise Unlesbar(f"{zitat(t)} ist mehrdeutig (Tag oder Monat zuerst?)", frage="datum", beispiel=t)
         r = reihenfolge if art is None else art
         if art not in (None, "gleich") and reihenfolge and art != reihenfolge:
-            raise Unlesbar(f"„{t}“ passt nicht zum Datumsformat der Datei")
+            raise Unlesbar(f"{zitat(t)} passt nicht zum Datumsformat der Datei")
         t_, m_ = (m[1], m[2]) if r in ("tag_monat", "gleich") else (m[2], m[1])
         return _tag(m[3], m_, t_, t), _zeit(m[4], m[5], m[6])
-    raise Unlesbar(f"„{t}“ ist kein Datum (erwartet JJJJ-MM-TT oder TT.MM.JJJJ)")
+    raise Unlesbar(f"{zitat(t)} ist kein Datum (erwartet JJJJ-MM-TT oder TT.MM.JJJJ)")
 
 
 def datum_der_datei(werte) -> str | None:
@@ -309,10 +321,11 @@ def zip_oeffnen(datei) -> zipfile.ZipFile:
     return z
 
 
-def entpackt_hoechstens(z, grenze) -> int:
-    """Bytes, die alle Dateien von z zusammen entpackt haben dürfen, gemessen an der wirklichen Größe des ZIP, nicht an seinen Angaben."""
+def entpackt_hoechstens(z, grenze, ab=None, verhaeltnis=VERHAELTNIS) -> int:
+    """Bytes, die alle Dateien von z zusammen entpackt haben dürfen, gemessen an der wirklichen Größe des ZIP, nicht an seinen Angaben.
+    ab: so viel geht immer (Vorgabe VERHAELTNIS_AB)."""
     z.fp.seek(0, 2)
-    return min(grenze, max(VERHAELTNIS_AB, VERHAELTNIS * z.fp.tell()))
+    return min(grenze, max(VERHAELTNIS_AB if ab is None else ab, verhaeltnis * z.fp.tell()))
 
 
 def _inhalt(z, i, hoechstens) -> bytes:
@@ -332,12 +345,15 @@ def zip_dateien(datei) -> list[tuple]:
         for i in z.infolist():
             if i.is_dir():
                 continue
-            inhalt = _inhalt(z, i, min(MAX_DATEI, grenze - summe))
-            summe += len(inhalt)
-            if summe > grenze or len(inhalt) > MAX_DATEI:
+            with plaetze.eine_datei:
+                inhalt = _inhalt(z, i, min(MAX_DATEI, grenze - summe))
+                laenge, sha = len(inhalt), hashlib.sha256(inhalt).hexdigest()
+                del inhalt
+            summe += laenge
+            if summe > grenze or laenge > MAX_DATEI:
                 raise Unlesbar("ZIP entpackt zu groß")
             name = re.split(r"[\\/]", i.filename)[-1]
-            aus.append((name, hashlib.sha256(inhalt).hexdigest(), lambda i=i: _inhalt(z, i, MAX_DATEI)))
+            aus.append((name, sha, lambda i=i: _inhalt(z, i, MAX_DATEI)))
         return aus
     except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, NotImplementedError, ValueError, OSError, RuntimeError,
             zlib.error, lzma.LZMAError):

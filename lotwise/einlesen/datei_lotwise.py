@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from lotwise.einlesen import datei_gemeinsam as g
 from lotwise.kern.ableitung import ABGANG, ZUGANG, netto_soll
+from lotwise.kern.buchen import genannt, zitat
 from lotwise.kern.regeln import REGELN
 
 BEISPIEL = ("Beispiel", "Example")   # Notiz der Vorlagenzeilen: werden nie importiert
@@ -104,7 +105,7 @@ def zeile(w: g.Werte) -> g.Zeile:
         raise w.uebersprungen("Beispielzeile der Vorlage (löschen oder eigene Zeile eintragen)")
     art = ARTEN.get(g.norm(w.text("art")))
     if art is None:
-        raise w.unlesbar("art", f"Art „{w.text('art')}“ unbekannt")
+        raise w.unlesbar("art", f"Art {zitat(w.text('art'))} unbekannt")
     if art in BANKKONTO:
         return g.kontozeile(w, art, w.datum("datum")[0], w.zahl("netto"), feld="netto", konto=w.text("konto"), depot=w.text("depot"), notiz=w.text("notiz"))
     regel, b, hin = REGELN[art], {"art": art}, []
@@ -197,7 +198,7 @@ def ergaenzen(b, papier, optionen, nr=None) -> list:
         if b.get("devisenkurs") is not None or (pw and pw != "EUR"):
             antwort = optionen.get("waehrung")
             if not antwort:
-                raise g.Unlesbar("Währung des Kurses fehlt" + (f" (Papier in {pw})" if pw and pw != "EUR" else " (Devisenkurs ohne Währung)"),
+                raise g.Unlesbar("Währung des Kurses fehlt" + (f" (Papier in {genannt(pw)})" if pw and pw != "EUR" else " (Devisenkurs ohne Währung)"),
                                  spalte="Währung", frage="waehrung", beispiel=pw or "Devisenkurs")
             if antwort == "eur":
                 if b.get("devisenkurs") is not None:
@@ -214,12 +215,12 @@ def ergaenzen(b, papier, optionen, nr=None) -> list:
     if fremd:
         if not b.get("devisenkurs"):
             if b.get("netto") is None:
-                raise g.Unlesbar(f"Kurs in {b['kurs_waehrung']}: Betrag in Euro oder Devisenkurs angeben", spalte="Devisenkurs")
+                raise g.Unlesbar(f"Kurs in {genannt(b['kurs_waehrung'])}: Betrag in Euro oder Devisenkurs angeben", spalte="Devisenkurs")
             if eigen is not None:
                 b["netto"] = float(eigen)
                 b.pop("brutto", None)
             elif optionen.get("betrag_kurs") != "betrag":
-                raise g.Unlesbar(f"Kurs in {b['kurs_waehrung']} ohne Devisenkurs: ist der Betrag in Euro?", spalte="Betrag",
+                raise g.Unlesbar(f"Kurs in {genannt(b['kurs_waehrung'])} ohne Devisenkurs: ist der Betrag in Euro?", spalte="Betrag",
                                  frage="betrag_kurs", beispiel=f"{b['netto']:.2f}", betraege={"betrag": f"{b['netto']:.2f}", "errechnet": None})
             return hin
         kw = kw / _d(b["devisenkurs"])

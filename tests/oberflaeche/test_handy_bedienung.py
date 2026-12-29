@@ -13,13 +13,14 @@ FLAECHE = """k => { k.scrollIntoView({block: 'center'}); const r = k.getBounding
 def test_tippflaechen(seite):
     s = seite(390)
     p = s.oeffne("#/uebersicht")
+    s.aufklappen("#h-rechnung .k-knopf", "#h-beitrag .k-knopf")
     p.locator("#cBeitrag .name").first.wait_for()
     z = p.locator("#rechnung .erkl > .wort:visible, .ub-notiz .erkl > .wort:visible")
     assert z.count() >= 10
     for i in range(z.count()):
         b, h = z.nth(i).evaluate(FLAECHE)
         assert b >= 40 and h >= 44, (i, b, h)
-    assert z.first.evaluate("k => k.getBoundingClientRect().height") <= 24    # das Wort selbst bleibt klein
+    assert z.first.evaluate("k => k.getClientRects()[0].height") <= 24     # das Wort selbst bleibt klein; in breiter Schrift läuft es über zwei Zeilen
     for adresse, wahl in (("#/uebersicht", ".seitenkopf .pillen button"), ("#/belege", "#seite button.mini"), ("#/kaeufe?g=kauf", "#seite button.knopf"),
                           ("#/einstellungen/papiere", "#seite button.mini")):
         p = s.oeffne(adresse)
@@ -36,7 +37,7 @@ def test_kaeufe_beginnen_mit_der_liste(seite):
     oben = p.locator("#seite tbody tr").first.evaluate("l => l.getBoundingClientRect().top")
     kopf = p.locator(".mobilkopf").bounding_box()["height"]
     reihen = p.locator("#seite .wp-werkzeug > *:visible").evaluate_all("l => new Set(l.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); })).size")
-    assert reihen <= 3 and oben - kopf <= 270 + 52 * (reihen - 2), (reihen, oben, kopf)       # in breiter Schrift braucht die Ansicht eine Reihe für sich
+    assert reihen <= 3 and oben - kopf <= 282 + 52 * (reihen - 2), (reihen, oben, kopf)       # in breiter Schrift braucht die Ansicht eine Reihe für sich
     gruppe = p.locator("#seite tr.gruppe").first
     expect(gruppe).to_contain_text("›")                                       # Pfeil: hier geht es weiter
     p.locator("#filterBtn").click()

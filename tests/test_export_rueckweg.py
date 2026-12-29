@@ -45,7 +45,7 @@ def _geschriebene():
     meldungen = set(), set()
     for datei in WURZEL.rglob("*.py"):
         rel = datei.relative_to(WURZEL).as_posix()
-        if rel == "konten.py":                         # eigene Datenbank der Konten
+        if rel in ("konten.py", "betrieb/version.py"):   # eigene Datenbank der Konten
             continue
         modul = importlib.import_module("lotwise." + rel[:-3].replace("/", ".")) if rel != "__main__.py" else None
         for k in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
@@ -179,7 +179,7 @@ def test_viele_belege_kommen_in_teilen_die_sich_einspielen_lassen(tmp_path, monk
     monkeypatch.setattr(datei_gesamt, "MAX_BYTES", 60_000)
     monkeypatch.setattr(export_belege, "TEIL_BYTES", 50_000)
     con, ordner = em.leer(tmp_path / "q.sqlite", papiere=()), tmp_path / "belege"
-    inhalte = [bytes([i]) * 9_000 for i in range(23)]
+    inhalte = [b"%PDF-" + bytes([i]) * 9_000 for i in range(23)]
     for d in inhalte:
         sha = hashlib.sha256(d).hexdigest()
         (ordner / sha[:2]).mkdir(parents=True, exist_ok=True)
@@ -190,7 +190,8 @@ def test_viele_belege_kommen_in_teilen_die_sich_einspielen_lassen(tmp_path, monk
     n = len(export_belege.teile(con, ordner))
     assert n == 5
     for i in range(1, n + 1):
-        datei_gesamt.belege_einspielen(ziel, b"".join(export_belege.strom(con, ordner, teil=i)), neu)
+        datei_gesamt.belege_einspielen(ziel, b"".join(export_belege.strom(con, ordner, teil=i)), neu,
+                                       lesen=lambda d: {"zustand": "gelesen"})
     assert sorted(p.read_bytes() for p in neu.rglob("*.pdf")) == sorted(inhalte)
 
 

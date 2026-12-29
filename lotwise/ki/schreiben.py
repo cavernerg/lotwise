@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from lotwise import db
+from lotwise import db, plaetze
 from lotwise.einlesen import (annahme, bewegungen, depots, antworten as aw, datei_gesamt, formular, kontobuchungen, papier_selbst, pruefliste as fragen, sammelweg,
                               stapel, von_selbst)
 from lotwise.kern import buchen
@@ -21,7 +21,7 @@ from lotwise.kern.ableitung import ZUGANG
 from lotwise.kern.regeln import AUSWAHL, FELDER, REGELN
 from lotwise.ki import dateien, folgen, formen as fo, rahmen
 from lotwise.ki.lesen import AB, ANZAHL, TAG, papier_nr
-from lotwise.ki.rahmen import D, F, FEHLER_FORM, G, K, N, SEITE_FORM, SEITE_VORGABE, T, Fehler, Je, Konflikt, NichtGefunden, Regelverstoss, seite, stand_gilt, werkzeug
+from lotwise.ki.rahmen import D, F, FEHLER_FORM, G, K, N, SEITE_FORM, SEITE_VORGABE, T, W, Fehler, Je, Konflikt, NichtGefunden, Regelverstoss, seite, stand_gilt, werkzeug
 from lotwise.kurse import quellen, reihen
 
 BELEGE_S, SAMMEL_S = 1.5, 1.5       # so lange nimmt ein Aufruf weitere Belege oder Vorschläge dazu; solange wartet die Oberfläche beim Speichern
@@ -144,7 +144,7 @@ def _nicht_schon_gebucht(con, frage_id, werte):
                        hilfe="Sieh dir die Buchung an. Ist es wirklich ein weiterer Vorgang, trägt ihn der Mensch in Lotwise ein.")
 
 
-@werkzeug("Frage beantworten", {**folgen.FORM, "frage": {"id": K, "status": K, "loesung": K, "text": T}}, schreibt=True, eingreifend=True)
+@werkzeug("Frage beantworten", {**folgen.FORM, "frage": {"id": K, "status": K, "loesung": K, "text": D}}, schreibt=True, eingreifend=True)
 def frage_beantworten(ruf, frage_id: int, grund: GRUND,
                       vorschlag: Annotated[str | None, Field(max_length=40, description="Kennzeichen eines Vorschlags aus `frage`")] = None,
                       antwort: Annotated[str | None, Field(max_length=40, description="eine der `antworten` aus `frage` oder eine Antwort aus `eigene`, mit ihrem `feld` in `werte`")] = None,
@@ -339,7 +339,7 @@ def kontobuchung_anlegen(ruf, art: Literal["einzahlung", "auszahlung"], datum: T
     except ValueError as e:
         raise Regelverstoss("Bankkonto nicht eindeutig.", {"bankkonto": str(e)}) from None
     if konto is None and not neues_bankkonto:
-        da = [f"„{depots.anzeige(n, x) if x is None else x}“ ({v})" for n, x, v in con.execute("SELECT nummer, name, waehrung FROM bankkonto WHERE umfang = 'alle' ORDER BY id LIMIT 20")]
+        da = [f"{buchen.zitat(depots.anzeige(n, x) if x is None else x)} ({v})" for n, x, v in con.execute("SELECT nummer, name, waehrung FROM bankkonto WHERE umfang = 'alle' ORDER BY id LIMIT 20")]
         raise Regelverstoss("Dieses Bankkonto gibt es nicht. Es ist nichts geschehen.", {"bankkonto": "unbekannt"},
                             hilfe=("Vorhanden sind " + ", ".join(da) + ". " if da else "") + "Für ein neues ruf mit neues_bankkonto = true und waehrung auf.")
     if konto is None and waehrung is None:
@@ -478,22 +478,42 @@ def _csv(ruf, quelle, format, optionen):
     return stapel.lesen(quelle["daten"], format, optionen or None, ruf.app.state.konfig.zeitzone)
 
 
+def _platz_nehmen(ruf, daten):
+    """Für eine große Datei ein großer Platz, wie in der Oberfläche; vor der Schreibsperre genommen, am Ende des Aufrufs frei. Warten dürfen
+    nur wenige (_darf_warten), und nicht lange: Jeder Wartende hält einen der Threads, die sich alle Konten teilen."""
+    if n := stapel.einheiten(len(daten)):
+        platz = contextlib.ExitStack()
+        try:
+            with _darf_warten(ruf) as warten:
+                platz.enter_context(plaetze.platz(n, aufraeumen=True, hoechstens=rahmen.SPERRE_WARTEN_S if warten else 0))
+        except plaetze.Belegt:
+            raise Konflikt("Gerade verarbeitet Lotwise schon eine große Datei. Es ist nichts geschehen; versuch es in einer Minute noch einmal.",
+                           grund="beschaeftigt") from None
+        ruf.danach = platz.close
+
+
+def _uebernehmen_vorher(ruf, datei_id=None, inhalt=None, vorschau_id=None, **_):
+    keine_datei_mit_betraegen(ruf)
+    _platz_nehmen(ruf, _quelle(ruf, datei_id, inhalt, vorschau_id)["daten"])
+
+
 def _vorschau_vorher(ruf, datei_id=None, inhalt=None, format=None, optionen=None, **_):
     """Vor der Schreibsperre: Datei lesen, Stammdaten zu unbekannten Papieren suchen (nur die ISIN geht hinaus, wie in der Oberfläche)."""
     from lotwise.web.routen_import import _vorschlaege
     keine_datei_mit_betraegen(ruf)
     q = _quelle(ruf, datei_id, inhalt)
+    _platz_nehmen(ruf, q["daten"])
     ruf.mehr = {"q": q, "datei": (d := _csv(ruf, q, format, optionen)),
                 "vorschlaege": _vorschlaege(ruf.app, ruf.nutzer, d, getattr(ruf.app.state, "netz", quellen.holen))}
 
 
-NEUES_PAPIER = {**{k: K for k in ("isin", "wkn", "land", "art", "anlageklasse", "branche", "waehrung", "kursquelle", "symbol", "boerse")}, "name": N}
+NEUES_PAPIER = {**fo.STAMMDATEN, "name": N}
 
 
 @werkzeug("Datei prüfen", {
     "vorschau_id": K, "format": K, "schon_importiert": K, "summen": Je(K), "ueberverkauf": [{"nr": K, "buchung_id": K, "fehlend": G}],
-    "verloren": [T], "fragen": [{"frage": K, "text": T, "beispiel": D, "antworten": [K], "zeilen": [{"nr": K, "betrag": G, "errechnet": G}]}],
-    "zeilen": [{"nr": K, "ergebnis": K, "grund": T, "spalte": K, "hinweise": [T], "buchung": {**fo.WERTE_BUCHUNG, "betrag": G, "waehrung": K, "bankkonto": D, "notiz": D},
+    "verloren": [T], "fragen": [{"frage": K, "text": D, "beispiel": D, "antworten": [K], "zeilen": [{"nr": K, "betrag": G, "errechnet": G}]}],
+    "zeilen": [{"nr": K, "ergebnis": K, "grund": D, "spalte": W, "hinweise": [D], "buchung": {**fo.WERTE_BUCHUNG, "betrag": G, "waehrung": K, "bankkonto": D, "notiz": D},
                 "treffer": [{"buchung_id": K, "kontobuchung": K, "bewegung": K, "zeile": K, "stufe": K, "grund": T}], "vorschlaege": [NEUES_PAPIER]}], **SEITE_FORM},
     liste="zeilen", sperre=True, vorher=_vorschau_vorher)
 def import_vorschau(ruf, datei_id: DATEI = None, inhalt: INHALT = None, format: FORMAT = None, optionen: Optionen | None = None,
@@ -540,7 +560,7 @@ def _nie_doppelt(ruf, verdacht, bestaetigt):
     return pruefen
 
 
-@werkzeug("Datei einlesen", {**folgen.FORM, "stapel": {"id": K, "format": K, "buchungen": K}}, schreibt=True, eingreifend=True, wiederholbar=True, umkehrbar=True)
+@werkzeug("Datei einlesen", {**folgen.FORM, "stapel": {"id": K, "format": K, "buchungen": K}}, schreibt=True, eingreifend=True, wiederholbar=True, umkehrbar=True, vorher=_uebernehmen_vorher)
 def import_uebernehmen(ruf, vorschau_id: Annotated[str | None, Field(max_length=40, description="aus `import_vorschau`")] = None, datei_id: DATEI = None,
                        inhalt: INHALT = None, format: FORMAT = None, optionen: Optionen | None = None,
                        auswahl: Annotated[list[int] | None, Field(max_length=10_000, description="Zeilennummern; leer: alle neuen Zeilen")] = None,
@@ -613,7 +633,7 @@ def _beleg_vorher(ruf, datei_id=None, inhalt_base64=None, dateiname=None, **_):
     if daten[:4] == b"PK\x03\x04":
         if _art(io.BytesIO(daten), None) == "gesamt":
             raise Regelverstoss("Das ist ein Gesamtexport. Den spielt der Mensch in Lotwise ein.", {"datei_id": "PDF oder ZIP mit PDF erwartet"})
-        ruf.mehr = {"zip": True, "vorlagen": _ohne_sperre(ruf.app, ruf.nutzer, datei_gesamt.belege_lesen, daten, getattr(ruf.app.state, "lesen", None))}
+        ruf.mehr = {"zip": True, "vorlagen": _ohne_sperre(ruf.app, ruf.nutzer, datei_gesamt.belege_lesen, daten, _belege(ruf), getattr(ruf.app.state, "lesen", None))}
     else:
         ruf.mehr = {"vorlagen": _vorlesen(ruf.app, ruf.nutzer, [(name, daten)], getattr(ruf.app.state, "lesen", None))}
 
@@ -636,7 +656,7 @@ _WARTET = threading.Lock()
 
 @contextlib.contextmanager
 def _darf_warten(ruf):
-    """Je Konto wartet höchstens ein Aufruf auf den Nachlauf (True), über alle Konten höchstens HOECHSTENS_WARTEN; die übrigen antworten sofort.
+    """Je Konto wartet höchstens ein Aufruf auf den Nachlauf oder den Platz für eine große Datei (True), über alle Konten höchstens HOECHSTENS_WARTEN; die übrigen antworten sofort.
     Jeder wartende hält einen der Threads, die sich alle Konten teilen."""
     with _WARTET:
         if not hasattr(ruf.app.state, "ki_wartet"):
@@ -684,8 +704,8 @@ def _von_selbst(ruf, aus):
 
 @werkzeug("Beleg hochladen", {
     **folgen.FORM, "summen": Je(K), "von_selbst": Je(K), "von_selbst_getan": [{"frage_id": K, **fo.SELBST}], "dateien": K, "neu": K, "schon_vorhanden": K, "offen_geblieben": K,
-    "ergebnisse": [{"datei": D, "ergebnis": K, "dokument_id": K, "buchungen": [K], "pruefpunkte": [{"id": K, "art": K, "text": T}], "fassung_von": K, "ausser_kraft": [K],
-                    "belegart": K, "grund": T}]}, schreibt=True, eingreifend=True, wiederholbar=True, vorher=_beleg_vorher, nachher=_von_selbst, liste="ergebnisse")
+    "ergebnisse": [{"datei": D, "ergebnis": K, "dokument_id": K, "buchungen": [K], "pruefpunkte": [{"id": K, "art": K, "text": D}], "fassung_von": K, "ausser_kraft": [K],
+                    "belegart": K, "grund": D}]}, schreibt=True, eingreifend=True, wiederholbar=True, vorher=_beleg_vorher, nachher=_von_selbst, liste="ergebnisse")
 def beleg_hochladen(ruf, datei_id: DATEI = None,
                     inhalt_base64: Annotated[str | None, Field(max_length=GRENZE_BASE64 * 4 // 3 + 4, description="nur für kleine Dateien bis 256 KB")] = None,
                     dateiname: Annotated[str | None, Field(max_length=200)] = None, probe: PROBE = False, datenstand: STAND = None):
@@ -701,7 +721,7 @@ def beleg_hochladen(ruf, datei_id: DATEI = None,
         shas = {v.sha for v in ruf.mehr["vorlagen"]}
         bekannt = annahme.bekannte(con, list(shas))
         r = datei_gesamt.belege_uebernehmen(con, ruf.mehr["vorlagen"], _belege(ruf), trocken=ruf.probe, weiter=_weiter(ruf))
-        mehr = {"neu": len(shas - bekannt), "schon_vorhanden": len(bekannt) - r["angehaengt"]}
+        mehr = {"neu": len(shas - bekannt), "schon_vorhanden": len(bekannt) - r["angehaengt"] - r["nicht_angehaengt"]}
     else:
         mehr = {}
         r = annahme.uebernehmen(con, ruf.mehr["vorlagen"], _belege(ruf), trocken=ruf.probe, weiter=_weiter(ruf))

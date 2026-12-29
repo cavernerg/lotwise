@@ -1,4 +1,4 @@
-// Tafel „Bankkonten“ (Seite „Bankkonto“, Ansicht „Konten und Regeln“).
+// Tafel „Bankkonten“ (Seite „Konten“, Ansicht „Konten und Regeln“).
 import { el, ersetze } from '../dom.js';
 import { api } from '../api.js';
 import { liste } from '../daten.js';
@@ -16,7 +16,7 @@ import { formDialog, neuLaden, rueckfrage, zurueckholen } from './aktionen.js';
 // Bankkonten (api_formate 17): Endung, Währung, Depot, Name (änderbar), Zahl der Umsätze; Ausblenden mit den Zahlen der Vorschau
 // (was verloren geht, was bleibt, wahlweise auch die Auszüge löschen), Wiedereinblenden. Die volle Nummer steht hier nicht.
 export function bankkontenTafel() {
-  const box = el('div');
+  const box = el('div', { class: 'k-rand' });
   bankkonten(box);
   const tafel = abschnitt('h-bk', T.bankkonten.titel, T.bankkonten.schutz, box);
   tafel.id = 'bankkonten';
@@ -65,6 +65,7 @@ export function kontobuchungenTafel() {
     koerper.append(...d.buchungen.map(reihe));
     if (n) koerper.rows[n].querySelector('button').focus();
     const rest = d.anzahl - koerper.rows.length;
+    fuss.hidden = d.anzahl <= erste.buchungen.length;
     ersetze(fuss, d.anzahl > erste.buchungen.length ? mehrKnopf(!d.weiter, T.zeigen.aeltere(Math.min(50, rest)), () => liste(pfad + '&ab=' + encodeURIComponent(d.weiter)).then(neu => zeige(neu, erste), fehlerAmKnopf), beginnen) : null);
   }
   liste(pfad).then(d => {

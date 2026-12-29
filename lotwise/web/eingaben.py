@@ -5,11 +5,20 @@ import re
 from typing import Annotated
 
 from fastapi import Request
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from lotwise.kern.buchen import Regelverstoss, Ungueltig
 
-Nummer = Annotated[int, Field(ge=-2**53, le=2**53)]        # jede ganze Zahl in Pfad und Abfrage einer Route (tests/test_web_falsche_eingaben.py)
+
+
+def _nur_ziffern(x):
+    """Pfad und Abfrage kommen als Text: Nur eine Schreibweise je Zahl, nicht auch „ 1“, „+1“, „01“ oder „1.0“."""
+    if isinstance(x, str) and not re.fullmatch(r"0|-?[1-9][0-9]*", x):
+        raise ValueError("ganze Zahl erwartet")
+    return x
+
+
+Nummer = Annotated[int, BeforeValidator(_nur_ziffern), Field(ge=-2**53, le=2**53)]        # jede ganze Zahl in Pfad und Abfrage einer Route (tests/test_web_falsche_eingaben.py)
 HOECHSTENS = 50_000          # Schlüssel und Werte einer Anfrage; die Prüfung läuft in der Ereignisschleife und hielte sonst alle Konten auf
 HALB = re.compile("[\0\ud800-\udfff]")      # und das Nullzeichen
 

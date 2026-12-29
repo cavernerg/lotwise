@@ -12,15 +12,16 @@ import re
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from lotwise import db
+from lotwise import db, lesestand
 from lotwise.ausgabe.export_pp import BOM, zelle
 from lotwise.einlesen import annahme, bewegungen, depots, einordnung, kontoabgleich, kontobuchungen, nachtragen, saldenkette
 from lotwise.kern.buchen import Konflikt, NichtGefunden, Regelverstoss, Ungueltig
+from lotwise.web import suche
 from lotwise.web.app import belege, lesend, nutzer, oeffne, schreibend
 from lotwise.web.eingaben import Nummer
 
 router = APIRouter()
-JE_SEITE, HOECHSTENS = 80, 500          # 80 Zeilen mit Text und Fundstelle bleiben unter 50 KB
+JE_SEITE, HOECHSTENS = 80, 500          # 80 Zeilen mit Text und Fundstelle bleiben unter 50 KB, mit Buchung und Abrechnung unter 53 KB
 TAG = re.compile(r"[12]\d{3}-[01]\d-[0-3]\d")
 MARKE = re.compile(r"([12]\d{3}-[01]\d-[0-3]\d)\.(\d{1,18})")
 ZUSTAND = {"vorschlag": "b.art_quelle = 'vorschlag'",
@@ -37,6 +38,52 @@ def _konten(con):
 
 def _fehler(feld, text):
     return Regelverstoss(text, {feld: text})
+
+
+# Bewegungen zu Papieren und zu Belegen (?: JSON-Liste der Ids); je Anfrage einmal ausgewertet, nicht je Zeile
+ZU_PAPIEREN = """b.id IN (SELECT v.bewegung_id FROM buchung u JOIN kontobewegung_buchung v ON v.buchung_id = u.id
+                 WHERE u.papier_id IN (SELECT value FROM json_each(?)) OR u.gegen_papier_id IN (SELECT value FROM json_each(?)))"""
+ZU_BELEGEN = """b.id IN (SELECT v.bewegung_id FROM beleg_bezug z JOIN kontobewegung_buchung v ON v.buchung_id = z.buchung_id
+                WHERE z.rolle IN ('haupt', 'teil') AND z.dokument_id IN (SELECT value FROM json_each(?)))"""
+
+
+def _suchform_in_sql(con):
+    """Notizen vergleicht die Datenbank in der Form der Suche; gilt je Verbindung."""
+    con.create_function("suchform", 1, bewegungen.suchform, deterministic=True)
+
+
+def _worte(con, q) -> tuple[list, list]:
+    """Bedingungen und Argumente der Suchwörter (alle müssen treffen). Ein Wort trifft Text und Gegenseite, Notiz, Papier (Name, ISIN,
+    WKN), Dateinamen der Abrechnung, Betrag oder Buchungstag. Der Dateiname des Kontoauszugs zählt nicht, auch wenn er selbst gebucht hat:
+    „konto“ oder eine Jahreszahl träfe sonst fast jede Zeile. Immer gleich viele Abfragen."""
+    worte = suche.worte(q)
+    if not worte:
+        return [], []
+    _suchform_in_sql(con)
+    papiere = suche.papiere(con)
+    dateien = [(d, bewegungen.suchform(n)) for d, n in con.execute("SELECT coalesce(fassung_von, id), dateiname FROM dokument WHERE belegart IS NOT 'kontoauszug'")]
+    notizen = [(b, bewegungen.suchform(n)) for b, n in      # von Hand eingetragen und von einem Auszug bestätigt
+               con.execute("SELECT bewegung_id, notiz FROM kontobuchung WHERE bewegung_id IS NOT NULL AND notiz IS NOT NULL")]
+    wo, args = [], []
+    for w in worte:
+        oder, a = ["instr(b.suchtext, ?)", "b.notiz IS NOT NULL AND instr(suchform(b.notiz), ?)"], [w.text, w.text]
+        for sql, ids in ((ZU_PAPIEREN, [p for p, form in papiere.items() if w.text in form]), (ZU_BELEGEN, [d for d, form in dateien if w.text in form]),
+                         ("b.id IN (SELECT value FROM json_each(?))", [b for b, form in notizen if w.text in form])):
+            if ids:
+                oder.append(sql)
+                a += [json.dumps(ids)] * sql.count("?")
+        if w.betrag is not None:
+            oder.append("b.betrag_kw IN (?, ?)")
+            a += [w.betrag, w.betrag if w.vorzeichen else -w.betrag]
+        if w.tage:
+            oder.append("b.buchungstag BETWEEN ? AND ?")
+            a += w.tage
+        if w.jahrestag:
+            oder.append("substr(b.buchungstag, 5) = ?")
+            a.append(w.jahrestag)
+        wo.append("(" + " OR ".join(oder) + ")")
+        args += a
+    return wo, args
 
 
 def _bedingung(con, p, alle=None) -> tuple[str, list] | None:
@@ -66,9 +113,9 @@ def _bedingung(con, p, alle=None) -> tuple[str, list] | None:
                 raise _fehler(feld, "Datum als JJJJ-MM-TT.")
             wo.append(f"b.buchungstag {op} ?")
             args.append(p[feld])
-    for wort in bewegungen.suchform(p.get("q") or "").split()[:10]:
-        wo.append("b.suchtext LIKE ? ESCAPE '!'")
-        args.append("%" + wort.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%")
+    worte, zu_worten = _worte(con, p.get("q"))
+    wo += worte
+    args += zu_worten
     for feld, op in (("min", ">="), ("max", "<=")):
         if p.get(feld) not in (None, ""):
             try:
@@ -146,7 +193,12 @@ def _fundstellen(con, ids):
 
 
 def liste(con, p) -> dict:
-    """GET /api/bewegungen als Funktion (p: Filter als Texte). Feste Zahl von Abfragen je Anfrage."""
+    """GET /api/bewegungen als Funktion (p: Filter als Texte). Feste Zahl von Abfragen je Anfrage, alle zum selben Stand."""
+    with lesestand.abschnitt(con):
+        return _liste(con, p)
+
+
+def _liste(con, p):
     folge, je, marke = seite(p)
     alle = _konten(con)
     nach_id = {b["id"]: b for b in alle.values()}
@@ -172,6 +224,11 @@ def liste(con, p) -> dict:
 
 def monate(con, p) -> dict:
     """GET /api/bewegungen/monate: dieselben Filter wie die Liste, je Monat und Währung Eingänge, Ausgänge und Summe, neueste zuerst."""
+    with lesestand.abschnitt(con):
+        return _monate(con, p)
+
+
+def _monate(con, p):
     bed = _bedingung(con, p)
     if bed is None:
         return {"monate": []}
@@ -193,7 +250,14 @@ def _zeilen(con, rows, nach_id) -> list[dict]:
             f"SELECT id, notiz, bewegung_id bewegung FROM kontobuchung WHERE bewegung_id IN ({platz})", ids)}
         for bid, buchung, rolle in con.execute(f"SELECT DISTINCT bewegung_id, buchung_id, rolle FROM kontobewegung_buchung WHERE bewegung_id IN ({platz})"
                                                " ORDER BY buchung_id", ids):
-            buchungen.setdefault(bid, []).append({"id": buchung, "rolle": rolle})
+            buchungen.setdefault(bid, []).append({"id": buchung, "rolle": rolle, "beleg": None})
+        eintraege = [x for l in buchungen.values() for x in l]
+        if eintraege:                                        # die Abrechnung der Buchung; hat der Kontoauszug selbst gebucht, gibt es keine
+            belege_ = dict(con.execute(f"""SELECT z.buchung_id, min(z.dokument_id) FROM beleg_bezug z JOIN dokument d ON d.id = z.dokument_id
+                WHERE z.buchung_id IN ({','.join('?' * len(eintraege))}) AND z.rolle IN ('haupt', 'teil') AND d.belegart IS NOT 'kontoauszug'
+                GROUP BY z.buchung_id""", [x["id"] for x in eintraege]).fetchall())
+            for x in eintraege:
+                x["beleg"] = belege_.get(x["id"])
         doks = sorted({d for v in fund.values() for d, _ in v[2]})
         if doks:
             fragen = {(d, pos) for d, pos in con.execute(
@@ -255,6 +319,7 @@ def _csv_zahl(kw, sprache):
 def _csv(app, nutzer_, wo, args, sprache, nummern):
     con = oeffne(app, nutzer_)
     try:
+        _suchform_in_sql(con)
         con.execute("BEGIN")                       # ein Lese-Schnappschuss für die ganze Datei
         puffer = io.StringIO()
         w = csv.writer(puffer, delimiter=";" if sprache == "de" else ",", lineterminator="\r\n")
@@ -279,8 +344,9 @@ def _csv(app, nutzer_, wo, args, sprache, nummern):
 def bewegungen_csv(request: Request, sprache: str = "de", con=Depends(lesend), nutzer_=Depends(nutzer)):
     if sprache not in ("de", "en"):
         raise _fehler("sprache", "de oder en.")
-    alle = _konten(con)
-    bed = _bedingung(con, _filter(request), alle) or ("0", [])
+    with lesestand.abschnitt(con):
+        alle = _konten(con)
+        bed = _bedingung(con, _filter(request), alle) or ("0", [])
     return StreamingResponse(_csv(request.app, nutzer_, *bed, sprache, {b["id"]: b["anzeige"] for b in alle.values()}), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": 'attachment; filename="umsaetze.csv"'})
 
@@ -301,7 +367,7 @@ def _text(daten, feld, laenge):
 
 @router.get("/api/bewegungen/monate")
 def bewegungen_monate(request: Request, con=Depends(lesend)):
-    """Je Monat und Währung, was ein- und ausging (Seite „Bankkonto“)."""
+    """Je Monat und Währung, was ein- und ausging (Seite „Konten“)."""
     return monate(con, _filter(request))
 
 

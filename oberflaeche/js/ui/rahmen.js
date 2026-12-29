@@ -1,27 +1,27 @@
 // Rahmen: Navigation, „Stand der Zahlen“, Zeitraum, Depotwahl, Filter-Chips, Bänder (Verbindung, Anmeldung, Folge).
 import { $, el, ersetze, ikon } from '../dom.js';
-import { D, DEPOTS, E, STATUS, EINST, depotName, depotsMitTranchen, geladenUm } from '../daten.js';
+import { D, DEPOTS, E, STATUS, EINST, depotName, depotsMitTranchen, geladenUm, papier } from '../daten.js';
 import { datum, eur, heute } from '../format.js';
-import { alteKurse, geschaetzt, gezaehlt, kurseVom, offenePapiere, ohneKurs } from '../rechnen.js';
+import { alteKurse, geschaetzt, gezaehlt, kurseVom, offenePapiere, ohneKurs, zeitraumMitIndex } from '../rechnen.js';
 import { R, S, STD, adresse, filterLesen, filterText, gehe, seitenLink } from '../zustand.js';
 import { T } from '../texte.js';
-import { THEMA, ansicht, themaSetzen } from '../thema.js';
+import { THEMA, ansicht, themaSetzen, versionAusgeblendet } from '../thema.js';
 import { haken, hinweis, knopf, leereAnsicht, linkKnopf } from './bausteine.js';
 import { filterChip, schildchen, suchChip } from './leiste.js';
-import { erkl } from './erklaerung.js';
+import { erkl, erklAn } from './erklaerung.js';
 import { toast } from './meldung.js';
 import { sperren } from './sperre.js';
 
-export const SEITEN = ['uebersicht', 'kaeufe', 'ertraege', 'umsaetze', 'belege', 'einstellungen'];
+export const SEITEN = ['uebersicht', 'kaeufe', 'charts', 'ertraege', 'umsaetze', 'belege', 'einstellungen'];
 const MOBIL = ['uebersicht', 'kaeufe', 'ertraege', 'belege', 'mehr'];
-const UNTER_MEHR = ['einstellungen', 'konto', 'konten', 'hilfe', 'mehr', 'umsaetze', 'meldungen', 'meldung'];
+const UNTER_MEHR = ['einstellungen', 'konto', 'konten', 'hilfe', 'mehr', 'umsaetze', 'meldungen', 'meldung', 'charts'];
 
+const indexStandard = () => { const ix = (D && D.index) || {}; return D && D.index_standard && ix[D.index_standard] ? D.index_standard : Object.keys(ix)[0]; };
 // Gewählter Vergleichsindex: aus der Adresse (nur diese Ansicht), sonst der Standard des Servers (index_standard), sonst der erste
 export const indexName = () => {
   const ix = (D && D.index) || {};
-  if (S.idx && ix[S.idx]) return S.idx;
-  if (D && D.index_standard && ix[D.index_standard]) return D.index_standard;
-  return Object.keys(ix)[0] || null;
+  if (S.idx && Object.hasOwn(ix, S.idx)) return S.idx;
+  return indexStandard() || null;
 };
 // Wer angemeldet ist (app.js füllt es aus /api/konto); ohne Konto (Musterdepot) gibt es keinen Namen und kein Abmelden
 export const KONTO = { name: '', verwalter: false };
@@ -36,6 +36,9 @@ export function hellDunkel() {
     return el('button', { type: 'button', 'data-ansicht': w, 'aria-pressed': String(an), 'aria-label': name, title: name, onclick: () => { themaSetzen(w); dispatchEvent(new Event('lotwise:thema')); } }, ikon(symbol, 20));
   }));
 }
+// Neuere Version, die auf diesem Gerät nicht ausgeblendet ist, sonst null; der Hinweis steht links unten und am Handy unter „Mehr“
+export const neueVersion = () => { const v = STATUS && STATUS.versionspruefung && STATUS.versionspruefung.neu; return v && !versionAusgeblendet(v) ? v : null; };
+export const versionLink = () => seitenLink('einstellungen', 'h-version');
 // Punkte unter dem eigenen Namen: [Seite, Text]; das Menü links unten und am Handy die Seite „Mehr“ zeigen dieselben
 export const kontoPunkte = () => [['konto', T.seiten.konto], ...(KONTO.verwalter ? [['konten', T.seiten.konten]] : []), ['hilfe', T.seiten.hilfe]];
 const MIT_GEWINN = new Set(['uebersicht', 'kaeufe', 'papier']);   // dort nennt der Seitenkopf eine abweichende Verkaufsreihenfolge von selbst
@@ -63,6 +66,8 @@ export function navigation() {
   const hilfe = $('hilfeLink');
   hilfe.textContent = T.seiten.hilfe; hilfe.href = seitenLink('hilfe');
   if (R.seite === 'hilfe') hilfe.setAttribute('aria-current', 'page'); else hilfe.removeAttribute('aria-current');
+  const neu = neueVersion(), hinweisNeu = $('versionLink');
+  hinweisNeu.hidden = !neu; hinweisNeu.href = versionLink(); hinweisNeu.textContent = neu ? T.app.versionDa(neu) : '';
   // Leiste links, eine Zeile: das Wichtigste aus „Stand der Zahlen“; auf Übersicht und Mehr steht der ganze Stand, die Zahl am Menüpunkt nennt die Fragen
   const l = ['uebersicht', 'mehr'].includes(R.seite) ? [] : vertrauen().filter(v => !v.zahl), v = l.find(x => x.art !== 'ok') || l[0];
   ersetze($('stand'), v ? el('span', null, v.link ? el('a', { href: v.link }, v.was) : v.was) : null);
@@ -127,7 +132,7 @@ export function baender() {
     el('summary', null, T.rahmen.weitere(weitere.length)), weitere) : null);
   // Über einem offenen Dialog wäre das Band nicht bedienbar: dort eine eigene Kopie oben einblenden, Eingaben bleiben stehen
   for (const alt of document.querySelectorAll('dialog .dlg-baender')) alt.remove();
-  const oben = [...document.querySelectorAll('dialog[open]')].pop();
+  const oben = [...document.querySelectorAll('dialog[open]:not(#warteblatt)')].pop();
   if (oben && (BAND.offline || BAND.abgelaufen)) oben.prepend(el('div', { class: 'dlg-baender baender' }, baenderListe().filter(x => x.classList.contains('fehlerband'))));
   sperren(BAND.offline || BAND.abgelaufen, () => toast(BAND.abgelaufen ? T.rahmen.gesperrtAnmelden : T.rahmen.gesperrt));
 }
@@ -162,14 +167,14 @@ function baenderListe() {
 }
 
 // Zeitraum: drei Knöpfe und „Mehr …“ (weitere Zeiträume und Kalenderjahre); ein dort gewählter Wert steht anstelle von „Mehr …“
+const volleJahre = () => { const l = []; for (let y = +D.stand.slice(0, 4) - 1; y >= +D.tage[0].slice(0, 4); y--) l.push(y); return l; };
 export function zeitraumWahl() {
-  const jahre = [], zr = T.rahmen.zr, knoepfe = ['seit', 'lj', '1j'], mehr = !knoepfe.includes(S.zr);
-  for (let y = +D.stand.slice(0, 4) - 1; y >= +D.tage[0].slice(0, 4); y--) jahre.push(y);
+  const zr = T.rahmen.zr, knoepfe = ['seit', 'lj', '1j'], mehr = !knoepfe.includes(S.zr);
   const wahl = (w, t) => el('option', { value: w, selected: S.zr === w }, t);
   return el('div', { class: 'segment pillen zeitraum', role: 'group', 'aria-label': T.rahmen.zeitraum },
     knoepfe.map(k => el('button', { type: 'button', 'aria-pressed': String(S.zr === k), onclick: () => gehe({ zr: k }) }, zr[k])),
     el('select', { 'aria-label': T.rahmen.zeitraumWeitere, class: mehr ? 'an' : null, onchange: e => gehe({ zr: e.target.value || 'seit' }) },
-      mehr ? null : el('option', { value: '' }, T.rahmen.zeitraumMehr), ['3j', '5j'].map(k => wahl(k, zr[k])), jahre.map(y => wahl('j' + y, String(y)))));
+      mehr ? null : el('option', { value: '' }, T.rahmen.zeitraumMehr), ['3j', '5j'].map(k => wahl(k, zr[k])), volleJahre().map(y => wahl('j' + y, String(y)))));
 }
 export function zrSatz(ZR) {
   if (!ZR.von) return T.rahmen.seitKauf;
@@ -181,7 +186,28 @@ export function zrSatz(ZR) {
 // steht am Namen des Index. indexMehr: nur „1.087 € mehr“. diff: Gewinn minus Gewinn im Index
 export const indexMehr = diff => Math.abs(diff) < 0.5 ? T.index.gleich : [el('span', { class: 'num' }, eur(Math.abs(diff), 0)), diff < 0 ? T.index.weniger : T.index.mehr];
 export const indexSatz = (diff, idx, erklaerung) => [...[indexMehr(diff)].flat(), Math.abs(diff) < 0.5 ? T.index.wieMitDem : T.index.alsMitDem, idx ? erkl(idx, erklaerung) : T.index.index];
-export const dimWert = (k, w) => w === '–' ? T.rahmen.ohneAngabe : k === 'depot' ? depotName(w) : (T.dimWert[k] && T.dimWert[k][w]) || w;
+// Hinter „fehlt der Indexkurs“ (Charts): der Weg zum längsten Zeitraum, in dem alle Käufe aus ts einen haben; null, wenn es keinen gibt.
+// name: wofür das Ergebnis an K gemerkt wird, ziel: Bild, das danach den Fokus hat, denn der Verweis verschwindet
+export function indexWeg(K, name, ts, ziel) {
+  const M = K.merk.indexWeg || (K.merk.indexWeg = new Map());
+  if (!M.has(name)) M.set(name, zeitraumMitIndex(E, D, ts, K.OPT.index, ['5j', '3j', '1j', 'lj', ...volleJahre().map(y => 'j' + y)]));
+  const zr = M.get(name);
+  return zr && [' ', erklAn(el('button', { type: 'button', class: 'ub-link', onclick: () => { ziel.focus({ preventScroll: true }); gehe({ zr }); } }, T.index.zeitraum(T.rahmen.zr[zr] || zr.slice(1))), T.index.zeitraumErkl)];
+}
+// Anderen Index für diese Ansicht wählen (Übersicht, Charts): „Index wechseln“ klappt die Auswahl daneben auf; bei nur einem führt es zu den Einstellungen.
+// namen: Object.keys(D.index), idx: der gewählte
+let wahlOffen = false;                                 // nach dem Wechsel des Index bleibt die Auswahl einmal stehen, wo man gerade ist
+export function indexWahl(namen, idx) {
+  if (namen.length < 2) return [' ', el('a', { href: seitenLink('einstellungen', 'h-index') }, T.ueb.indexWechseln)];
+  const feld = el('select', { class: 'feld idx-wahl', id: 'idxWahl', 'aria-label': T.ueb.indexWahl, onchange: e => { wahlOffen = true; gehe({ idx: e.target.value === indexStandard() ? '' : e.target.value }, true); } },
+    namen.map(n => el('option', { value: n, selected: n === idx }, n)));
+  const platz = el('span', { id: 'index-wahl', hidden: !wahlOffen }, feld);
+  const auf = el('button', { type: 'button', class: 'ub-link', 'aria-expanded': String(wahlOffen), 'aria-controls': 'index-wahl', onclick: () => {
+    platz.hidden = !platz.hidden; auf.setAttribute('aria-expanded', String(!platz.hidden)); if (!platz.hidden) feld.focus(); } }, T.ueb.indexWechseln);
+  wahlOffen = false;
+  return [' ', auf, platz];
+}
+export const dimWert = (k, w) => w === '–' ? T.rahmen.ohneAngabe : k === 'depot' ? depotName(w) : k === 'papier' ? papier(w).name : (T.dimWert[k] && T.dimWert[k][w]) || w;
 
 // Depotwahl im Seitenkopf (nur bei mindestens zwei Depots mit Käufen): ein Auswahlfeld und der Satz zur Wahl; setzt den Filter depot,
 // bleibt beim Seitenwechsel

@@ -20,6 +20,8 @@ def test_in_der_rechnung_steht_was_fehlt_und_wo_man_es_eintraegt(seite, breite):
     d, fehlt = _fehlend(s)
     assert len(fehlt) == 1
     p = s.oeffne()
+    if breite == 390:
+        s.aufklappen("#h-rechnung .k-knopf")
     hinweis = p.locator("#ohneKaufpreis")
     expect(hinweis).to_be_visible()
     expect(notiz(p, "gewinn")).to_contain_text("ohne die 50 Stück " + d["papiere"][fehlt[0]["isin"]]["name"])
@@ -50,7 +52,7 @@ def test_ohne_luecke_kein_hinweis(seite):
 
 
 @pytest.mark.parametrize("breite", [1440, 390])
-def test_eine_rendite_pro_jahr_mit_kleiner_tabelle_der_jahre(seite, breite):
+def test_eine_rendite_pro_jahr_und_die_jahre_dazu(seite, breite):
     s = seite(breite)
     p = s.oeffne()
     k = notiz(p, "rendite")
@@ -58,9 +60,13 @@ def test_eine_rendite_pro_jahr_mit_kleiner_tabelle_der_jahre(seite, breite):
     expect(k).to_contain_text(re.compile(r"Durchschnitt aus \d+ vollen Kalenderjahren"))
     k.locator(".erkl .wort").click()
     zeilen = p.locator("#erkl-blase table tr")
-    expect(zeilen.first).to_be_visible()
-    texte = zeilen.all_inner_texts()
-    assert len(texte) >= 3 and all(re.search(r"20\d\d.*\t.*(%|–)", t) for t in texte), texte
+    expect(p.locator("#erkl-blase")).to_be_visible()
+    if breite == 390:                                                              # am Handy steht die kleine Tabelle in der Erklärung
+        expect(zeilen.first).to_be_visible()
+        texte = zeilen.all_inner_texts()
+        assert len(texte) >= 3 and all(re.search(r"20\d\d.*\t.*(%|–)", t) for t in texte), texte
+    else:                                                                          # am Rechner zeigen sie die Charts
+        expect(zeilen).to_have_count(0)
     assert p.evaluate("(() => { const r = document.getElementById('erkl-blase').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })()")
     assert "Mittel je Kalenderjahr" not in p.locator("#seite").inner_text()
     s.sauber()

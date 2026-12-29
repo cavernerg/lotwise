@@ -1,4 +1,4 @@
-// Einordnung der Umsätze (Fenster zur Seite „Bankkonto“): Art und Notiz einer Zeile, Vorschläge eines Bankkontos gesammelt bestätigen
+// Einordnung der Umsätze (Fenster zur Seite „Konten“): Art und Notiz einer Zeile, Vorschläge eines Bankkontos gesammelt bestätigen
 // (vorher steht da, wie viele Zeilen es betrifft; danach zurücknehmbar), Regeln „Text enthält …“ mit Trefferzahl vor dem Anlegen,
 // und die Tafel „Abgleich mit den Buchungen“ (nur Anzeige). „Beträge verbergen“: Regelmuster, Notizen und Gründe gelten als Text;
 // Eingabefelder dafür sind nur lesbar, solange man darin schreibt (Klasse ums-geheim).
@@ -11,7 +11,7 @@ import { kaufLink } from '../ui/rahmen.js';
 import { T } from '../texte.js';
 import { erkl, erklAn } from '../ui/erklaerung.js';
 import { mit } from '../laden.js';
-import { haken, knopf, laedtText, leereAnsicht, marke } from '../ui/bausteine.js';
+import { aufklapper, haken, knopf, laedtText, leereAnsicht, marke } from '../ui/bausteine.js';
 import { alleHaken, auswahlStand, einleitung, sammelFenster } from '../ui/sammel.js';
 import { fehlerAmKnopf, auswahl, fehlerBand, ladeFehler, textFeld } from '../ui/felder.js';
 import { sendeKnopf } from '../ui/senden.js';
@@ -143,7 +143,7 @@ async function vorschlaegeDialog(k) {
     const b = z.b, text = b.text !== b.vorgang ? b.text : null, offen = textSichtbar(b);
     return el('li', { 'data-id': String(b.id) }, z.an, el('div', { class: 'ums-vor-text' }, el('label', { for: z.an.id }, el('b', null, mitUmbruch(vorgangText(b))), ' ', geldEl(b.betrag, b.waehrung),
       el('span', { class: 'sub' }, datum(b.buchungstag), offen ? b.gegenpartei && !mitPartei(b) ? ', ' + b.gegenpartei : '' : b.gegenpartei || text ? ', ' + T.umsaetze.textVerborgen : '')),
-      offen && text ? langText(text) : null,
+      offen && text ? langText(text, 'vor/' + b.id) : null,
       b.bestaetigt_als ? el('span', { class: 'sub' }, T.einordnen.frueher(artName(b.bestaetigt_als))) : null), z.art);
   }));
   ersetze(status, T.einordnen.bereit(d.anzahl, Object.entries(d.arten).map(([a, n]) => `${artName(a)}: ${n.toLocaleString('de-DE')}`).join(', ')),
@@ -260,7 +260,6 @@ export function einordnenLeiste(gew, konten, mitRegeln = false) {
 }
 
 // --- Abgleich mit den Buchungen ---
-let abgleichOffen = false;                                      // bleibt beim Neubau der Seite, wie der Nutzer es gelassen hat
 const buchungLink = b => {
   const t = trancheVon(b.buchung_id);
   return t ? kaufLink(t.id, t.isin) : b.isin ? seitenLink('papier', b.isin) : null;
@@ -274,19 +273,19 @@ const zeileLink = b => el('span', { class: 'ums-ab-zeile' }, el('a', { href: adr
   `${datum(b.buchungstag)} ${vorgangText(b)}`), ', ', geldEl(b.betrag, b.waehrung));
 const mitKomma = (liste, fn) => liste.map((x, i) => [i ? ', ' : '', fn(x)]);
 
-function block(anzahl, titel, hilfe, punkte) {
+function block(schluessel, anzahl, titel, hilfe, punkte) {
   if (!anzahl) return null;
-  return el('details', { class: 'auf gruppe', open: anzahl <= 10 ? true : null }, el('summary', null, haken('ca', T.einordnen.pruefen), ' ', titel(anzahl)),
+  return aufklapper('abgleich/' + schluessel, [haken('ca', T.einordnen.pruefen), ' ', titel(anzahl)], [
     el('p', { class: 'muted klein' }, hilfe), el('ul', { class: 'klein' }, punkte.map(x => el('li', null, x))),
-    anzahl > punkte.length ? el('p', { class: 'muted klein' }, T.einordnen.abErste(punkte.length)) : null);
+    anzahl > punkte.length ? el('p', { class: 'muted klein' }, T.einordnen.abErste(punkte.length)) : null], { class: 'gruppe', offen: anzahl <= 10 });
 }
 function abgleichKonto(k, d) {
   const n = d.anzahl, E = T.einordnen;
   return [el('p', null, el('b', null, kontoText(k)), ', ', E.abMit(d.mit_zeile)),
     !n.ohne_zeile && !n.zeilen_ohne_buchung && !n.abweichungen ? el('p', null, haken('ok', E.abPasst), ' ', E.abPasst) : null,
-    block(n.ohne_zeile, E.abOhneZeile, E.abOhneZeileHilfe, d.ohne_zeile.map(buchungEl)),
-    block(n.zeilen_ohne_buchung, E.abOhneBuchung, E.abOhneBuchungHilfe, d.zeilen_ohne_buchung.map(zeileLink)),
-    block(n.abweichungen, E.abAbweichung, E.abAbweichungHilfe, d.abweichungen.map(x => [E.abUnterschied, ' ', geldEl(x.differenz, k.waehrung), ': ',
+    block(k.id + '/zeile', n.ohne_zeile, E.abOhneZeile, E.abOhneZeileHilfe, d.ohne_zeile.map(buchungEl)),
+    block(k.id + '/buchung', n.zeilen_ohne_buchung, E.abOhneBuchung, E.abOhneBuchungHilfe, d.zeilen_ohne_buchung.map(zeileLink)),
+    block(k.id + '/abweichung', n.abweichungen, E.abAbweichung, E.abAbweichungHilfe, d.abweichungen.map(x => [E.abUnterschied, ' ', geldEl(x.differenz, k.waehrung), ': ',
       mitKomma(x.buchungen, buchungEl), ' – ', mitKomma(x.bewegungen, zeileLink)]))];
 }
 // Geladen wird erst beim Aufklappen, ein Bankkonto nach dem anderen
@@ -304,8 +303,8 @@ export function abgleichTafel(gew) {
     };
     for (const [i, k] of konten.entries()) await eines(k, boxen[i]);
   };
-  const d = el('details', { class: 'auf abschnitt bk-vergleich', id: 'umsAbgleich' }, el('summary', null, el('h2', null, T.einordnen.abTitel)), el('p', { class: 'satz' }, erkl(T.einordnen.abText[0], T.einordnen.abErkl), T.einordnen.abText[1]), inhalt);
-  d.addEventListener('toggle', () => { if (d.isConnected) { abgleichOffen = d.open; if (d.open) laden(); } });
-  if (abgleichOffen) { d.open = true; laden(); }
+  const d = aufklapper('abgleich', el('h2', null, T.einordnen.abTitel), [el('p', { class: 'satz' }, erkl(T.einordnen.abText[0], T.einordnen.abErkl), T.einordnen.abText[1]), inhalt], { kachel: true, class: 'bk-vergleich', id: 'umsAbgleich' });
+  d.addEventListener('toggle', () => { if (d.isConnected && d.open) laden(); });
+  if (d.open) laden();
   return d;
 }

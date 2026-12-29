@@ -3,12 +3,20 @@
 Die Datei geht über stdin hinein, das Ergebnis über stdout heraus; stderr wird verworfen.
 Von der Umgebung erbt das Kind nur UMGEBUNG. Vor der Arbeit setzt das Kind
 RLIMIT_AS, RLIMIT_CPU, RLIMIT_NOFILE=0 und RLIMIT_NPROC=0: danach kann es weder Dateien noch Netzverbindungen noch
-Prozesse öffnen. Die Wanduhr hält der Elternprozess. Unter Windows gibt es keine Grenzen, die Schnittstelle ist gleich.
+Prozesse öffnen. Darüber hinaus sperrt sperren.py alles, was es zum Lesen nicht braucht. Die Wanduhr hält der Elternprozess.
+Unter Windows gibt es keine Grenzen, die Schnittstelle ist gleich.
+Speicher: Gelesen wird zuerst mit wenig (STUFEN), das reicht für jeden Beleg der Bank; nur eine große Datei oder ein Scan bekommt mehr und
+belegt dafür zwei Plätze (lotwise/plaetze.py). Wird der Speicher des Containers trotzdem knapp, beendet der Kernel zuerst ein Kind, nie den Server.
+Was an seinen Grenzen gescheitert ist, rechnet nicht noch einmal (_GEMERKT); ein teures Seitenbild auch nicht (_BILDER).
+Ein Kind je Datei, mit einer Ausnahme: `filtern` prüft viele Dateien desselben ZIP in einem Kind nur auf aktive Inhalte, ohne sie zu lesen.
 """
-import ctypes
+import collections
+import contextlib
+import hashlib
 import json
 import logging
 import os
+import queue
 import re
 import signal
 import subprocess
@@ -17,52 +25,200 @@ import threading
 import time
 from pathlib import Path
 
-from . import erkennung, formate, textgewinnung
+from lotwise import plaetze
+
+from . import antwort, erkennung, formate, sperren, textgewinnung
 
 # PyMuPDF lädt Kodierungen erst beim Lesen nach; mit RLIMIT_NOFILE=0 ginge das nicht mehr
 for _k in ("raw_unicode_escape", "unicode_escape", "latin_1", "cp1252", "utf_16_be", "utf_16_le", "ascii"):
     __import__("encodings." + _k)
+hashlib.sha256(b"")          # ebenso: der erste Aufruf richtet OpenSSL ein
 
 WURZEL = Path(__file__).resolve().parents[2]
-GRENZEN = {"speicher": 256 * 2**20, "cpu": 30}
+# Adressraum je Kind; gut 80 MiB davon sind Programmcode, den sich alle Kinder teilen. (Einheiten, Adressraum, Datei höchstens)
+STUFEN = ((1, 152 * 2**20, 2 * 2**20), (plaetze.GROSS, 240 * 2**20, None))
+# Rechenzeit: ein Beleg mit 300 Seiten braucht auf einem PC 5 s, auf einem kleinen Einplatinenrechner das Fünffache; ein Seitenbild unter 1 s
+CPU = {"lesen": 30, "seitenbild": 15, "filtern": 30}
+GRENZEN = {"speicher": STUFEN[-1][1], "cpu": 30}
 WANDUHR = 60
-MAX_AUSGABE = {"lesen": 2 * 2**20, "seitenbild": 20 * 2**20}
+# filtern: so viel bekommt ein Kind höchstens; es hat die große Stufe, die eine einzelne Datei mit 20 MB prüft. Größere Dateien gehen einzeln
+SAMMEL_DATEIEN, SAMMEL_BYTES, SAMMEL_DATEI_BYTES = 100, 16 * 2**20, STUFEN[0][2]
+SAMMEL_DATEI_S = 15               # so lange darf eine Datei darin dauern, die erste mit dem Start des Kinds; der ganze Stapel WANDUHR
+MAX_AUSGABE = {"lesen": 2 * 2**20, "seitenbild": 6 * 2**20 + 2**16}      # Seitenbild: textgewinnung.PIXEL_HOECHSTENS zu 3 Byte, auch ungepackt
 _SPEICHER, _ABBRUCH, _SEITE = 3, 2, 4         # so beendet sich das Kind selbst; jedes andere Ende kam von außen, etwa beim Start
+# Auch SIGTRAP: abort() darf sich mit sperren.aufrufe kein SIGABRT schicken und endet dann am Haltebefehl des Prozessors (amd64 SIGSEGV, arm64 SIGTRAP)
+_ABSTURZ = {-getattr(signal, n) for n in ("SIGSEGV", "SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGTRAP") if hasattr(signal, n)} if os.name != "nt" else set()
+_CPU_ENDE = -signal.SIGXCPU if hasattr(signal, "SIGXCPU") else None
 UMGEBUNG = ("SYSTEMROOT", "LD_LIBRARY_PATH", "LANG", "LC_ALL", "LC_CTYPE")   # mehr erbt das Kind nicht, vor allem keine Geheimnisse
-GLEICHZEITIG = threading.BoundedSemaphore(2)    # höchstens zwei Kindprozesse, der Rest wartet (Speicher)
+_GEMERKT, GEMERKT_HOECHSTENS = collections.OrderedDict(), 1000       # (Auftrag, SHA-256, Angaben) -> (Grund, Ende, Ursache)
+_BILDER, BILDER_BYTES, BILD_TEUER_S = collections.OrderedDict(), 8 * 2**20, 3      # dieselben Schlüssel -> PNG, das lange gedauert hat
+_merken = threading.Lock()
 log = logging.getLogger("lotwise.lesen")
-_LANDLOCK = {}
-_ISIN = re.compile(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b")
+GEPRUEFT = b"\n"         # schreibt das Kind vor der Antwort, sobald feststeht: keine aktiven Inhalte (für JSON nur ein Zeilenende)
 
 
 class KindFehler(Exception):
-    def __init__(self, grund, ende=None):
+    def __init__(self, grund, ende=None, ursache=None):
         super().__init__(grund)
         self.grund, self.ende = grund, ende          # ende: Rückgabewert des Prozesses, wenn es einen gab
+        self.ursache = ursache or grund              # was wirklich geschah, wenn der Grund nur „ungeprueft“ sagt
 
 
-def im_kind(auftrag, daten, **kw):
-    """auftrag "lesen" -> dict (zustand gelesen|abgewiesen|fehler); "seitenbild" (seite, dpi) -> PNG-Bytes oder KindFehler.
-    daten: Bytes oder eine Funktion, die sie liefert; sie wird erst gerufen, wenn der Platz frei ist (wer wartet, hält keine Datei im Speicher)."""
+def an_der_datei(e) -> bool:
+    """Liegt das Scheitern an der Datei selbst (sie risse die Grenzen wieder), nicht an der Last des Rechners?"""
+    return e.ende is not None and e.ende in {_SPEICHER, _ABBRUCH, _CPU_ENDE, *_ABSTURZ} or e.ursache in ("ausgabe_zu_gross", "antwort")
+
+
+def im_kind(auftrag, daten, sha=None, **kw):
+    """auftrag "lesen" -> dict (zustand gelesen|abgewiesen|fehler; abgewiesen auch, wenn das Kind endete, bevor es die Datei auf aktive Inhalte
+    geprüft hatte: Ungeprüftes wird nie gespeichert; mit `voruebergehend`, wenn das nicht an der Datei lag und ein neuer Versuch lohnt); "seitenbild" (seite, dpi) -> PNG-Bytes oder KindFehler.
+    daten: Bytes oder eine Funktion, die sie liefert; sie wird erst gerufen, wenn der Platz frei ist (wer wartet, hält keine Datei im Speicher).
+    sha: SHA-256 der Datei, wenn bekannt; was schon gescheitert ist, braucht dann gar keinen Platz.
+    Wirft plaetze.Abgebrochen, wenn der Aufrufer weg ist."""
     if auftrag not in AUFTRAEGE:
         raise ValueError("auftrag")
-    _landlock_melden()
+    sperren.melden()
     try:
-        with GLEICHZEITIG:
-            aus = _starte(auftrag, daten() if callable(daten) else daten, kw)
+        aus = _gemerkt(auftrag, sha, kw) if sha else None
+        aus = _mit_platz(auftrag, daten, kw) if aus is None else aus
+        return _antwort(aus) if auftrag == "lesen" else aus
     except KindFehler as e:
         if auftrag == "lesen":
+            if e.grund == "ungeprueft":
+                log.warning("lesen abgewiesen grund=ungeprueft ende=%s", e.ende)
+                return {"zustand": "abgewiesen", "grund": "nicht prüfbar", **({} if an_der_datei(e) else {"voruebergehend": True})}
             return {"zustand": "fehler", "grund": e.grund}
         raise
-    return json.loads(aus) if auftrag == "lesen" else aus
+
+
+def _antwort(aus) -> dict:
+    try:
+        return antwort.pruefen(aus)
+    except ValueError:
+        log.warning("lesen antwort in unerwarteter form bytes=%d", len(aus))       # nie den Inhalt
+        raise KindFehler("antwort" if aus.startswith(GEPRUEFT) else "ungeprueft", ursache="antwort") from None
+
+
+def _schluessel(auftrag, sha, kw):
+    return auftrag, sha, json.dumps(kw, sort_keys=True)
+
+
+def _gemerkt(auftrag, sha, kw):
+    with _merken:
+        k = _schluessel(auftrag, sha, kw)
+        if k in _GEMERKT:
+            raise KindFehler(*_GEMERKT[k])
+        return _BILDER.get(k)
+
+
+def _mit_platz(auftrag, daten, kw):
+    for einheiten, speicher, hoechstens in STUFEN:
+        letzte = hoechstens is None
+        with plaetze.platz(einheiten):
+            inhalt = [daten() if callable(daten) else daten]
+            if not letzte and len(inhalt[0]) > hoechstens:
+                del inhalt                            # beim Warten auf den großen Platz liegt sie nicht im Speicher
+                continue
+            sha = hashlib.sha256(inhalt[0]).hexdigest()
+            if (aus := _gemerkt(auftrag, sha, kw)) is not None:
+                return aus
+            start = time.monotonic()
+            try:
+                aus = _starte(auftrag, inhalt.pop(), kw, grenzen={"speicher": speicher, "cpu": CPU[auftrag]})
+            except KindFehler as e:
+                if not letzte and (e.ende == _SPEICHER or e.ende in _ABSTURZ):
+                    continue                          # mit wenig Speicher ging es nicht: einmal mit mehr
+                if an_der_datei(e):
+                    with _merken:
+                        _GEMERKT[_schluessel(auftrag, sha, kw)] = (e.grund, e.ende, e.ursache)
+                        while len(_GEMERKT) > GEMERKT_HOECHSTENS:
+                            _GEMERKT.popitem(last=False)
+                raise
+            if auftrag == "seitenbild" and time.monotonic() - start >= BILD_TEUER_S:
+                with _merken:
+                    _BILDER[_schluessel(auftrag, sha, kw)] = aus
+                    while sum(map(len, _BILDER.values())) > BILDER_BYTES:
+                        _BILDER.popitem(last=False)
+            return aus
+
+
+# Als Erstes im Kind: Reicht der Speicher des Containers nicht, wählt der Kernel dieses Kind (den eigenen Wert darf jeder Prozess erhöhen)
+_ZUERST = "o = open('/proc/self/oom_score_adj', 'w'); o.write('1000'); o.close(); " if sys.platform.startswith("linux") else ""
+
+
+def filtern(dateien) -> dict:
+    """Viele Dateien aus derselben Quelle (ein ZIP) nur auf das prüfen, was auch „lesen“ vor allem anderen prüft. dateien: [(SHA-256, holen)].
+    Zurück {SHA-256: None (darf gespeichert werden) oder der Grund der Abweisung}. Was fehlt, ist nicht geprüft und gehört einzeln durch im_kind:
+    zu große Dateien und alles, worauf ein Kind nicht mehr geantwortet hat, weil es vorher endete. Ein Kind bekommt nur diese Dateien, nie die
+    eines anderen Uploads. Wirft plaetze.Abgebrochen, wenn der Aufrufer weg ist."""
+    sperren.melden()
+    with _merken:                                     # was schon einmal ein Kind umgeworfen hat, risse die anderen mit
+        offen = [(sha, holen) for sha, holen in dict(dateien).items() if _schluessel("lesen", sha, {}) not in _GEMERKT]
+    aus = {}
+    while offen:
+        with plaetze.platz(plaetze.GROSS):
+            offen = _stapel(offen, aus)
+    return aus
+
+
+def _stapel(offen, aus) -> list:
+    """Ein Kind für die nächsten Dateien; schreibt die Urteile nach aus und gibt, was für das nächste bleibt."""
+    p = _prozess("filtern", {}, {"speicher": STUFEN[-1][1], "cpu": CPU["filtern"]})
+    ende, zeilen, erwartet, summe, n = time.monotonic() + WANDUHR, queue.SimpleQueue(), [], 0, 0
+
+    def lies():
+        while zeile := p.stdout.readline(500):
+            zeilen.put(zeile)
+        zeilen.put(b"")
+    threading.Thread(target=lies, daemon=True).start()
+    try:
+        for sha, holen in offen:
+            if plaetze.abgebrochen():
+                raise plaetze.Abgebrochen
+            inhalt = holen()
+            if len(inhalt) <= SAMMEL_DATEI_BYTES:
+                if len(erwartet) >= SAMMEL_DATEIEN or summe + len(inhalt) > SAMMEL_BYTES:
+                    break
+                erwartet.append(sha)
+                summe += len(inhalt)
+                with contextlib.suppress(OSError):     # das Kind ist schon weg: dann fehlt gleich die Antwort
+                    p.stdin.write(len(inhalt).to_bytes(4, "big") + inhalt)
+            n += 1
+        with contextlib.suppress(OSError):
+            p.stdin.close()
+        for sha in erwartet:
+            aus[sha] = _urteil(_warte(zeilen, min(ende, time.monotonic() + SAMMEL_DATEI_S)), sha)
+    except ValueError:
+        log.warning("filtern abgebrochen dateien=%d geprueft=%d", len(erwartet), sum(s in aus for s in erwartet))
+    finally:
+        p.kill()
+        p.wait()
+    return offen[n:]
+
+
+def _warte(zeilen, bis) -> bytes:
+    while True:
+        try:
+            return zeilen.get(timeout=max(0.01, min(0.2, bis - time.monotonic())))
+        except queue.Empty:
+            if plaetze.abgebrochen():
+                raise plaetze.Abgebrochen from None
+            if time.monotonic() >= bis:
+                return b""
+
+
+def _urteil(zeile, sha):
+    """Der Grund aus einer Antwortzeile oder None; ValueError, wenn sie nicht ganz da ist, eine andere Form hat oder eine andere Datei meint."""
+    r = json.loads(zeile) if zeile.endswith(b"\n") else None
+    if not isinstance(r, dict) or set(r) != {"sha256", "grund"} or r["sha256"] != sha:
+        raise ValueError
+    if r["grund"] is not None and (not isinstance(r["grund"], str) or r["grund"] not in textgewinnung.GRUENDE):
+        raise ValueError
+    return r["grund"]
 
 
 def _starte(auftrag, daten, kw, modul=__name__, grenzen=None, wanduhr=None):
-    code = f"import sys; sys.path.insert(0, {str(WURZEL)!r}); import {modul} as m; m._kind()"
-    cfg = json.dumps({"kw": kw, "grenzen": grenzen or GRENZEN})
-    p = subprocess.Popen([sys.executable, "-I", "-c", code, auftrag, cfg], stdin=subprocess.PIPE,
-                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                         env={k: os.environ[k] for k in UMGEBUNG if k in os.environ})
+    p = _prozess(auftrag, kw, grenzen, modul)
     grenze = MAX_AUSGABE.get(auftrag, MAX_AUSGABE["lesen"])
     teile, zu_gross = [], []
 
@@ -76,6 +232,11 @@ def _starte(auftrag, daten, kw, modul=__name__, grenzen=None, wanduhr=None):
                 break
             teile.append(block)
 
+    def gescheitert(grund, code=None):
+        leser.join(5)                 # was das Kind vor seinem Ende noch geschrieben hat
+        ungeprueft = auftrag == "lesen" and not b"".join(teile).startswith(GEPRUEFT)
+        return KindFehler("ungeprueft" if ungeprueft else grund, code, grund)
+
     ende = time.monotonic() + (WANDUHR if wanduhr is None else wanduhr)
     leser = threading.Thread(target=lies, daemon=True)
     leser.start()
@@ -84,8 +245,14 @@ def _starte(auftrag, daten, kw, modul=__name__, grenzen=None, wanduhr=None):
         p.stdin.close()
     except OSError:
         pass
+    del daten                     # das Kind hat sie jetzt; zweimal im Speicher wäre sie sonst, solange es liest
     # erst den Leser abwarten: nur er weiß, ob die Ausgabe zu groß war, auch wenn er unter Last spät drankommt
-    leser.join(max(0, ende - time.monotonic()))
+    while leser.is_alive() and time.monotonic() < ende and not plaetze.abgebrochen():
+        leser.join(min(0.2, max(0, ende - time.monotonic())))
+    if leser.is_alive() and plaetze.abgebrochen():
+        p.kill()
+        p.wait()
+        raise plaetze.Abgebrochen
     try:
         if leser.is_alive():
             raise subprocess.TimeoutExpired("kind", 0)
@@ -93,13 +260,22 @@ def _starte(auftrag, daten, kw, modul=__name__, grenzen=None, wanduhr=None):
     except subprocess.TimeoutExpired:
         p.kill()
         p.wait()
-        raise KindFehler("zeitlimit") from None
+        raise gescheitert("zeitlimit") from None
     if zu_gross:
-        raise KindFehler("ausgabe_zu_gross")
+        raise gescheitert("ausgabe_zu_gross")
     if p.returncode != 0:
-        zeit = {getattr(signal, n) for n in ("SIGXCPU", "SIGKILL") if hasattr(signal, n)}
-        raise KindFehler("zeitlimit" if -p.returncode in zeit else {_SPEICHER: "speicher", _SEITE: "seite"}.get(p.returncode, "abbruch"), p.returncode)
+        kernel = -signal.SIGKILL if hasattr(signal, "SIGKILL") else None         # Speicher des Containers war knapp
+        gruende = {_SPEICHER: "speicher", kernel: "speicher", _CPU_ENDE: "zeitlimit", _SEITE: "seite"}
+        raise gescheitert(gruende.get(p.returncode, "abbruch"), p.returncode)
     return b"".join(teile)
+
+
+def _prozess(auftrag, kw, grenzen=None, modul=__name__):
+    code = f"import sys; sys.path.insert(0, {str(WURZEL)!r}); {_ZUERST}import {modul} as m; m._kind()"
+    cfg = json.dumps({"kw": kw, "grenzen": grenzen or GRENZEN})
+    return subprocess.Popen([sys.executable, "-I", "-c", code, auftrag, cfg], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            env={k: os.environ[k] for k in UMGEBUNG if k in os.environ}, start_new_session=True)
 
 
 # --- im Kind ---
@@ -201,9 +377,9 @@ def _ein_beleg(t):
         return typ, e
 
 
-def _lesen(daten):
+def _lesen(daten, geprueft=None):
     try:
-        t = textgewinnung.text(daten)
+        t = textgewinnung.text(daten, geprueft)
     except textgewinnung.Abgewiesen as e:
         return {"zustand": "abgewiesen", "grund": e.grund}
     aus = {"zustand": "gelesen", "technik": t.technik, "textweg": t.textweg, "seiten": t.seiten,
@@ -221,40 +397,28 @@ def _lesen(daten):
     return {**aus, "belegart": typ, "extrakt": e}
 
 
-AUFTRAEGE = {"lesen": lambda daten: json.dumps(_lesen(daten), ensure_ascii=False).encode(),
+def _geprueft():
+    sys.stdout.buffer.write(GEPRUEFT)
+    sys.stdout.buffer.flush()
+
+
+def _filtern(daten):
+    """daten: je Datei vier Bytes Länge und der Inhalt. Eine Zeile je Datei, sofort geschrieben: Endet das Kind, gilt das Übrige als ungeprüft."""
+    ab = 0
+    while ab < len(daten):
+        n = int.from_bytes(daten[ab:ab + 4], "big")
+        inhalt, ab = daten[ab + 4:ab + 4 + n], ab + 4 + n
+        _antworte(inhalt, textgewinnung.nur_filtern(inhalt))
+    return b""
+
+
+def _antworte(inhalt, grund):
+    sys.stdout.buffer.write(json.dumps({"sha256": hashlib.sha256(inhalt).hexdigest(), "grund": grund}).encode() + b"\n")
+    sys.stdout.buffer.flush()
+
+
+AUFTRAEGE = {"filtern": _filtern, "lesen": lambda daten: json.dumps(_lesen(daten, _geprueft), ensure_ascii=False).encode(),
              "seitenbild": lambda daten, seite, dpi=110: textgewinnung.seitenbild(daten, seite, dpi)}
-
-
-LANDLOCK_ABI, LANDLOCK_ANLEGEN, LANDLOCK_EINSCHRAENKEN, KEINE_NEUEN_RECHTE = 1, 444, 446, 38
-
-
-def _landlock(pruefen=False):
-    """Linux: Landlock mit leerer Erlaubnis, danach kein Zugriff auf irgendeine Datei (auch nicht Löschen, Leeren,
-    Umbenennen). True, wenn eingeschränkt (bzw. bei pruefen: wenn verfügbar)."""
-    if not sys.platform.startswith("linux"):
-        return False
-    try:
-        libc = ctypes.CDLL(None, use_errno=True)
-        libc.syscall.restype = ctypes.c_long
-        abi = libc.syscall(LANDLOCK_ANLEGEN, None, 0, LANDLOCK_ABI)
-        if abi < 1 or pruefen:
-            return abi >= 1
-        bits = 13 + (abi >= 2) + (abi >= 3) + (abi >= 5)        # alle Dateirechte der vorhandenen ABI
-        attr = ctypes.c_uint64((1 << bits) - 1)
-        fd = libc.syscall(LANDLOCK_ANLEGEN, ctypes.byref(attr), ctypes.c_size_t(8), 0)
-        if fd < 0 or libc.prctl(KEINE_NEUEN_RECHTE, 1, 0, 0, 0) != 0 or libc.syscall(LANDLOCK_EINSCHRAENKEN, fd, 0) != 0:
-            return False
-        os.close(fd)
-        return True
-    except (OSError, AttributeError):
-        return False
-
-
-def _landlock_melden():
-    if "geprueft" not in _LANDLOCK:
-        _LANDLOCK["geprueft"] = True
-        if sys.platform.startswith("linux") and not _landlock(pruefen=True):
-            log.warning("landlock nicht verfuegbar, Kindprozess nur mit Ressourcengrenzen")
 
 
 def _grenzen(g):
@@ -262,11 +426,12 @@ def _grenzen(g):
         import resource
     except ImportError:          # Windows: keine Grenzen
         return
-    _landlock()                  # vor RLIMIT_NOFILE=0: das Anlegen braucht einen Dateideskriptor
+    sperren.dateien()            # vor RLIMIT_NOFILE=0: das Anlegen braucht einen Dateideskriptor
     resource.setrlimit(resource.RLIMIT_AS, (g["speicher"], g["speicher"]))
     resource.setrlimit(resource.RLIMIT_CPU, (g["cpu"], g["cpu"] + 1))
     resource.setrlimit(resource.RLIMIT_NOFILE, (0, 0))
     resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))
+    sperren.aufrufe()            # zuletzt: danach lassen sich auch Grenzen nicht mehr setzen
 
 
 def _kind(auftraege=AUFTRAEGE):
@@ -281,6 +446,6 @@ def _kind(auftraege=AUFTRAEGE):
         os._exit(_SPEICHER)
     except textgewinnung.KeineSeite:
         os._exit(_SEITE)
-    except BaseException:
-        os._exit(_ABBRUCH)
+    except BaseException as e:
+        os._exit(_SPEICHER if textgewinnung.speicher_fehlt(e) else _ABBRUCH)
     os._exit(0)

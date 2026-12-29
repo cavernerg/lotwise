@@ -9,16 +9,16 @@ from lotwise.einlesen.antworten import WIEDER_OEFFENBAR
 from lotwise.kern import buchen
 from lotwise.ki import dauerhaft, formen as fo
 from lotwise.ki.dauerhaft import OHNE_RUECKNAHME
-from lotwise.ki.filter import G, K, N, T, Je
+from lotwise.ki.filter import D, G, K, N, T, Je
 
 HOECHSTENS = 20
 UNGEPRUEFT = "Danach laufen noch wartende Belege im Hintergrund. Was sie ändern, ist hier nicht geprüft und lässt sich vielleicht nicht zurücknehmen."
 ZU_VIELE = ("Es warten zu viele Belege: Was dieser Schritt bei ihnen auslöst, ließ sich in der kurzen Zeit nicht prüfen. "
             "Es hilft, in Lotwise die offenen Fragen dazu zu klären oder die fehlenden Belege dort hochzuladen.")
 KEIN_RUECKWEG, TEILS_OHNE = "Dafür gibt es keinen Rückweg.", "Ein Teil davon hat keinen Rückweg"
-FORM = {"probe": K, "umfang": Je(K), "buchungen": [{**fo.BUCHUNG, "neu": K}], "kontobuchungen": [{**fo.KONTOBUCHUNG, "neu": K}], "fragen_neu": [{"id": K, "art": K, "text": T}], "fragen_wartend": K,
+FORM = {"probe": K, "umfang": Je(K), "buchungen": [{**fo.BUCHUNG, "neu": K}], "kontobuchungen": [{**fo.KONTOBUCHUNG, "neu": K}], "fragen_neu": [{"id": K, "art": K, "text": D}], "fragen_wartend": K,
         "fragen_erledigt": [K], "bestand": [{"isin": K, "name": N, "vorher": G, "nachher": G}], "abweichungen_bank": {"vorher": K, "nachher": K},
-        "belege_wartend": K, "hinweis": T, "endgueltig": K,
+        "belege_wartend": K, "hinweis": T, "zitate": [D], "endgueltig": K,
         "zuruecknehmen": [{"werkzeug": K, "hinweis": T, "eingaben": {**{k: K for k in ("buchung_id", "korrektur_id", "stapel_id", "papier", "datum",
                                                                                        "kurs", "waehrung", "kontobuchung_id", "wieder_in_kraft", "mit", "durchgesehen")},
                                                                     "frage_ids": [K], "papiere": [K]}}]}

@@ -220,12 +220,12 @@ Regeln je Buchungsart für die allgemeine Maske, aus `kern.regeln.regeln_json()`
 ## 3. Depot
 
 ### `GET /api/depot`
-Anfrage: `If-None-Match: "4711"` → 304 ohne Inhalt, wenn unverändert. Antwort gzip, `ETag: "<datenstand>"`, `Cache-Control: no-cache`.
+Anfrage: `If-None-Match: "4711"` → 304 ohne Inhalt, wenn unverändert. Antwort gzip, `ETag: "<datenstand>"`, `Cache-Control: no-store`.
 ```json
 {"version": "0.2.0", "datenstand": 4711, "stand": "2026-12-15", "folge": "fifo",
  "tage": ["2016-01-04", "..."],
  "papiere": {"ZZ00WELT0001": {"isin": "ZZ00WELT0001", "wkn": null, "bankname": null, "name": "Weltaktien ETF (Beispiel)", "land": "Welt",
-             "art": "ETF", "anlageklasse": "Aktienfonds", "branche": null, "waehrung": "EUR", "kursquelle": "yahoo", "hat_marktkurs": true,
+             "region": "Welt", "art": "ETF", "anlageklasse": "Aktienfonds", "branche": null, "waehrung": "EUR", "kursquelle": "yahoo", "hat_marktkurs": true,
              "basiswert": null, "einheit": "stueck", "offene_fragen": 0}},
  "kurse": {"ZZ00WELT0001": [40.1, 40.3, null, "..."]},
  "kursstand": {"ZZ00WELT0001": {"datum": "2026-12-15", "quelle": "yahoo", "veraltet": false}},
@@ -257,6 +257,7 @@ Anfrage: `If-None-Match: "4711"` → 304 ohne Inhalt, wenn unverändert. Antwort
   je Papier gegen heute, gleich wie frisch die anderen sind: `yahoo` und `hand` nach mehr als 5 Kalendertagen, `bank` und `beleg` nach
   mehr als 35 (sie kommen höchstens monatlich). Im Musterdepot gilt sein letzter Kurstag als heute. `kurse.veraltet` in
   `GET /api/status` zählt die Papiere im Bestand, für die das gilt; `kurse.bis` ist der jüngste Kurs irgendeines Papiers.
+- `papiere[isin].region`: aus `land` abgeleitet, nicht gespeichert (`kurse/stammdaten.py`): Europa, Nordamerika, Lateinamerika, Asien, Afrika oder Ozeanien, bei einer Region im Feld Land diese selbst (auch Welt, Schwellenländer); `null` („Ohne Angabe“) ohne Land, bei freiem Text und bei Ländern ohne Region.
 - `folge`: eingestellte Verbrauchsfolge. Bei `lifo`/`anteilig` zeigt die Oberfläche dauerhaft „Verkäufe nach … zugeordnet, Bank und Steuer rechnen nach FIFO“.
 - `kontofluss`: je Depot, das Käufe oder ein Bankkonto hat, was seine Bankkonten (Nummer und Währung) an Zahlungen zeigen; Beträge in
   EUR, Fremdwährung mit dem EZB-Kurs des Buchungstags. Bankkonten ohne Depot zählen nie. `{}`, wenn das Rechnen scheitert.
@@ -287,6 +288,34 @@ Ein Index ist eine eigene Zeile der Papiere mit `ist_index` und der Kennung `IDX
 
 ### `PUT /api/indizes/standard`
 Genau eines von `{"schluessel": "dax"}`, `{"isin": "…"}`, `{"wkn": "…"}` (sonst 400). Antwort wie `GET /api/indizes` plus `datenstand`. Unbekannter Schlüssel: 422 an `schluessel`. Eine Kennung eines eingerichteten Index wählt ihn; eine neue sucht der Server über die Kursquelle (Suche wie beim Papiervorschlag, je Treffer ein Monat Kurse, Euro vor anderen Währungen), ohne dabei die Schreibsperre zu halten, und legt sie dann als eigenen Index an und wählt sie. Keine Kurse: 422 `{"felder": {"kennung": "Zu dieser Kennung gibt es keine Kurse."}}`; Kursquelle nicht erreichbar: 409 `konflikt` mit `grund: "kursquelle"`; in beiden Fällen wird nichts angelegt.
+
+## 3b. Rückgang vom Höchststand
+
+### `GET /api/rueckgang?depot=&von=&bis=`
+Lesend, nur das Depot des angemeldeten Kontos. Die Rechnung ist die der Benachrichtigung `depot_rueckgang` (`ausgabe/rueckgang.py`): Wertentwicklung ohne Käufe und Verkäufe, mit Ex-Tagen, stillen Tagen und Käufen ohne Kaufpreis; Rückgang am Tag = 1 − Stand ÷ höchster Stand bis zu diesem Tag. Der Höchststand zählt immer seit dem ersten Kauf; `von` und `bis` schneiden nur zu.
+
+| Parameter | Werte | Bedeutung |
+|---|---|---|
+| `depot` | Kennung, mehrfach erlaubt | freiwillig, sonst alle |
+| `von`, `bis` | `JJJJ-MM-TT` | freiwillig; `bis` nach dem Stand gilt als Stand; `von` am 29. Februar eines gewöhnlichen Jahres gilt als 1. März |
+
+```json
+{"datenstand": 4711, "stand": "2026-12-15",
+ "tage": ["2024-12-31", "2025-01-01", "2025-01-02"], "werte": [0, 0.00312, 0.00105],
+ "jetzt": {"tag": "2026-12-15", "prozent": 3.2, "hoch_tag": "2026-11-12"},
+ "tiefster": {"tag": "2025-03-18", "prozent": 21.4, "hoch_tag": "2025-02-19", "aufgeholt_am": "2025-11-07"},
+ "frage_offen": false}
+```
+
+- `tage`, `werte`: gleich lang, aufsteigend; der erste Tag ist der letzte Handelstag vor `von` (ohne `von`: der Tag des ersten Kaufs). `werte` ist der Rückgang als Anteil von 0 (Höchststand) bis 1, positiv, höchstens fünf Stellen, oder `null` an einem Tag, an dem nichts im Bestand war; der Tag des letzten Verkaufs hat noch einen Wert.
+- `prozent`: positiv, in Prozent, auf sechs Stellen wie der Wert der Benachrichtigung, aus der ungerundeten Reihe.
+- `jetzt`: der letzte Tag des Zeitraums; `prozent` 0 heißt auf dem Höchststand. `null`, wenn dann nichts im Bestand ist.
+- `tiefster`: der tiefste Tag von `von` bis `bis` (bei Gleichstand der erste), nur Tage mit Bestand; `null`, wenn es darin keinen Rückgang gab. `aufgeholt_am`: der erste Tag danach, an dem der Höchststand davor wieder erreicht ist (auf sechs Stellen wie `prozent`), auch wenn er nach `bis` liegt; sonst `null`.
+- `frage_offen`: Zu einem gehaltenen Papier ist eine Frage zu einer Kapitalmaßnahme offen; die Benachrichtigung ruht dann, die Zahlen können sich noch ändern.
+- Hat kein gehaltenes Papier einen Kurs (ist nichts im Bestand: keines der früheren), sind `tage` und `werte` leer, `jetzt` und `tiefster` `null`; ebenso ohne Kauf oder mit einem Zeitraum vor dem ersten Kauf.
+- Fehler 422 mit `felder`: falsches Datum am Feld, leerer Zeitraum (`von` nach `bis` oder nach heute) an `von`, unbekanntes Depot an `depot`.
+- Ohne `ETag`, `Cache-Control: no-store`. Die Antwort enthält keine Beträge.
+- Gerechnet wird je Konto eine Depotwahl nach der anderen, die letzten zwölf bleiben im Speicher. Höchstens vier Anfragen je Konto (zwölf über alle Konten) rechnen oder warten zugleich: darüber sofort 429 `bremse` mit `grund` `rueckgang` und `Retry-After`; die Oberfläche fragt dann von selbst noch einmal, solange die Kachel zu sehen ist.
 
 ## 4. Buchungen und Korrekturen
 
@@ -340,8 +369,10 @@ Anfrage `{"grund": "Tippfehler"}` (optional). Antwort 200: `{"korrekturen": [81]
 
 ### `GET /api/dokumente`
 Filter `?zustand=&jahr=&seit=&seite=` (50 je Seite). `q` sucht über alle Belege, nicht nur über eine Seite: Jedes Wort (höchstens 10, ohne Groß und
-Klein, `ü` wie `ue`) muss im Dateinamen oder im Namen des Papiers der ersten Buchung stehen (auch Gegenpapier und nach
-einem Umtausch das neue Papier), oder die Belegart passt dazu. Die Namen der Belegarten kennt nur die
+Klein, `ü` wie `ue`) muss passen: Es steht im Dateinamen oder in Name, ISIN oder WKN (auch früheren) eines Papiers des Belegs (aller
+seiner Buchungen, auch Gegenpapier und nach einem Umtausch das neue Papier; ohne Buchung zählt, was gelesen wurde), ab vier Zeichen
+in Beleg-, Teilbeleg- oder Ordernummer, es ist ein Betrag des Belegs (Schreibweisen wie bei `GET /api/bewegungen`, ein Vorzeichen
+zählt hier nicht), oder die Belegart passt dazu. Zeilen eines Kontoauszugs ohne Buchung durchsucht `q` hier nicht. Die Namen der Belegarten kennt nur die
 Oberfläche; sie schickt darum je Wort ein `art` mit den passenden (`?q=kupon+januar&art=kupon,ertrag&art=`). `anzahl` zählt die Treffer. Antwort:
 ```json
 {"dokumente": [{"id": 901, "dateiname": "Abrechnung_Muster.pdf", "belegart": "wertpapierabrechnung", "belegdatum": "2026-12-14",
@@ -372,7 +403,7 @@ multipart, Feld `dateien` (1 bis 100 Dateien), `?trocken=1` bucht nichts. Je Dat
 `schon_vorhanden` und `weitere_fassung` nennen zusätzlich `ausser_kraft` (Buchungen), wenn Buchungen des vorhandenen Belegs außer Kraft sind. Sind es
 alle, wird eine andere Datei desselben Belegs keine Fassung, sondern eine Frage `doppelt_verdacht`/`fassung` mit `daten.ausser_kraft`; `weiterer` bucht ihn.
 Zählt die alte Buchung inzwischen wieder, erledigt sich die Frage von selbst; `weiterer` ergibt dann 409 (`schon_beantwortet` oder `wieder_in_kraft`).
-`abgewiesen`-Gründe: `kein PDF`, `zu groß`, `zu viele Seiten`, `aktive Inhalte`, `verschlüsselt`. Abgewiesene Dateien werden nicht gespeichert und haben keine `dokument_id`. Der Überverkauf wird am Ende des ganzen Uploads geprüft; ein Beleg, der dazu führt, landet in der Prüfliste.
+`abgewiesen`-Gründe: `kein PDF`, `zu groß`, `zu viele Seiten`, `aktive Inhalte`, `verschlüsselt`, `nicht lesbar`, `nicht prüfbar` (das Lesen endete, bevor feststand, dass nichts Aktives darin ist, oder ein Teil der Datei ließ sich nicht entpacken). Abgewiesene Dateien werden nicht gespeichert und haben keine `dokument_id`. Der Überverkauf wird am Ende des ganzen Uploads geprüft; ein Beleg, der dazu führt, landet in der Prüfliste.
 
 ### `GET /api/dokumente/{id}`
 ```json
@@ -392,7 +423,7 @@ Das Rechteck steht in PDF-Punkten (Ursprung oben links), Seiten zählen ab 1.
 Original-PDF. `Content-Type: application/pdf`, `Content-Disposition: inline`, `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff`. Der Server sendet in Stücken und beantwortet auch Teilanfragen (`Range`). Weitere Fassungen über ihre eigene ID.
 
 ### `GET /api/dokumente/{id}/seite/{n}.png`
-Seite n (ab 1) als PNG, 110 dpi, im Kindprozess erzeugt. 404 bei unbekannter Seite. Lässt sich die Seite nicht zeichnen (Zeitgrenze, Speicher, beschädigte Datei): 500 `seitenbild`, der Grund steht im Log; für ein `<img>` (`Sec-Fetch-Dest: image`) stattdessen 204 ohne Inhalt, dann zeigt die Oberfläche ihren Ersatz. Startet der zeichnende Prozess nicht, versucht es der Server ein zweites Mal. Höchstens vier Bilder zugleich je Konto (in Arbeit und wartend) und zwölf auf dem ganzen Server: darüber sofort 429 `seitenbilder` mit `Retry-After`; die Oberfläche fragt höchstens zwei zugleich an. Die Markierung zeichnet die Oberfläche selbst aus dem Rechteck.
+Seite n (ab 1) als PNG, 110 dpi (Seiten über rund DIN-A3 etwas gröber), im Kindprozess erzeugt. 404 bei unbekannter Seite. Lässt sich die Seite nicht zeichnen (Zeitgrenze, Speicher, beschädigte Datei): 500 `seitenbild`, der Grund steht im Log; für ein `<img>` (`Sec-Fetch-Dest: image`) stattdessen 204 ohne Inhalt, dann zeigt die Oberfläche ihren Ersatz. Startet der zeichnende Prozess nicht, versucht es der Server ein zweites Mal; ist die Seite an Rechenzeit oder Speicher gescheitert, kommt der Fehler bis zum nächsten Neustart sofort. Trennt der Aufrufer die Verbindung, endet das Zeichnen. Höchstens vier Bilder zugleich je Konto (in Arbeit und wartend) und zwölf auf dem ganzen Server: darüber sofort 429 `seitenbilder` mit `Retry-After`; die Oberfläche fragt höchstens zwei zugleich an. Die Markierung zeichnet die Oberfläche selbst aus dem Rechteck.
 
 ### `DELETE /api/dokumente/{id}`
 Endgültig löschen, nur ohne Buchungsbezug: Dokument, Fassungen, Extrakte, Schlüssel, Datei. Anfrage `{"grund": "versehentlich hochgeladen"}`. Antwort 200 `{"geloescht": [906], "datenstand": 4719}`. Mit Bezug: 409 `dokument_gebucht`.
@@ -401,7 +432,7 @@ Endgültig löschen, nur ohne Buchungsbezug: Dokument, Fassungen, Extrakte, Schl
 
 ### `GET /api/pruefliste`
 Filter `?status=offen|erledigt|verworfen|alle&art=` (Standard offen). Offen zuerst, dann nach Art und Alter.
-Wie `GET /api/depot` mit `ETag` und `Cache-Control: no-cache`: `If-None-Match` mit dem ETag der letzten Antwort ergibt 304 ohne Inhalt, solange nichts geschrieben wurde (je Filter ein eigener ETag; ebenso `GET /api/pruefliste/sicher`).
+Wie `GET /api/depot` mit `ETag` und `Cache-Control: no-store`: `If-None-Match` mit dem ETag der letzten Antwort ergibt 304 ohne Inhalt, solange nichts geschrieben wurde (je Filter ein eigener ETag; ebenso `GET /api/pruefliste/sicher`).
 `{"pruefpunkte": [Prüfpunkt 1.5, ...], "anzahl": 3, "je_art": {"doppelt_verdacht": 1, "einstand_offen": 1, "kurs_unplausibel": 1}, "naechster_schritt": {"bereich": "faelle", "anzahl": 3, "sammelfenster": false, "frage_id": 55}}`
 
 Offene Fragen tragen zusätzlich `bereich` (`zuordnung` · `papiere` · `splits` · `sicher` · `faelle` · `dateien` · `wartend`, in dieser Reihenfolge zu erledigen) und `rang` (Sortierung über alle Gruppen, kleiner zuerst). `naechster_schritt` nennt die oberste Gruppe, die Zahl ihrer Fragen, ob es dafür ein Sammelfenster gibt, und ihre erste Frage; `null`, wenn nichts zu tun ist oder alles von selbst im Hintergrund wartet. Regel: `lotwise/einlesen/gruppen.py`.
@@ -487,7 +518,7 @@ Ein Prüfpunkt „Storno“ erledigt sich nur durch Buchen des Stornos. Antworte
 ```
 
 ### `GET /api/papiere`
-`?q=` sucht in ISIN, WKN, Name und Kennungen. Antwort `{"papiere": [{...Papier, "bestand": 25.0, "kursstand": {"datum": "2026-12-11", "quelle": "yahoo"}, "ungeprueft": false}], "anzahl": 12}`. `bestand` in heutiger Stückelung. `ungeprueft`: von Lotwise selbst angelegt, Stammdaten noch nicht durchgesehen (ebenso in `GET /api/depot`, dort nur, wenn es zutrifft). Papiere, die in einem anderen aufgegangen sind, fehlen.
+`?q=` sucht in ISIN, WKN, Name und Kennungen, ohne Groß und Klein, `ü` wie `ue`. Antwort `{"papiere": [{...Papier, "bestand": 25.0, "kursstand": {"datum": "2026-12-11", "quelle": "yahoo"}, "ungeprueft": false}], "anzahl": 12}`. `bestand` in heutiger Stückelung. `ungeprueft`: von Lotwise selbst angelegt, Stammdaten noch nicht durchgesehen (ebenso in `GET /api/depot`, dort nur, wenn es zutrifft). Papiere, die in einem anderen aufgegangen sind, fehlen.
 
 ### `GET /api/papiere/{isin}`
 Auch frühere ISIN oder Anrecht; die Antwort nennt das heutige Papier.
@@ -504,7 +535,7 @@ Unbekannte ISIN oder WKN: 404 mit `{"fehler": {"code": "nicht_gefunden", ...}, "
 `{"mit": "ZZ00ALPG0003", "grund": "…"}` → `{"isin": "ZZ00ALPG0003", "buchungen": 3, "datenstand": 4723}`: `isin` ist dasselbe Papier wie `mit`. Alle Buchungen, Bestandszeilen und Kennungen gehen zu `mit`, auch künftige Belege mit der alten ISIN; das leere Papier bleibt und steht in keiner Liste. Seine Splitfragen gehen mit und beim Trennen zurück; fragen beide nach demselben Split, bleibt solange nur eine offen. 409 `verbunden`, wenn eine Buchung beide verbindet (Umtausch), 409 `split_doppelt`, wenn bei beiden derselbe Split gebucht ist, 409 bei neuem Überverkauf, 409 `zusammengefuehrt`, wenn `isin` schon in einem anderen aufgegangen ist. `trennen` (ISIN des aufgegangenen Papiers) hängt genau das zurück, was beim Zusammenführen umzog, auch hingenommene Abweichungen von der Bank. Was seither aus Belegen dazukam, geht nach der ISIN des Belegs, ohne ISIN nach der WKN, zum einen oder anderen; wem der Nutzer selbst ein Papier gegeben hat, der behält es. Zeilen eines seither neu gelesenen Depotauszugs gehen nach ihrer Kennung. 409 `weiter_zusammengefuehrt`, solange das andere selbst in einem dritten aufgegangen ist, 409 `kennung_vergeben`, wenn eine Kennung inzwischen zu einem anderen Papier gehört, 409 bei neuem Überverkauf. Solange zwei zusammengeführt sind, bringt keine Korrektur und keine Rücknahme eine Buchung zum aufgegangenen Papier (409 `zusammengefuehrt`); nach dem Trennen lässt sich eine Papierkorrektur von davor nicht mehr zurücknehmen (409 `getrennt`).
 
 ### `POST /api/papiere`
-`{"papier": {"isin": "ZZ00NEUE0012", "name": "…"}}`, nur `isin` Pflicht: 3 bis 20 Zeichen aus `A-Z a-z 0-9 . _ -`, vorn Buchstabe oder Ziffer (sonst 422 `felder.isin`; dieselbe Prüfung wie beim Anlegen aus der Prüfliste). Antwort 201 `{"papier": {...}, "datenstand": 4722}`; vorhandene ISIN: 409.
+`{"papier": {"isin": "ZZ00NEUE0012", "name": "…"}}`, nur `isin` Pflicht: 3 bis 20 Zeichen aus `A-Z a-z 0-9 . _ -`, vorn Buchstabe oder Ziffer (sonst 422 `felder.isin`; dieselbe Prüfung wie beim Anlegen aus der Prüfliste). `symbol` darf hier und bei `PUT` nur Buchstaben ohne Umlaute, Ziffern und `. - = ^ & _` enthalten, darunter mindestens einen Buchstaben oder eine Ziffer (sonst 422 `felder.symbol`); leer ist erlaubt. Antwort 201 `{"papier": {...}, "datenstand": 4722}`; vorhandene ISIN: 409.
 
 ## 8. Kurse
 
@@ -584,10 +615,12 @@ multipart: `datei` (eine Datei), `format` (optional), `optionen` (optional, JSON
 - ZIP der Belege: `{"format": "belege", "sha256", "schon_importiert": null, "dateien": 12, "neu": 3, "schon_vorhanden": 7, "anhaengen": 2, "datenstand"}`; `anhaengen` = bekannte Dokumente, deren Datei fehlt (nach einem Gesamtexport).
 
 ### `POST /api/import`
+Große CSV-Dateien (über 128 KiB) und Gesamtexporte ordnet der Server nacheinander ein, auch über Konten hinweg; die Anfrage wartet solange. Durch einen Import kommen höchstens 30.000 Buchungen je Konto zusammen (ein Gesamtexport darf bis 50.000 haben), sonst 422 (`felder.datei`).
+
 multipart: `datei`, `format`, `optionen`, `auswahl` (JSON-Liste der übernommenen `nr`, Standard: alle `neu`; leer ist 422), `datenstand` aus der Vorschau (Pflicht bei CSV), `papiere` (JSON `{nr: Vorschlag oder Liste von Vorschlägen}`, bestätigte neue Papiere; gilt je ISIN, Felder wie `POST /api/papiere`).
 - CSV: Antwort 201 `{"stapel": Stapel, "buchungen": [140, 141], "kontobuchungen": [7], "datenstand": 4725}` (`buchungen`: alle des Stapels, `kontobuchungen`: seine Einzahlungen und Auszahlungen). Alles oder nichts; Überverkauf erst am Ende geprüft (409 `ueberverkauf`, je Eintrag `{buchung_id, fehlend, nr}`). Anderer `datenstand` als in der Vorschau: 409 `veraltet`. Nicht wählbare Zeile oder unbestätigtes Papier: 422 (`felder.auswahl` bzw. `felder.papiere`). Fehler einer Zeile: 422 mit `zeile`. Wird eine Zeile erst durch die bestätigten Papiere mehrdeutig (z. B. Währung eines neuen Papiers erst beim Übernehmen auf USD gesetzt), enthält die 422 zusätzlich `fragen` in derselben Form wie die Vorschau; die Oberfläche stellt sie und sendet mit den Antworten in `optionen` erneut. Steht die Währung schon durch Vorschlag oder Datei fest und ist nicht EUR, kommt die Frage `waehrung` bereits in der Vorschau. Ist die Datei schon ein Stapel, kommen weitere gewählte Zeilen in denselben Stapel (Rest später nachholen); dieselbe Anfrage zweimal (auch gleichzeitig) ergibt denselben Stapel und ändert nichts.
 - Gesamtexport: nur in eine leere App (409 `nicht_leer`; zurückgenommene, leere Stapel zählen nicht), eine Transaktion; jeder Wert wird nach Spalte geprüft, im Verlauf (`korrektur`, `kontobuchung_verlauf`) auch jedes Feld nach Name und Typ, bei zusammengeführten Papieren ob Folgezeilen und Papiere zusammenpassen, danach Auswertung, Zuordnungen und offene Vorgänge einmal gerechnet (Fehler: 422, alles zurück). Antwort 201 `{"tabellen": {...}, "datenstand": …}`; `datenstand` danach größer als vorher und als im Export.
-- ZIP der Belege: Antwort 201 wie `POST /api/dokumente` (`dateien`, `summen`, `datenstand`) plus `angehaengt` (Anzahl); eine wieder abgelegte Datei steht als `{"datei", "ergebnis": "schon_vorhanden", "dokument_id", "angehaengt": true}`. Aus dem ZIP zählt nur der Dateiname. Gelesen wird ohne Schreibsperre des Kontos, erst das Übernehmen am Ende nimmt sie; die Vorschau braucht sie nicht.
+- ZIP der Belege: Antwort 201 wie `POST /api/dokumente` (`dateien`, `summen`, `datenstand`) plus `angehaengt` (Anzahl) und `nicht_angehaengt` (bekannte Dokumente, deren Datei weiter fehlt, weil sie wie ein Upload geprüft und nicht angenommen wurde; ihre Zeile steht als `abgewiesen` mit `grund`); eine wieder abgelegte Datei steht als `{"datei", "ergebnis": "schon_vorhanden", "dokument_id", "angehaengt": true}`. Aus dem ZIP zählt nur der Dateiname. Gelesen wird ohne Schreibsperre des Kontos, erst das Übernehmen am Ende nimmt sie; die Vorschau braucht sie nicht.
 
 ### Stapel
 `{"id": 3, "format": "lotwise", "sha256": "3f9c…", "erstellt": "2026-12-16T11:00:00Z", "zurueckgenommen": null, "buchungen": 2, "aktiv": 2}`; `format` ist eines der CSV-Formate; `buchungen` und `aktiv` zählen Einzahlungen und Auszahlungen mit.
@@ -606,19 +639,29 @@ Vorlage der Lotwise-CSV mit Erklärzeilen (`#`) und einer erfundenen Beispielzei
 ### `GET /api/status`
 Ohne Finanzdaten.
 ```json
-{"zustand": "ok", "gruende": [], "version": "1.0.0", "quellcode": null, "schema_version": 3, "datenstand": 4724,
+{"zustand": "ok", "gruende": [], "version": "1.0.0", "quellcode": null,
+ "versionspruefung": {"an": true, "fest": false, "neu": "1.1.0", "geprueft": "2026-12-15T22:15:03Z", "schalten": false}, "leseschutz": null, "schema_version": 3, "datenstand": 4724,
  "kurse": {"bis": "2026-12-15", "letzter_lauf": "2026-12-15T23:15:40Z", "ergebnis": "ok", "abgelehnt": false, "veraltet": 0, "gesperrt": 0},
  "devisen_stand": "2026-12-15",
  "pruefliste": {"offen": 3, "wartend": 1, "neu_24h": 1, "je_art": {"doppelt_verdacht": 1}, "von_selbst": {"depot": 1, "papier": 14}},
  "abgleich": {"letzter_stichtag": "2026-09-30", "abweichungen": 0,
               "je_depot": [{"depot_id": "eigen", "stichtag": "2026-09-30", "abweichungen": 0}]},
- "eingangsordner": {"letzter_lauf": "2026-12-16T09:59:00Z", "ergebnis": "ok"},
+ "eingangsordner": {"letzter_lauf": "2026-12-16T09:59:00Z", "ergebnis": "ok", "abgewiesen": 2},
  "laeufe": [{"aufgabe": "kurse_tag", "start": "2026-12-15T23:15:00Z", "ende": "2026-12-15T23:15:40Z", "ergebnis": "ok"}],
  "meldungen": {"gestoert": 0, "wartend": 1, "unklar": 0, "ungelesen": 2,
    "kurse_tag": {"an": true, "grund": null, "bestaetigen": false}},
  "stoerungen": [{"konto": "2", "name": "lena", "eigen": false, "art": "neupruefung"}],
  "kontobewegungen": {"schritt": "erfassen", "fertig": 120, "gesamt": 525, "fehler": 0, "laeuft": true}}
 ```
+`versionspruefung`: Einmal je Kurslauf liest der Zeitplan anonym die Tags des Images bei `ghcr.io` (`betrieb/version.py`). `neu`: neueste
+veröffentlichte Version, wenn sie höher ist als `version`, sonst `null`; immer drei Zahlen. `an`: ob nachgesehen wird; `fest`: mit
+`LOTWISE_VERSIONSPRUEFUNG=aus` abgeschaltet, der Schalter wirkt dann nicht; `geprueft`: letzter gelungener Abruf oder `null`; `schalten`: ob
+dieses Konto Verwalter ist und umschalten darf. Lässt sich der Stand nicht lesen, ist das Ganze `null`.
+`PUT /api/versionspruefung` mit `{"an": false}` (nur Verwalter, sonst 403 `verboten`) schaltet um und antwortet mit
+`{"versionspruefung": {…}}`. Keine Route löst einen Abruf aus.
+`eingangsordner.abgewiesen`: Dateien im Unterordner `abgewiesen` des Eingangs; fehlt, wenn dort keine liegen.
+`leseschutz`: nur für Verwalter und nur, wenn der Kernel des Servers den Leser der PDFs nicht ganz abschotten kann (`lesen/sperren.py`):
+`teilweise` (nur Landlock, kein seccomp) oder `fehlt` (beides fehlt), sonst `null`. Gelesen wird trotzdem; der Grund steht beim Start im Log.
 `pruefliste.wartend`: wie viele der offenen Fragen sich von selbst lösen (`von_selbst` in `GET /api/pruefliste`). Die Oberfläche zählt überall `offen − wartend`.
 `abgleich.je_depot`: je Depot der jüngste Stichtag eines Depotauszugs mit der Zahl seiner Abweichungen, derselbe Vergleich wie `GET /api/abgleich`.
 Ein Depot ohne Depotauszug fehlt in der Liste: es ist nicht verglichen.
@@ -664,6 +707,7 @@ Was die Routen und Hintergrundarbeiten vom Kern benutzen.
 - **Jede Route verlangt eine Anmeldung**, ausgenommen `GET /healthz` und alles unter `/anmeldung/` (Seiten) und `/api/anmeldung/` (API, auch OIDC-Rückruf). Diese Routen stehen in `web/routen_anmeldung.py`.
 - Ohne Anmeldung: `/api/*` und jede Methode außer GET/HEAD → **401 ohne Inhalt**; Seitenaufrufe (GET/HEAD) → **303** mit `Location: /anmeldung/`. Lässt sich die Sitzung gerade nicht lesen (Speicher voll, Datei gesperrt), ist das kein „nicht angemeldet“: **503** mit `fehler` (`code` `intern`, `grund` `anmeldung_unlesbar`, `text` mit Hinweis), bei Seitenaufrufen derselbe Hinweis als Text; keine Umleitung, das Cookie bleibt. Die Oberfläche erkennt 401 an jedem `fetch` und bietet „neu anmelden“ an, Eingaben bleiben im Speicher.
 - Pfade mit `..`, Rückstrich, NUL (auch kodiert) oder, außerhalb von `/api/` und unter `/api/anmeldung/`, einem Doppelpunkt: 400 ohne Inhalt.
+- Lesende Aufrufe unter `/api/` (außer den Anmeldepfaden), die laut `Sec-Fetch-Site` eine andere Seite auslöst (`cross-site`, `same-site`): 403 ohne Inhalt. Lesezeichen, getippte Adressen und Programme ohne diese Kopfzeile gehen.
 - Schreibende Aufrufe, auch auf den Anmeldepfaden: `Origin` gleich `LOTWISE_BASIS_URL`, ohne `Origin` `Sec-Fetch-Site: same-origin`, sonst 403 ohne Inhalt. Mit Inhalt nur `application/json` oder `multipart/form-data` (sonst 415); 1 MiB bzw. 50 MiB (413). Mehr als 50.000 Schlüssel und Werte in einer JSON-Anfrage: 400.
 - Jedes Konto hat seine eigene Datenbank und seine eigenen Belege. Alle Routen der Abschnitte 1 bis 13 antworten nur mit Daten des angemeldeten Kontos; eine ID eines anderen Kontos verhält sich wie eine unbekannte (404, gleicher Text).
 - `GET /api/depot`: `ETag` ist `"<datenstand>-<version>-<Kontokennung und Tag als Hash>"` (statt `"<datenstand>"`), dazu `Vary: Cookie`. So passt ein ETag nie zu einem anderen Konto im selben Browser.
@@ -675,9 +719,9 @@ Antworten dieses Abschnitts tragen kein `datenstand` (sie ändern kein Depot). Z
 
 **Cookies** (alle `HttpOnly`, `SameSite=Lax`, `Path=/`, bei `https` in `LOTWISE_BASIS_URL` zusätzlich `Secure` und Präfix `__Host-`): `__Host-lotwise` bzw. `lotwise` = Sitzung (256 Bit Zufall, im Server nur SHA-256); `…-geraet` = Browser mit früherer erfolgreicher Anmeldung (eigene Bremse, 400 Tage ab der letzten Anmeldung; bleibt bei erneuter Anmeldung desselben Kontos gleich, je Konto die 20 zuletzt benutzten); `…-oidc` = Bindung einer laufenden SSO-Anmeldung (10 Minuten). Die Oberfläche liest keines davon.
 
-**Fehler** zusätzlich zu Abschnitt 0: `anmeldung` 401 (Name/Passwort/Code falsch; bei unbekanntem Namen, gesperrtem Konto und falschem Passwort gleich), `bremse` 429 mit `warten` (Sekunden; Anmeldung: ab 5 Fehlversuchen je Name und Adresse, 20 je Adresse, je Name über alle Adressen 100 und danach 30 je Stunde; bekannte Browser zählen nur für sich), `verboten` 403 (nur Verwalter). `konflikt`-Gründe: `schon_eingerichtet`, `nicht_eingerichtet`, `name_vergeben`, `lokal_aus`, `kein_sso_verwalter`, `letzter_zugang`, `letzter_verwalter`, `selbst`, `sso_vergeben`, `sso_nicht_erreichbar`, `kein_sso`, `hat_zugang`, `frische_anmeldung`, `veraltet`, `belegt`. Passwörter: 12 bis 1024 Zeichen, häufige und Wiederholungen werden mit 422 abgelehnt (`felder.passwort` bzw. `felder.neu`).
+**Fehler** zusätzlich zu Abschnitt 0: `anmeldung` 401 (Name/Passwort/Code falsch; bei unbekanntem Namen, gesperrtem Konto und falschem Passwort gleich), `bremse` 429 mit `warten` (Sekunden; Anmeldung: ab 5 Fehlversuchen je Name und Adresse, 20 je Adresse (dort hat jeder Name danach noch 3 Versuche am Tag, je Adresse einen alle 10 Sekunden), je Name über alle Adressen 100 und danach 30 je Stunde; bekannte Browser zählen nur für sich), `verboten` 403 (nur Verwalter). `konflikt`-Gründe: `schon_eingerichtet`, `nicht_eingerichtet`, `name_vergeben`, `lokal_aus`, `kein_sso_verwalter`, `letzter_zugang`, `letzter_verwalter`, `selbst`, `sso_vergeben`, `sso_nicht_erreichbar`, `kein_sso`, `hat_zugang`, `frische_anmeldung`, `veraltet`, `belegt`. Passwörter: 12 bis 1024 Zeichen, häufige und Wiederholungen werden mit 422 abgelehnt (`felder.passwort` bzw. `felder.neu`).
 
-Schreibende Aufrufe unter `/api/anmeldung/` nehmen nur `application/json` bis 16 KiB (sonst 415/413, ohne den Inhalt zu lesen). Uploads (multipart) höchstens zwei zugleich je Konto, sonst 429 ohne Inhalt; über 10 MB nur einer zugleich auf dem ganzen Server (Oberfläche und KI-Zugang gemeinsam), sonst 429 mit `grund` `grosser_upload` und `Retry-After`. Stockt der Inhalt einer Anfrage 15 s oder braucht er zu lange, kommt 408 ohne Inhalt; ist der Datenträger voll, 507 `speicher_voll`. Jede 429 trägt `Retry-After` (Sekunden): Bremse, zu viele gleichzeitige Anmeldungen (höchstens zwei Rechnungen und acht Wartende) oder zu viele offene SSO-Anmeldungen.
+Schreibende Aufrufe unter `/api/anmeldung/` nehmen nur `application/json` bis 16 KiB (sonst 415/413, ohne den Inhalt zu lesen). Uploads (multipart) höchstens zwei zugleich je Konto, sonst 429 ohne Inhalt; über 10 MB nur einer zugleich auf dem ganzen Server (Oberfläche und KI-Zugang gemeinsam), sonst 429 mit `grund` `grosser_upload` und `Retry-After`. Belege liest der Server höchstens drei zugleich, davon höchstens zwei je Konto; weitere warten der Reihe nach. Trennt der Aufrufer vorher die Verbindung, endet das Lesen und nichts wird gespeichert. Stockt der Inhalt einer Anfrage 15 s oder braucht er zu lange, kommt 408 ohne Inhalt; ist der Datenträger voll, 507 `speicher_voll`. Jede 429 trägt `Retry-After` (Sekunden): Bremse, zu viele gleichzeitige Anmeldungen (höchstens zwei Rechnungen und acht Wartende). SSO-Starts und Einladungen haben keine Bremse.
 
 Hinweise (`GET /api/konto`): `DELETE /api/konto/hinweise` bestätigt alle und antwortet `{"hinweise": []}`. Die Spur hält `"verlauf": [{"art", "durch", "zeit"}]` in `GET /api/konto` (neueste zuerst, je Art höchstens 50, nur echte Änderungen, über keine Route löschbar); `art`: `passwort_gesetzt`, `passwort_geaendert`, `passwort_zurueckgesetzt`, `sso_verknuepft`, `sso_geloest`, `einladung_erzeugt`, `einladung_eingeloest`, `gesperrt`, `entsperrt`; `durch`: `selbst`, `verwalter`, `container`, `einladung`, `automatisch`. Der SSO-Vorgang liegt im signierten Cookie `__Host-lotwise-oidc` (Path=/, ohne Domain, 10 Minuten; SSO ohne https nur auf localhost, dort `lotwise-oidc`). Einladungen verfallen, sobald das Konto ein Passwort oder SSO bekommt; `POST /api/anmeldung/oidc/start {"einladung"}` gibt dann 404.
 
@@ -687,7 +731,7 @@ Hinweise (`GET /api/konto`): `DELETE /api/konto/hinweise` bestätigt alle und an
 | `GET /api/anmeldung/zustand` | – | `{"einrichtung": false, "lokal": true, "sso": {"name": "Authelia"} \| null, "https": true, "angemeldet": false, "quellcode": "https://…" \| null}` (`quellcode` aus `LOTWISE_QUELLCODE_URL`) |
 | `GET /anmeldung/lizenz.txt` | – | Wortlaut der Lizenz (AGPL-3.0) als Text, ohne Anmeldung |
 | `POST /api/anmeldung/einrichten` | `{"code", "name", "passwort"}` | `{"konto": {…15.3}, "ziel": "/"}` + Cookies; nur ohne Konten, Code aus dem Log |
-| `POST /api/anmeldung/lokal` | `{"name", "passwort", "ziel"?}` | `{"ziel": "/…"}` + Cookies. `ziel` wird zu `/`, wenn es kein lokaler Pfad ist |
+| `POST /api/anmeldung/lokal` | `{"name", "passwort", "ziel"?}` | `{"ziel": "/…"}` + Cookies. `ziel` wird zu `/`, wenn es nicht die Oberfläche selbst ist (`/` oder `/index.html`, mit Abfrage und Anker) |
 | `POST /api/anmeldung/abmelden` | – | `{"abgemeldet": true}`, Sitzung serverseitig gelöscht |
 | `POST /api/anmeldung/oidc/start` | `{"ziel"?, "verknuepfen"?: true, "passwort"?, "einladung"?}` | `{"weiter": "<Adresse beim Anbieter>"}`; die Seite navigiert dorthin. Vor der Einrichtung 409 `nicht_eingerichtet`. `verknuepfen` nur mit Sitzung und, wenn das Konto ein Passwort hat, mit `passwort` (sonst 401); ohne Passwort nur bis 10 Minuten nach einer Anmeldung über SSO (sonst 409 `frische_anmeldung`). Eine neue Verknüpfung beendet beim Rücksprung alle anderen Sitzungen des Kontos. Unbekannte Einladung 404, Anbieter nicht erreichbar 409 `sso_nicht_erreichbar` (nach einem Ausfall 30 s lang sofort) |
 | `GET /api/anmeldung/oidc/rueckruf` | vom Anbieter | 303 auf `ziel` oder auf `/anmeldung/?fehler=<grund>`: `kein_konto`, `gesperrt`, `sso_vergeben`, `state`, `browser`, `anbieter`, `einladung`, `abgemeldet`, `sso` (Technisches, Grund im Log) |
@@ -708,10 +752,10 @@ Konto: `{"id": 2, "name": "Max", "verwalter": false, "gesperrt": false, "lokal":
 
 | Route | Anfrage | Antwort |
 |---|---|---|
-| `GET /api/konten` | – | `{"konten": [...], "anzahl": n, "lokal_aus": false}` |
+| `GET /api/konten` | – | `{"konten": [...], "anzahl": n, "lokal_aus": false, "proxy_fehlt": false}`; `proxy_fehlt`: diese Anfrage trägt `X-Forwarded-For`, kam aber von einer Adresse, die `LOTWISE_PROXY` nicht nennt (alle Nutzer zählen dann für die Bremse als eine Adresse) |
 | `POST /api/konten` | `{"name", "passwort"?, "verwalter"?}` (ohne Passwort: nur SSO über Einladung) | `{"konto"}`; Name doppelt (ohne Groß/Klein) 409 `name_vergeben`, Passwort unter 12 Zeichen 422 |
 | `PUT /api/konten/{id}` | `{"gesperrt"?, "verwalter"?, "passwort"?}` | `{"konto"}`. Sperren und neues Passwort beenden sofort alle Sitzungen des Kontos; ein neues Passwort sieht der Inhaber als Hinweis. Sich selbst sperren, zurückstufen oder ein neues Passwort geben 409 `selbst` (das eigene Passwort nur über `PUT /api/konto/passwort`); der letzte entsperrte Verwalter bleibt (409 `letzter_verwalter`) |
-| `POST /api/konten/{id}/einladung` | – | `{"einladung": {"link": "<BASIS>/anmeldung/?einladung=…", "gueltig_tage": 7}}`; Einmal-Link nur für Konten ohne Passwort und ohne SSO (sonst 409 `hat_zugang`), verknüpft beim ersten SSO das Konto (ersetzt einen älteren Link). Ohne SSO 409 `kein_sso` |
+| `POST /api/konten/{id}/einladung` | – | `{"einladung": {"link": "<BASIS>/anmeldung/#einladung=…", "gueltig_tage": 7}}`; Einmal-Link nur für Konten ohne Passwort und ohne SSO (sonst 409 `hat_zugang`), verknüpft beim ersten SSO das Konto (ersetzt einen älteren Link). Ohne SSO 409 `kein_sso` |
 | `DELETE /api/konten/{id}` | `{"bestaetigung": "<Name des Kontos>"}` | `{"geloescht": id}`; Ordner wandert nach `geloescht/<id>-<Zeit>/`, nichts wird vernichtet. Falsche Bestätigung 422, sich selbst 409 `selbst` |
 | `PUT /api/konten/einstellungen` | `{"lokal_aus": true}` | `{"lokal_aus": true}`; nur, wenn ein entsperrter Verwalter SSO verknüpft hat (sonst 409 `kein_sso_verwalter`). Fällt dieser weg, gilt die Anmeldung mit Passwort automatisch wieder. Im Container: `python -m lotwise konto lokal-an` |
 
@@ -771,7 +815,7 @@ Konto: `{"id": 2, "name": "Max", "verwalter": false, "gesperrt": false, "lokal":
 - **Proben** (`extrakte[].proben`, `extrakt.daten.proben`): `{"name": "netto", "soll": "36.97", "ist": "36.99", "ok": false, "abweichung": "0.02", "toleranz": "0.01"}`. `soll` ist immer der errechnete Wert, sobald die Felder da sind; fehlt eines, ist `soll` (bzw. `ist`) `null`, `abweichung` fehlt und `fehlt` nennt das Feld (z. B. `"devisenkurs"`).
 - **`so_buchen` und `beleg_stimmt`** buchen nur, wenn alle Proben aufgehen und kein Pflichtfeld fehlt. Sonst 409 `{"fehler": {"code": "konflikt", "grund": "probe_offen", "text": "…", "proben": [Probe, …], "fehlend": ["kurswert", …]}}` (`proben`: nur die nicht aufgehenden). Mit `werte: {"trotzdem": true}` wird bei nicht aufgehender Probe trotzdem gebucht, und zwar genau mit den Werten des Belegs; die Abweichung steht in der `notiz` der Buchung (als Korrektur im Verlauf) und in `daten.bestaetigte_proben` des Prüfpunkts (Verlauf des Dokuments). Fehlende Pflichtfelder (`fehlend` nicht leer) lassen sich auch mit `trotzdem` nicht übergehen (409 wie oben): dann `werte_buchen` bzw. `korrigieren`.
 - **Ungültige Antworten** sind immer 4xx und ändern nichts. Prüfpunkte eines gelöschten Dokuments schließen sich (`verworfen`, Lösung „Dokument gelöscht“); gemeinsame Fragen (neues Depot, unbekanntes Papier) bleiben für andere Belege.
-- **Eingangsordner:** `einlesen.ordner.lauf(con, eingang, belege, sperre=...)` liest und prüft außerhalb der Schreibsperre; nur das Übernehmen läuft unter `sperre`. Je Lauf höchstens 100 Dateien und zusammen 50 MiB, der Rest im nächsten. Höchstens zwei Kindprozesse gleichzeitig.
+- **Eingangsordner:** `einlesen.ordner.lauf(con, eingang, belege, sperre=...)` liest und prüft außerhalb der Schreibsperre; nur das Übernehmen läuft unter `sperre`. Je Lauf höchstens 100 Dateien und zusammen 50 MiB, der Rest im nächsten. Ließ sich eine Datei nur gerade nicht prüfen (Zeit oder Speicher), bleibt sie liegen und wird höchstens dreimal versucht, auch über einen Neustart hinweg; alles andere Abgewiesene kommt sofort nach `abgewiesen/`. Höchstens zwei Kindprozesse gleichzeitig.
 
 ## 17. Kontobewegungen
 
@@ -790,8 +834,7 @@ außen nur über seine Kennung (`konto:<interne Id>`, aus der Nummer nicht zu er
 
 ### `GET /api/bewegungen`
 Filter (alle optional, alle im Server): `konto` (Kennung, mehrere mit Komma), `depot` (Depot-ID: dessen Verrechnungskonten;
-nur ohne `konto`), `von`, `bis` (Buchungstag), `q` (Wörter; jedes muss im Text vorkommen, auch als Wortteil, ohne Groß- und
-Kleinschreibung, Umlaute gleich ae/oe/ue), `min`, `max` (Betrag ohne Vorzeichen in Kontowährung), `richtung` (`ein` | `aus`),
+nur ohne `konto`), `von`, `bis` (Buchungstag), `q` (höchstens zehn Wörter, jedes muss passen; siehe unten), `min`, `max` (Betrag ohne Vorzeichen in Kontowährung), `richtung` (`ein` | `aus`),
 `art` (mehrere mit Komma), `zustand` (`vorschlag`: Art nur vorgeschlagen; `ohne_buchung`: Wertpapierzeile ohne Buchung),
 (`depot` umfasst alle Währungskonten seiner Verrechnungskonten)
 `folge` (`neu` Vorgabe, `alt`), `ab` (Marke aus `weiter`), `je_seite` (Vorgabe 80, höchstens 500). Ohne `konto` und `depot`:
@@ -802,10 +845,15 @@ alle nicht ausgeblendeten Bankkonten. Ausgeblendete Bankkonten liefern nie etwas
    "text": "WERTPAPIER-KAUF FIL/DEPOT-NR: …01 …", "gegenpartei": null, "bankkategorie": "kauf", "wertpapier": true,
    "art": "wertpapier", "art_quelle": "buchung", "bestaetigt_als": null, "zustand": "buchung",
    "fundstelle": {"dokument_id": 31, "position": 1, "seite": 1, "rechteck": [71.4, 242.0, 464.1, 251.0]}, "fundstellen": 2,
-   "buchungen": [{"id": 77, "rolle": "bestaetigung"}], "notiz": null}],
+   "buchungen": [{"id": 77, "rolle": "bestaetigung", "beleg": 29}], "notiz": null}],
  "anzahl": 1240, "summen": [{"waehrung": "EUR", "ein": 15000.0, "aus": -12000.5, "summe": 2999.5, "anzahl": 1200}],
  "weiter": "2026-03-13.812"}
 ```
+- `q`: Ein Wort passt, wenn es vorkommt (auch als Wortteil, ohne Groß- und Kleinschreibung, Umlaute gleich ae/oe/ue) in Vorgang, Text
+  oder Gegenpartei, in der Notiz, in Name, ISIN oder WKN (auch früheren) eines Papiers der zugehörigen Buchungen oder im Dateinamen der
+  Abrechnung dazu (nicht des Kontoauszugs). Es passt auch als **Betrag** in Kontowährung (`12,50`, `12,5`, `12.50`, `1.234,56`, `1.234`, mit
+  oder ohne `€`; nur mit Vorzeichen zählt die Richtung) und als **Buchungstag** (`03.11.2025`, `03.11.25`, `3.11.` in jedem Jahr,
+  `11.2025`, `2025`). Kann ein Wort mehreres sein, reicht eines davon. Gilt gleich für Liste, Summen, Monate und CSV.
 - `betrag`, `saldo` in Kontowährung (Saldo nach dieser Zeile laut ihrem ersten Auszug), `betrag_eur` mit dem EZB-Kurs des
   Buchungstags (`null`, solange er fehlt; der Kurslauf holt die Kurse auch für die Währungen der Bankkonten und trägt die Beträge nach). `wertpapier`: Zeile mit Depotbezug; sonst eine private Zeile.
 - `vorgang_allgemein`: allgemeine Bezeichnung („Zahlung“, „Übertrag“, „Umsatz“ …), die bei „Beträge verbergen“ statt `vorgang`
@@ -814,6 +862,7 @@ alle nicht ausgeblendeten Bankkonten. Ausgeblendete Bankkonten liefern nie etwas
 - `zustand`: `buchung` (mit einer Buchung verbunden), `frage` (offene Frage zu dieser Zeile), `ohne_buchung` (Wertpapierzeile
   ohne Buchung und ohne Frage), `null` bei privaten Zeilen.
 - `fundstelle`: der erste Auszug mit Seite und Rechteck der Zeile (für die Belegansicht); `fundstellen`: Zahl der Auszüge.
+- `buchungen[].beleg`: Dokument-Id der Abrechnung zu dieser Buchung (nie ein Kontoauszug); `null`, wenn keine da ist.
 - `anzahl` und `summen` über ALLE gefilterten Zeilen, nicht nur die Seite (`ein` Summe der Eingänge, `aus` der Ausgänge, je
   Währung). `weiter`: Marke für die nächste Seite (Buchungstag und Id der letzten Zeile) oder `null`.
 
@@ -1092,7 +1141,7 @@ Eine Arbeitsanleitung als ZIP; die Erweiterung für die Desktop-App mit der Adre
 ### `POST /mcp`
 MCP (Streamable HTTP, ohne Sitzung, Antworten als JSON), Revisionen 2024-11-05 bis 2025-11-25 (mit `initialize`) und 2026-07-28, Kopf `Authorization: Bearer lw_…`. Ohne gültigen Schlüssel 401
 ohne Inhalt, bei fremdem `Host` 421, bei fremdem `Origin` 403, mit `LOTWISE_KI=aus` 404. Ein Werkzeug antwortet mit JSON als Text; ein Fehler ist
-`{"fehler": {"code", "text", "grund", "felder", "hilfe"}}` mit `isError`. Texte aus Dokumenten stehen als `{"inhalt_aus_dokument": "…"}`. Unbekannte Eingaben
+`{"fehler": {"code", "text", "grund", "felder", "hilfe", "zitate"}}` mit `isError`. Was nicht Lotwise bestimmt (Text aus Dokumenten und Dateien, Namen, Notizen, Gründe, freie Stammdaten), steht als `{"inhalt_aus_dokument": "…"}`; was ein Fehler oder der `hinweis` eines ändernden Werkzeugs in „…“ nennt, unter `zitate`, im Satz seine Nummer; ein Feldname, der keiner ist, ebenso. Unbekannte Eingaben
 werden abgewiesen. Listen nehmen `ab` und `anzahl` und nennen `gesamt` und `weiter`.
 
 Skills (nur Revision 2026-07-28; Erweiterung `io.modelcontextprotocol/skills`, ohne `directoryRead`): `skills/list` nennt die acht Anleitungen auf einer Seite,
@@ -1113,6 +1162,7 @@ auch mit `bestaetigt`; warten so viele Belege, dass sich die Folgen in rund 3 Se
 (`zeile 2`). Verdächtig doppelte Zeilen gehen nur mit `vorschau_id` und `bestaetigt`; gab es den Verdacht in der Vorschau noch nicht, 409 `veraltet`.
 `frage_beantworten` mit `von_hand` lehnt einen Vorgang, der schon im Depot steht, mit 409 `aehnliche_buchung` ab.
 `beleg_hochladen` nimmt aus einem ZIP je Aufruf nur, was in kurzer Zeit geht; `offen_geblieben` zählt den Rest (Ergebnis `offen`), derselbe Aufruf holt ihn nach. Die Antwort wartet bis zu 15 Sekunden auf den Nachlauf und nennt unter `von_selbst_getan` alles, was durch dieses Hochladen von selbst geschah: `[{"frage_id", "art", "depot" | "papier" | "buchung", "rueckweg": {"werkzeug", "eingaben", "fehlt"}}]`. Dauert er länger oder wartet für dieses Konto schon ein anderer Aufruf oder warten über alle Konten schon vier (dann antwortet dieser sofort), sagt es `hinweis`; der Rest steht dann in `pruefliste` mit `bereich: "von_selbst"`.
+Rechnet schon eine große Importdatei, wartet je Konto höchstens ein Aufruf bis zu 20 Sekunden darauf; danach und für alle weiteren 409 `beschaeftigt`.
 Ist die Platte voll, ist `code` `speicher_voll`; der Text sagt, ob schon etwas gebucht wurde. `destructiveHint` tragen alle Werkzeuge, die Vorhandenes ändern,
 löschen oder viel auf einmal anlegen.
 

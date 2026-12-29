@@ -35,11 +35,19 @@ def test_kontraste(name, f):
             assert kontrast(f[flaeche], f[grund]) >= 3, (name, flaeche, grund, kontrast(f[flaeche], f[grund]))
         assert kontrast(f["rand"], f[grund]) >= 3, (name, "rand", grund, kontrast(f["rand"], f[grund]))
     assert kontrast(f["tinte"], f["marker"]) >= 4.5, name
+    for schrift in ("tinte", "tinte-2", "kuli", "rot"):                # frei auf dem Grund steht Text, keine Fläche
+        assert kontrast(f[schrift], f["grund"]) >= 4.5, (name, schrift, "grund")
+    assert kontrast(f["rand"], f["grund"]) >= 3, (name, "rand", "grund")
 
 
 def test_dunkel_nach_geraet_wie_nach_schalter():
     geraet = farben(re.search(r"@media \(prefers-color-scheme:dark\)\{(.*?)\n\}", CSS, re.S)[1])
     assert geraet == DUNKEL and set(HELL) >= set(DUNKEL)
+
+
+def test_im_druck_ist_der_grund_weiss():
+    druck = farben(re.search(r"@media print\{(.*?)\n\}", CSS, re.S)[1])
+    assert druck.pop("grund") == druck["blatt"] == "#ffffff" and druck == {k: HELL[k] for k in druck}
 
 
 def test_nichts_kleiner_als_die_kleinste_groesse():

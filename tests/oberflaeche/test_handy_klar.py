@@ -1,5 +1,5 @@
 """Am Handy: Reiter ganz zu sehen, Luft in der unteren Leiste, gleiche Angaben zugeklappt, der Beleg auf Antippen, jede Zahl mit ihrem
-Wort. Dazu ein Ort für Bankkonten: die Seite „Bankkonto“."""
+Wort. Dazu ein Ort für Bankkonten: die Seite „Konten“."""
 import re
 
 import pytest
@@ -134,3 +134,34 @@ def test_beide_fassungen_erst_auf_antippen_und_kein_wort_im_dateinamen(seite, fr
     f.locator("#belegVorschau > summary").click()
     expect(f.locator(".fassungen .fassung")).to_have_count(2)
     expect(f.locator(".fassungen")).to_be_visible()
+
+
+def test_gleiche_angaben_bleiben_ohne_gewaehlte_frage_bei_ihrer_frage(seite, frage):  # noqa: F811
+    nr = frage("doppelt_verdacht")
+    s = seite(390)
+
+    def nur_diese(route):
+        r = route.fetch()
+        d = r.json()
+        d["pruefpunkte"] = [x for x in d["pruefpunkte"] if str(x["id"]) == str(nr)]
+        route.fulfill(response=r, json=d)
+    s.page.route("**/api/pruefliste", nur_diese)
+    p = s.oeffne("#/belege?t=pruefen")
+    gleich = p.locator("#pfall details.fr-gleich")
+    gleich.locator("summary").click()
+    expect(gleich).to_have_attribute("open", "")
+    p.evaluate("h => { location.hash = h; }", f"#/belege?t=pruefen&p={nr}")
+    s.ruhig()
+    expect(gleich).to_have_attribute("open", "")
+
+
+def test_gleiche_angaben_je_klaerung(seite):
+    """Ohne Frage in der Adresse (Vorschau der Importdatei) hat jede Klärung ihren eigenen Aufklapper."""
+    p = seite(390).oeffne("#/belege")
+    offen = p.evaluate("""async () => { const { klaerung } = await import('/js/ansichten/fragebild.js');
+      const angaben = [{ feld: 'art', typ: 'art', wert: 'kauf' }, { feld: 'stueck', typ: 'stueck', wert: 3 }];
+      const baue = schluessel => { const k = klaerung({ schluessel, titel: 'Doppelt?', quelle: { art: 'import', dokumente: [], angaben }, eintrag: { eintraege: [{ angaben }], weitere: 0 }, antworten: [] });
+        document.getElementById('seite').append(k); return k.querySelector('details.fr-gleich'); };
+      const a = baue('zeile-1'); a.open = true; await new Promise(r => setTimeout(r, 50));
+      return [baue('zeile-2').open, baue('zeile-1').open]; }""")
+    assert offen == [False, True]

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 import muster_server as ms
 from lotwise import db
+from tests.muster import depot as muster
 
 BASIS = "https://depot.muster.test"
 PAPIERFELDER = {"isin", "wkn", "bankname", "name", "land", "art", "anlageklasse", "branche", "basiswert", "waehrung", "kursquelle",
@@ -46,6 +47,22 @@ def test_liste(c):
                                          ("ZZ00POLA", ["ZZ00POLA0004"]), ("gibtsnicht", [])])
 def test_suche(c, q, erwartet):
     assert [p["isin"] for p in c.get("/api/papiere", params={"q": q}).json()["papiere"]] == erwartet
+
+
+def test_suche_mit_umlaut_und_allen_kennungen(c, con):
+    """Groß, klein und „ue“ sind gleich; jede Art von Kennung zählt, die Namen eines getauschten Papiers aber nur bei ihm selbst."""
+    alt, neu, mit_wkn = (muster.papier(con, i, name=n) for i, n in (("ZZ00OEST0014", "Österreich Ziegel AG"), ("ZZ00OEST0022", "MÜNCH 5%_Ziegel AG"), ("ZZ00OEST0030", "Ohne Umlaut")))
+    con.execute("UPDATE papier SET wkn = 'ZZ8ALP' WHERE id = ?", (mit_wkn,))
+    con.executemany("INSERT INTO papier_kennung(kennung, typ, papier_id) VALUES (?, ?, ?)",
+                    [("ZOST.X", "symbol", alt), ("ZZ00OESTAN14", "anrecht", alt), ("ÄLTERER NAME", "name", alt), ("ZZ8OLD", "wkn", alt)])
+    muster.roh(con, "kennungswechsel", "2026-05-04", papier_id=neu, gegen_papier_id=alt, verh_z=1, verh_n=1)
+    finden = lambda q: [p["isin"] for p in c.get("/api/papiere", params={"q": q}).json()["papiere"]]  # noqa: E731
+    for q in ("Österreich", "österreich", "OESTERREICH", "Österreich Ziegel AG", "zost.x", "zz00oestan14", "älterer", "zz8old"):
+        assert finden(q) == ["ZZ00OEST0014"], q
+    for q in ("münch", "MÜNCH", "muench", "5%_z"):
+        assert finden(q) == ["ZZ00OEST0022"], q
+    assert finden("zz8alp") == ["ZZ00OEST0030"]
+    assert finden("ziegel") == ["ZZ00OEST0014", "ZZ00OEST0022"] and finden("5%z") == [] and finden("ag zz00") == []
 
 
 def test_einzeln(c):
@@ -128,3 +145,29 @@ def test_anlegen_nur_mit_kennung_die_der_gesamtexport_wieder_einliest(c, kennung
 def test_anlegen_mit_eigener_kennung_bleibt_moeglich(c):
     for kennung in ("MEIN-FONDS_1", "A1B", "BRK.B"):
         assert c.post("/api/papiere", json={"papier": {"isin": kennung}}).status_code == 201, kennung
+
+
+def test_suche_nimmt_platzhalter_woertlich(c):
+    assert c.get("/api/papiere", params={"q": "WELT0001"}).json()["anzahl"] == 1
+    for q in ("%", "_", "ZZ00%0001", "WELT_001"):
+        assert all(q in f"{p['isin']} {p['wkn']} {p['name']}" for p in c.get("/api/papiere", params={"q": q}).json()["papiere"]), q
+
+
+@pytest.mark.parametrize("symbol, gut", [("SAP.DE", True), ("^GDAXI", True), ("EURUSD=X", True), ("BRK-B", True), ("M&M.NS", True), ("0P0000ABCD.F", True), (None, True),
+                                         ("../../../x?y=1#", False), ("a@host/", False), ("..", False), ("A B", False), ("Ä.DE", False), ("A" * 101, False)])
+def test_kurssymbol_nur_mit_den_zeichen_echter_symbole(c, symbol, gut):
+    """Es steht als Teil des Pfads in der Adresse der Kursquelle."""
+    r = c.put("/api/papiere/ZZ00WELT0001", json={"felder": {"symbol": symbol, "kursquelle": "yahoo" if symbol else "hand"}})
+    assert r.status_code == (200 if gut else 422), r.text
+    n = c.post("/api/papiere", json={"papier": {"isin": "ZZ00NEUE0012", "name": "Neu", **({"symbol": symbol} if symbol else {})}})
+    assert n.status_code == (201 if gut else 422), n.text
+    if not gut:
+        assert "symbol" in r.json()["fehler"]["felder"] and "symbol" in n.json()["fehler"]["felder"]
+
+
+@pytest.mark.parametrize("nummer", ["%201", "+1", "%2B1", "1.0", "01", "1%20", "1_0", "%d9%a1"])
+def test_nummern_in_adressen_haben_eine_schreibweise(c, nummer):
+    assert c.get("/api/buchungen/1").status_code == 200
+    assert c.get(f"/api/buchungen/{nummer}").status_code == 400
+    assert c.delete(f"/api/buchungen/{nummer}").status_code == 400
+    assert c.get(f"/api/dokumente?seite={nummer}").status_code == 400

@@ -187,7 +187,7 @@ def _name(daten, vorgabe=None):
 def _adresse(m, n, dienst, felder):
     adresse = dienste.adresse_bauen(dienst, felder)
     try:
-        bote.pruefen(adresse, m.erlaubte_server(), m.aufloesen, dienst=dienst, verwalter=m.ist_verwalter(n))
+        bote.pruefen(adresse, m.erlaubte_server(), None if m.trocken else m.aufloesen, dienst=dienst, verwalter=m.ist_verwalter(n))
     except bote.ZielNichtErlaubt as e:
         if e.grund in bote.LISTE and m.liste_unlesbar():
             raise ZielFehler("Die Liste erlaubter Server ist nicht lesbar.", grund="liste") from None

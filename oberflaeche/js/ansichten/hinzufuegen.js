@@ -11,9 +11,10 @@ import { auswaehlen, lesenEintraege } from '../ordner.js';
 import { T } from '../texte.js';
 import { adresse, gehe, seitenLink } from '../zustand.js';
 import { ablage, waehlen, zuDenBelegen, ziehen } from '../ui/ablage.js';
-import { haken, knopf, marke, mehrKnopf } from '../ui/bausteine.js';
+import { aufklapper, haken, kachelFlaeche, knopf, marke, mehrKnopf } from '../ui/bausteine.js';
 import { belegWeg, selbstAdresse } from '../ui/beleg.js';
 import { schmal } from '../ui/breite.js';
+import { wartendes } from '../ui/dialogschutz.js';
 import { oeffnen as fenster } from '../ui/maske.js';
 import { fehlerText, toast } from '../ui/meldung.js';
 import { kaufLink, offenePruef } from '../ui/rahmen.js';
@@ -24,7 +25,7 @@ const laden = (dateien, extra) => mit('belege', m => m.hochladen(dateien, extra)
 // Einträge aus ui/ablage.js; Ordner rekursiv, Dateien und Ordner gemischt
 export async function gezogenes(eintraege, dateien) {
   if (!eintraege.some(e => e.isDirectory)) { laden(dateien); return; }
-  const zeige = n => { const l = $('lauf'); if (l && !uploadLaeuft()) { l.hidden = false; ersetze(l, el('div', { class: 'lauf er-lauf', role: 'status' }, el('h2', null, T.hinz.lauf.ordner(n)))); } };
+  const zeige = n => { const l = $('lauf'); if (l && !uploadLaeuft()) l.replaceWith(kachelFlaeche('div', { id: 'lauf' }, el('div', { class: 'lauf er-lauf', role: 'status' }, el('h2', null, T.hinz.lauf.ordner(n))))); };
   zeige(0);
   const r = await lesenEintraege(eintraege, n => { if (n % 50 === 0) zeige(n); });
   laden(r.dateien, { unlesbar: r.unlesbar });
@@ -37,6 +38,7 @@ const PAKET_DATEIEN = 25, PAKET_BYTES = 20 * 2 ** 20, PAUSEN = [2, 5, 10, 20, 30
 const schlaf = s => new Promise(r => setTimeout(r, s * 1000));
 let LAUF = null;
 export const uploadLaeuft = () => !!(LAUF && (LAUF.laeuft || LAUF.rest.length));
+wartendes(uploadLaeuft);
 function pakete(posten) {
   const aus = []; let akt = [], groesse = 0;
   for (const p of posten) {
@@ -61,7 +63,7 @@ export async function hochladen(dateien, extra = {}) {
   }
   LAUF = { gesamt: pdfs.length, bytes: pdfs.reduce((s, p) => s + p.f.size, 0), fertig: 0, dateien: [], summen: {}, von_selbst: {}, rest: pakete(pdfs), laeuft: true, angehalten: false, warte: 0, fehler: null,
     selbstVor: STATUS && STATUS.pruefliste ? STATUS.pruefliste.von_selbst || {} : null, andere: uebergangen, ausOrdner: posten.some(p => p.ordner), importe: exporte.length, unlesbar };
-  AUF.clear();
+  laufNr++;
   if (!$('lauf')) gehe({}, true);   // die Seite der Belege hat einen Platz dafür; dort wird nichts neu aufgebaut
   await weiterLaden();
 }
@@ -169,10 +171,10 @@ export function laufEl() {
   if (!LAUF) return el('div', { id: 'lauf', hidden: true });
   const L = LAUF;
   ansagen(L);
-  if (!(L.laeuft || L.rest.length)) return el('div', { id: 'lauf' }, ansage, uploadErgebnis(L, () => { LAUF = null; laufZeigen(); }));
+  if (!(L.laeuft || L.rest.length)) return kachelFlaeche('div', { id: 'lauf' }, ansage, uploadErgebnis(L, () => { LAUF = null; laufZeigen(); }));
   // während des Laufs nur Fortschritt und Summen; einzeln steht da, worum man sich selbst kümmern muss
   const prozent = Math.floor(L.fertig / L.gesamt * 100);
-  return el('section', { class: 'lauf er-lauf', id: 'lauf', 'aria-labelledby': 'h-lauf' }, ansage,
+  return kachelFlaeche('section', { class: 'lauf er-lauf', id: 'lauf', 'aria-labelledby': 'h-lauf' }, ansage,
     el('div', { class: 'er-kopf' }, el('h2', { id: 'h-lauf' }, T.hinz.lauf.gelesen(L.fertig, L.gesamt)),
       L.laeuft && !L.angehalten ? knopf(T.hinz.lauf.anhalten, { 'data-fokus': 'halt', onclick: () => { L.angehalten = true; laufZeigen(); } })
         : knopf(T.hinz.lauf.fortsetzen, { 'data-fokus': 'halt', 'data-schreibt': '', onclick: () => { if (L.laeuft) { L.angehalten = false; laufZeigen(); } else weiterLaden(); } }, 'haupt')),
@@ -207,6 +209,7 @@ export function uploadErgebnis(x, ausblenden) {
       // am Rechner steht darunter schon die Frage mit ihrem Hauptknopf; am Handy ist sie außer Sicht
       fragen && !beantwortet ? el('a', { class: schmal() ? 'knopf haupt' : 'knopf', 'data-fokus': 'frage', href: adresse('belege', '', { t: 'pruefen', p: erste ? String(erste) : '' }), onclick: zurFrage }, T.hinz.erg.fragen(fragen)) : null)),
     summenEl(x),
+    x.nicht_angehaengt ? el('p', null, T.einst.zip.fehlt(x.nicht_angehaengt)) : null,
     selbst.length ? el('p', { id: 'vonSelbst' }, T.hinz.erg.selbst(selbst), ' ', el('a', { href: selbstAdresse() }, T.hinz.erg.selbstAnsehen)) : null,
     STATUS && STATUS.belege && STATUS.belege.wartend ? el('p', null, T.hinz.lauf.liestWeiter) : null,
     auszuege.length ? el('div', { class: 'auszuege' }, auszuege.slice(0, 3).map(auszugEl), auszuege.length > 3 ? aufklappEl('auszuege', T.hinz.erg.weitere(auszuege.length - 3), () => el('div', null, auszuege.slice(3).map(auszugEl))) : null) : null,
@@ -274,16 +277,9 @@ function wegEl(d) {
   if (b) { const t = D.tranchen.find(x => x.buchung_id === id); return t ? el('a', { href: kaufLink(t.id, b.isin) }, E.kaufAnsehen) : el('a', { href: seitenLink('papier', b.isin) }, E.papierAnsehen); }
   return d.dokument_id ? belegWeg(d.dokument_id, { von: d.datei || '' }) : null;
 }
-// Aufklappen übersteht das laufende Aktualisieren (Zustand je Schlüssel); der Inhalt wird erst beim Öffnen gebaut
-const AUF = new Map();
-function aufklappEl(schluessel, kopf, inhalt, { offen = false, klasse = '' } = {}) {
-  const d = el('details', { class: ('auf gruppe ' + klasse).trim(), open: (AUF.has(schluessel) ? AUF.get(schluessel) : offen) ? true : null },
-    el('summary', { onclick: () => AUF.set(schluessel, !d.open) }, kopf));      // „toggle“ kommt später: dazwischen kann die Seite neu zeichnen
-  const fuellen = () => { if (d.open && d.childElementCount < 2) d.append(inhalt()); };
-  d.addEventListener('toggle', () => { AUF.set(schluessel, d.open); fuellen(); });
-  fuellen();
-  return d;
-}
+// Aufklappen übersteht das laufende Aktualisieren, gilt aber nur für diesen Lauf; der Inhalt wird erst beim Öffnen gebaut
+let laufNr = 0;
+const aufklappEl = (schluessel, kopf, inhalt, { offen = false, klasse = '' } = {}) => aufklapper('lauf' + laufNr + '/' + schluessel, kopf, inhalt, { offen, class: ('gruppe ' + klasse).trim() });
 // Einzelheiten: je Ergebnis und Grund eine Zeile mit Anzahl; Fragen und nicht Gelesenes offen, erst zehn, dann alle
 function einzelheitenEl(alle, x, viele) {
   if (!alle.length) return null;

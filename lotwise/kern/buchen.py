@@ -12,7 +12,7 @@ from lotwise import db, waehrung
 from lotwise.kern import kandidaten
 from lotwise.kern.ableitung import (ABGANG, BELEGFELDER, FESTGESCHRIEBEN, KONTO, NEUPRUEFUNG, STEUER_OHNE_ERTRAG, STEUERARTEN, TOLERANZ_SATZ_CT,
                                   ZUGANG, ableiten, faktor, netto_soll, satz_abweichung)
-from lotwise.kern.regeln import AUSWAHL, FELDER, REGELN, TEXT_LAENGE, UNTERARTEN_KONTO, zu_lang
+from lotwise.kern.regeln import AUSWAHL, FELDER, REGELN, TEXT_LAENGE, UNTERARTEN_KONTO, symbol_fehler, zu_lang
 from lotwise.zahlen import cent, e6, euro, geld_text, rund_ct, rund_e6, stueck
 
 GRUND_VORSCHLAG = "eigene Angabe"
@@ -28,6 +28,17 @@ GELD = ("brutto_ct", "stueckzinsen_ct", "gebuehren_ct", "steuern_ct", "netto_ct"
 HAND = ("hand", "datei")          # Widersprüche im Geldsatz werden hier abgelehnt, aus Belegen nur gemeldet
 ZUKUNFT_TAGE = 366
 FRUEHESTENS = 1900
+
+
+def zitat(text) -> str:
+    """Text, den jemand anderes bestimmt hat (Name, Zelle einer Datei), mitten in einem Satz von Lotwise: immer hiermit, nie mit eigenen „…“.
+    Seine Anführungszeichen werden zu einfachen; so endet das Zitat genau dort, wo er endet (ki/filter.py trennt danach)."""
+    return f"„{str(text).replace('„', '‚').replace('“', '‘')}“"
+
+
+def genannt(wert) -> str:
+    """Ein Kürzel, wie es ist; alles, was mehr sein könnte, als Zitat."""
+    return str(wert) if re.fullmatch(r"[\w.-]{1,20}", str(wert)) else zitat(wert)
 
 
 class Fehler(Exception):
@@ -165,7 +176,7 @@ def nicht_zusammengefuehrt(con, *pids):
     for pid in pids:
         if pid is not None and (z := zusammengefuehrt(con, pid)):
             a, b = (con.execute("SELECT name FROM papier WHERE id = ?", (p,)).fetchone()[0] for p in (pid, z["ziel"]))
-            raise Konflikt(f"„{a}“ ist mit „{b}“ zusammengeführt. Trenn die beiden zuerst.", grund="zusammengefuehrt")
+            raise Konflikt(f"{zitat(a)} ist mit {zitat(b)} zusammengeführt. Trenn die beiden zuerst.", grund="zusammengefuehrt")
 
 
 def nicht_getrennt(con, pid, seit):
@@ -881,7 +892,7 @@ def papier_aendern(con, papier_id_, felder, grund=None) -> list[int]:
         if falsch:
             raise Regelverstoss("Änderung nicht möglich.", falsch)
         neu = {k: v for k, v in felder.items() if v != r[k]}
-        if falsch := {k: "Text" for k, v in neu.items() if not (v is None or isinstance(v, str))} or zu_lang(neu):
+        if falsch := {k: "Text" for k, v in neu.items() if not (v is None or isinstance(v, str))} or zu_lang(neu) or symbol_fehler(neu.get("symbol")):
             raise Regelverstoss("Änderung nicht möglich.", falsch)
         if "waehrung" in neu and not waehrung.notierung(neu["waehrung"]):
             raise Regelverstoss("Änderung nicht möglich.", {"waehrung": waehrung.TEXT})

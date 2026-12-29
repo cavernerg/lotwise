@@ -6,7 +6,7 @@
 #
 # All settings go into a file `.env` next to this file (one NAME=value per line; needs Docker Compose 2.24 or newer), then
 # `docker compose up -d` again. The most common ones, all with a default:
-#   LOTWISE_IMAGE        image to run (default below); ghcr.io/cavernerg/lotwise:0.2.1 pins a version
+#   LOTWISE_IMAGE        image to run (default below); ghcr.io/cavernerg/lotwise:0.3.0 pins a version
 #   LOTWISE_BASIS_URL    address you open in the browser (default http://localhost:8000). Behind a reverse proxy with https
 #                        the public address, for example https://lotwise.example.org
 #   LOTWISE_ZEITZONE     time zone for the nightly jobs (default Europe/Berlin)
@@ -73,6 +73,9 @@ services:
     # accepts the terms in the app and an account switches it on:
     # LOTWISE_KURSE_TAG=aus                       # forbid it completely
     # LOTWISE_KURSE_TAG_TAKT=600                  # seconds between two rounds, at least 300
+    #
+    # Once a day, during the price run, Lotwise asks ghcr.io anonymously whether there is a newer version and shows a note:
+    # LOTWISE_VERSIONSPRUEFUNG=aus                # never ask; an administrator can also switch it off in the app
     #
     # Heartbeat to an address of your choice (for example a push monitor of Uptime Kuma); the file contains only the address.
     # LOTWISE_HERZSCHLAG_URL_DATEI=/run/secrets/herzschlag

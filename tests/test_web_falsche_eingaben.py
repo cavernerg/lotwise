@@ -57,6 +57,7 @@ FAELLE = [
     ("POST", "/api/pruefliste/FRAGE/rueckgaengig", {"neu": [1], "korrekturen": [1], "verbunden": [[1, 1]], "grund": "x"}),
     ("POST", "/api/pruefliste/FRAGE/rueckgaengig", {"neu": [999999], "korrekturen": [], "verbunden": []}),
     ("PUT", "/api/kurse-tag/zustimmung", {"fassung": 1}),
+    ("PUT", "/api/versionspruefung", {"an": True}),
     ("DELETE", "/api/import/stapel/1", {"grund": "x"}),
     ("DELETE", "/api/dokumente/99", {"grund": "x"}),
     ("PUT", "/api/ki", {"erlaubt": True, "geheim": ["x"]}),

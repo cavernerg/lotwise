@@ -2,10 +2,12 @@
 // Kapitalrückzahlung ist ein eigener Posten. Alle Sollzahlen von Hand gerechnet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { OBERFLAECHE } from './helfer.js';
 import { DepotEngine } from '../../oberflaeche/js/engine.js';
-import { zahlungen } from '../../oberflaeche/js/ansichten/ertraege.js';
 import { zahlungsJahre } from '../../oberflaeche/js/ui/jahresbild.js';
-import { berechne, ertragJahre, kopfzahlen, kurseErgaenzen } from '../../oberflaeche/js/rechnen.js';
+import { belegeOhne, berechne, ertragJahre, kopfzahlen, kurseErgaenzen, zahlungen } from '../../oberflaeche/js/rechnen.js';
 
 const nah = (ist, soll, was) => assert.ok(Math.abs(ist - soll) <= 0.005, `${was}: ${ist} statt ${soll}`);
 const TAGE = ['2025-01-02', '2025-03-03', '2025-06-02', '2025-12-30'];
@@ -56,4 +58,19 @@ test('eine Zahlung über zwei Käufe ist eine Zeile, die jüngste zuerst; der Be
   const d = ertrag('dividende', 50, 40, 0, { beleg: 'dok/7', ohne_beleg: false }), o = ertrag('dividende', 10, 10, 0, { datum: '2025-12-30', beleg: null, ohne_beleg: true });
   const { rs } = rechne([kauf('A', 100, 1000, [d, o]), kauf('A', 100, 1000, [d])], { A: [10, 10, 10, 10] });
   assert.deepEqual(zahlungen(rs).map(z => [z.tag, z.b, z.n, z.ohne, [...z.belege]]), [['2025-12-30', 10, 10, true, []], ['2025-06-02', 100, 80, false, ['dok/7']]]);
+});
+
+// „Zuletzt eingegangen“ (Übersicht) und „Zuletzt“ (Dividenden & Zinsen) nennen dieselben Zahlungen: eine Funktion, in keiner Ansicht eine eigene
+test('beide Seiten nehmen die Zahlungen aus rechnen.js', () => {
+  for (const seite of ['uebersicht', 'ertraege']) {
+    const text = fs.readFileSync(path.join(OBERFLAECHE, 'js', 'ansichten', seite + '.js'), 'utf8');
+    assert.match(text, /import \{[^}]*\bzahlungen\b[^}]*\} from '\.\.\/rechnen\.js';/, seite);
+    assert.doesNotMatch(text, /function zahlungen\(/, seite);
+  }
+});
+
+test('fehlende Belege zählen als Buchungen: zwei am selben Tag sind zwei, eine aus zwei Käufen ist eine, eine vermerkte keine', () => {
+  const o = { ohne_beleg: true, korrigiert: [] }, a = ertrag('dividende', 10, 10, 0, o), b = ertrag('dividende', 5, 5, 0, o), c = ertrag('dividende', 5, 5, 0, { ohne_beleg: true, korrigiert: ['beleg_erwartet'] });
+  const { rs } = rechne([kauf('A', 10, 1000, [a, b, c]), kauf('A', 10, 1000, [a])], { A: [100, 100, 100, 100] }), l = zahlungen(rs);
+  assert.deepEqual([l.length, l[0].fehlt.size, belegeOhne(rs.flatMap(r => r.ertIn))], [1, 2, 2]);
 });

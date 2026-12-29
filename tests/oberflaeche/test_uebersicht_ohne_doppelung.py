@@ -27,6 +27,7 @@ def test_jede_lage_steht_an_einer_stelle(seite):
 def test_weniger_fragezeichen_am_handy(seite):
     s = seite(390)
     p = s.oeffne("#/uebersicht")
+    s.aufklappen("#h-rechnung .k-knopf", "#h-beitrag .k-knopf")
     p.locator("#cBeitrag .name").first.wait_for()
     expect(p.locator("#seite button, #seite a", has_text=re.compile(r"^\s*\?\s*$"))).to_have_count(0)      # die Erklärung hängt am Wort selbst
     expect(p.locator("#rechnung")).to_contain_text("eingezahlt minus entnommen")         # die Zeilen erklären sich selbst
@@ -63,8 +64,7 @@ def test_einstand_eintragen_oeffnet_genau_diesen_eingang(seite):
 def test_geschaetzte_einstaende_zeigen_genau_diese_kaeufe(seite):
     s = seite()
     p = s.oeffne("#/uebersicht")
-    s.aufklappen("#zahlenHinweise")
-    link = p.locator(".ub-notizen a", has_text="geschätzt")
+    link = p.locator("#zahlenHinweise a", has_text="geschätzt")
     n = int(re.search(r"\d+", link.inner_text()).group())
     link.click()
     p.locator(".chip", has_text="geschätzt").wait_for()

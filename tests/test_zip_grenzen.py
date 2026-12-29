@@ -105,7 +105,7 @@ def test_verhaeltnis_gepackt_zu_entpackt_belege(monkeypatch):
 
 
 def test_verhaeltnis_gepackt_zu_entpackt_gesamt(monkeypatch):
-    monkeypatch.setattr(g, "VERHAELTNIS_AB", 2**20, raising=False)
+    monkeypatch.setattr(gs, "VERHAELTNIS_AB", 2**20)
     z = gs._datei(packen([("papier.jsonl", b"[" + b" " * 1000 + b"]\n") for _ in range(1)] + [("kurs.jsonl", (b"[" + b" " * 1000 + b"]\n") * 4000)]))
     leser = gs._Leser(z)
     assert len(list(leser.zeilen_von("papier.jsonl"))) == 1

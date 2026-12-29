@@ -116,8 +116,11 @@ if (typeof document !== 'undefined') {
     const n = ausloeser(e.target);
     if (n && !e.relatedTarget && n.textContent === weggedrueckt) return;   // mit Esc geschlossen; der Fokus kommt nur durch das Neuzeichnen zurück
     weggedrueckt = null;
-    if (n && n !== offen) zeigen(n);
+    // Ein Eingabefeld erklärt der Fokus nur, wenn man mit der Tabulatortaste kommt: Die Suche ersetzt ihr Feld und setzt ihn selbst darauf
+    if (n && n !== offen && (mitTab || !n.matches('input'))) zeigen(n);
   });
+  // Wer in ein Suchfeld tippt, sieht die Treffer darunter
+  document.addEventListener('input', e => { if (e.target === offen && e.target.type === 'search') erklWeg(); });
   document.addEventListener('focusout', e => { if (offen && (!fest || mitTab) && ausloeser(e.target) === offen) erklWeg(); });
   document.addEventListener('click', e => {
     if (inBlase(e.target)) return;

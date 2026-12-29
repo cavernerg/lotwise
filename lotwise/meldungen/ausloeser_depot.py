@@ -4,16 +4,15 @@
 - depot_rueckgang: die Wertentwicklung liegt ab x Prozent unter ihrem Höchststand.
 - depot_anteil: ein Papier macht ab x Prozent des ganzen Depotwerts aus.
 Papiere ohne Kaufpreis zählen in allen dreien mit, wie im Depotwert der Übersicht.
-Wertentwicklung: Kennzahl ohne Käufe und Verkäufe (kennzahlen.index_verlauf), nicht der Depotwert: Sonst wäre jeder Kauf ein
+Wertentwicklung: Kennzahl ohne Käufe und Verkäufe (kennzahlen.index_verlauf, Höchststand und Rückgang: ausgabe/rueckgang), nicht der Depotwert: Sonst wäre jeder Kauf ein
 Höchststand und jeder Verkauf ein Rückgang. Erträge zählen nach Steuern; die Steuer auf einen Verkauf zählt wie der Verkauf
 selbst nicht. Wann eine Regel ruht oder wartet: wie bei gewinn (ausloeser_gewinn)."""
 import bisect
-import itertools
 import math
 
-from lotwise.kern import buchen
+from lotwise.ausgabe import rueckgang
 from lotwise.meldungen.ausloeser_gewinn import beispiel_ziel, lage, letzter_kurstag, ziel_einrichten
-from lotwise.meldungen.ausloeser_kurs import _abstand, nur, rechner, schwellen, stille_tage, zahl
+from lotwise.meldungen.ausloeser_kurs import _abstand, nur, rechner, schwellen, zahl
 from lotwise.meldungen.melder import AUSLOESER, Ausloeser, Pruefung
 
 KLEIN = 1e-6         # Prozentpunkte: so viel muss der alte Höchststand übertroffen sein (Rechenrauschen)
@@ -22,9 +21,7 @@ KLEIN = 1e-6         # Prozentpunkte: so viel muss der alte Höchststand übertr
 def _verlauf(dcon, regel, k, ts):
     merk = ("verlauf", regel["ziel"], regel["ziel_id"])
     if merk not in k.merk:
-        ohne = {i: stille_tage(dcon, k, i, buchen.papier_id(dcon, i)) for i in {t["isin"] for t in ts}}
-        v = rechner(dcon, k).index_verlauf(ts, ohne)
-        k.merk[merk] = [t for t, _ in v], [x for _, x in v], list(itertools.accumulate((x for _, x in v), max))
+        k.merk[merk] = rueckgang.verlauf(dcon, k.merk, rechner(dcon, k), ts)
     return k.merk[merk]
 
 
@@ -53,8 +50,9 @@ def _rueckgang(dcon, regel, k):
         i = bisect.bisect_right(vt, ende(tag)) - 1
         if i < 0 or not hoch[i]:
             return None, {}
-        wert = round((1 - v[i] / hoch[i]) * 100, 6)
-        return wert, {**fakten, "datum": tag, "prozent": wert, "hoch_datum": vt[v.index(hoch[i])]}
+        anteil, hoch_tag = rueckgang.stand_am(vt, v, hoch, i)
+        wert = round(anteil * 100, 6)
+        return wert, {**fakten, "datum": tag, "prozent": wert, "hoch_datum": hoch_tag}
     return schwellen(regel, tage, wert_am, par["prozent"], "ueber", par["abstand"])
 
 

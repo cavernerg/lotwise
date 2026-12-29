@@ -1,6 +1,7 @@
 // Rechenkern anwenden: Tranchen im Zeitraum rechnen, offene Einstände und Erlöse aussondern, filtern, gruppieren.
 // Der Server rechnet dasselbe für Meldungen nach (lotwise/ausgabe/kennzahlen.py): Was hier an einer Rechnung geändert wird, dort auch
 // ändern; tests/test_kennzahlen_gleich.py vergleicht beide.
+import { datum } from './format.js';
 
 // Nur Tranchen mit bekanntem Einstand und Erlös gehen in Gewinn, Rendite, „netto eingezahlt“ und Indexvergleich ein. Der Depotwert
 // braucht beides nicht: Er enthält auch die übrigen (offeneRechnen), und die Oberfläche nennt sie bei den anderen Zahlen.
@@ -294,17 +295,18 @@ function stufenAmTag(stufen, tage) {
 // nach wenigen Tagen. Was vor dem ersten oder nach dem letzten Bestand floss (Dividende nach dem Verkauf), zählt an dessen Rand.
 // Findet das Näherungsverfahren nichts (Totalverlust) oder eine Rate, die Gewinn und Verlust vertauscht, gilt Gewinn durch
 // durchschnittlich gebundenes Geld, höchstens −100 %. Das Vorzeichen stimmt also immer mit dem Gewinn überein. Ohne Einsatz null.
-function ergebnisIn(E, rs, g) {
+// zahlungen und gewinn: die des Depots, oder dieselben Käufe im Index (g.idxFl, g.idx.gewinn)
+function ergebnisIn(E, rs, g, zahlungen = g.fl, gewinn = g.gewinn) {
   const mit = rs.filter(r => r.startStk > 0 && r.einsatz > 0);
   if (!mit.length) return null;
   const a0 = Math.min(...mit.map(r => E.ord(r.start))), a1 = Math.max(...mit.map(r => E.ord(r.ende))), spanne = a1 - a0;
   const einsatz = g.einsatz;
-  if (!spanne) return Math.max(-1, g.gewinn / einsatz);        // am selben Tag gekauft und bewertet
-  const fl = g.fl.map(([t, v]) => [(Math.min(Math.max(t, a0), a1) - a0) * 365 / spanne, v]);
+  if (!spanne) return Math.max(-1, gewinn / einsatz);          // am selben Tag gekauft und bewertet
+  const fl = zahlungen.map(([t, v]) => [(Math.min(Math.max(t, a0), a1) - a0) * 365 / spanne, v]);
   const r = E.xirr(fl);
-  if (r != null && r * g.gewinn >= 0) return r;
+  if (r != null && r * gewinn >= 0) return r;
   const gebunden = fl.reduce((s, [t, v]) => s - v * (365 - t) / 365, 0);
-  return Math.max(-1, g.gewinn / (gebunden > 0 ? gebunden : einsatz));
+  return Math.max(-1, gewinn / (gebunden > 0 ? gebunden : einsatz));
 }
 // Rendite je Kalenderjahr im Zeitraum (1.1. bis 31.12., laufendes Jahr bis zum Stand), in jedem Jahr geldgewichtet wie die
 // Jahresrendite der Übersicht. Je Jahr: rendite = Ergebnis des Jahres (nicht hochgerechnet), voll = ganzes Jahr mit Bestand
@@ -312,25 +314,166 @@ function ergebnisIn(E, rs, g) {
 // total: Jahr, in dem alles eingesetzte Geld verloren ging (auch ein angebrochenes). Bleibt im Ganzen ein Verlust, ist das Mittel
 // −100 %; kam später neues Geld und im Ganzen ein Gewinn, zählen die übrigen vollen Jahre, und die Kachel nennt das Jahr.
 const TOTAL = -0.9995;       // steht als −100,0 % da
-export function jahresRenditen(E, ts, ZR, stand) {
-  if (!ts.length) return { jahre: [], mittel: null, voll: 0, total: null };
+export const jahresRenditen = (E, ts, ZR, stand) => jahreMitIndex(E, ts, ZR, stand, null);
+// Dasselbe, je Jahr dazu index: dasselbe Geld an denselben Tagen im Index, gleich gerechnet (nicht die Jahreszahl des Index selbst);
+// null, sobald einem Kauf des Jahres der Indexkurs fehlt (fehlt: wie vielen). mittelIndex: über dieselben vollen Jahre wie mittel;
+// null, wenn darin ein Jahr ohne Index ist oder mittel wegen eines Totalverlusts −100 % ist.
+export function jahreMitIndex(E, ts, ZR, stand, index) {
+  if (!ts.length) return { jahre: [], mittel: null, voll: 0, total: null, mittelIndex: null };
   const erst = ts.map(t => t.seit || t.datum).reduce((a, d) => d < a ? d : a, '9999'), von = ZR.von && ZR.von > erst ? ZR.von : erst, bis = ZR.bis || stand;
   const jahre = [];
   for (let y = +von.slice(0, 4); y <= +bis.slice(0, 4); y++) {
     const a = y + '-01-01', b = y + '-12-31', jv = von > a ? von : a, jb = bis < b ? bis : b;
-    const rs = rechneEcht(E, ts, echtOpt({ von: jv, bis: jb })), g = gruppe(E, rs);
+    const rs = rechneEcht(E, ts, echtOpt({ von: jv, bis: jb }, index)), g = gruppe(E, rs), fehlt = index ? ohneIndex(rs) : 0;
     if (!rs.length) continue;
     const rendite = ergebnisIn(E, rs, g), mit = rs.filter(r => r.startStk > 0);
     // tatsächlicher Beginn: Bestand am Anfang oder der erste Kauf danach; ein früherer, längst verkaufter Kauf macht kein volles Jahr
     const ab = mit.length ? mit.reduce((x, r) => r.start < x ? r.start : x, '9999') : jv, seit11 = mit.length > 0 && ab === a;
-    jahre.push({ jahr: y, von: ab, bis: jb, rendite, gewinn: g.gewinn, voll: seit11 && jb === b, seit11, laufend: jb === stand && jb < b });
+    jahre.push({ jahr: y, von: ab, bis: jb, rendite, gewinn: g.gewinn, voll: seit11 && jb === b, seit11, laufend: jb === stand && jb < b,
+      index: index && !fehlt && g.idx ? ergebnisIn(E, rs, g, g.idxFl, g.idx.gewinn) : null, fehlt });
   }
   const verlust = j => j.rendite != null && j.rendite <= TOTAL;
   const total = jahre.filter(verlust).pop() || null;
   const volle = jahre.filter(j => j.voll && j.rendite != null && !verlust(j));
-  const mittel = total && jahre.reduce((s, j) => s + j.gewinn, 0) < 0 ? -1
-    : volle.length ? Math.pow(volle.reduce((p, j) => p * (1 + j.rendite), 1), 1 / volle.length) - 1 : null;
-  return { jahre, mittel, voll: volle.length, total: total && total.jahr };
+  const alles = total && jahre.reduce((s, j) => s + j.gewinn, 0) < 0, schnitt = k => Math.pow(volle.reduce((p, j) => p * (1 + j[k]), 1), 1 / volle.length) - 1;
+  return { jahre, mittel: alles ? -1 : volle.length ? schnitt('rendite') : null, voll: volle.length, total: total && total.jahr,
+    mittelIndex: !alles && volle.length && volle.every(j => j.index != null) ? schnitt('index') : null };
+}
+// Käufe mit Bestand im Zeitraum, denen der Indexkurs fehlt (eine Dividende nach dem Verkauf braucht keinen)
+const ohneIndex = rs => rs.filter(r => !r.idx && r.startStk > 0).length;
+
+// ---------- Seite „Charts“: Reihen je Tag, immer nach Steuern und mit Erträgen ----------
+// Jeder Punkt ist die Zahl, die „Papiere“ zeigte, endete der Zeitraum an diesem Tag: gruppe() mit bis = Tag (tests/js/charts.test.js).
+
+// Was eine Linie ist: li = 'papier', 'kauf' oder ein Merkmal ('land', 'branche', 'region' …). rs: Ergebnisse nach Steuern (kopfzahlen().rs), offene: aus
+// offeneRechnen. [{schluessel, name, ts, rs, offene, wert}], größte zuerst. Bei Merkmalen ist name der Wert selbst ('–': ohne Angabe),
+// die Beschriftung macht dimWert(). Eine Linie nur aus offenen Käufen hat ts = [].
+export function linienVon(rs, offene, li, P) {
+  const je = new Map(), von = li === 'papier' ? r => r.t.isin : li === 'kauf' ? r => r.t.id : DIM[li];
+  const linie = r => {
+    const k = String(von(r, P));
+    if (!je.has(k)) je.set(k, { schluessel: k, name: li === 'papier' ? P(k).name : li === 'kauf' ? P(r.t.isin).name + ', ' + datum(kauftag(r.t)) : k, ts: [], rs: [], offene: [], wert: 0 });
+    const l = je.get(k);
+    l.wert += r.wert;
+    return l;
+  };
+  for (const r of rs) { const l = linie(r); l.ts.push(r.t); l.rs.push(r); }
+  for (const r of offene) linie(r).offene.push(r);
+  return [...je.values()].sort((a, b) => b.wert - a.wert);
+}
+
+// Warum es zu diesen Käufen keine Linie gibt: 'preis', 'kurs', 'uebertragen' (ganz in ein anderes Depot), 'leer' (im Zeitraum kein Bestand, nur noch
+// Zahlungen) oder 'null' (Kaufpreis null); null: Es gibt
+// eine. rs: gezählte Käufe, offene: die ohne Kaufpreis oder Erlös, g: gruppe() über rs oder null
+const ganzUebertragen = r => r.status === 'verkauft' && r.abgIn.length > 0 && r.abgIn.every(a => a.uebertrag);
+export function ohneLinie(rs, offene, g) {
+  const an = annahme([...rs, ...offene]);
+  return !g ? 'preis' : an && an.ganz ? 'kurs' : rs.every(ganzUebertragen) ? 'uebertragen' : rs.every(r => !r.startStk) ? 'leer' : g.rendite == null ? 'null' : null;
+}
+
+// Tage einer Ansicht als Stelle in D.tage: ab dem ersten Kauf, bei gewähltem Beginn ab dem Handelstag davor (dort steht jede Linie auf 0)
+function achseVon(E, ts, ZR, tage) {
+  if (tage) return { i0: tage.length ? E.tagDecke(tage[0]) : 0, n: tage.length };
+  const ende = E.tagBoden(ZR.bis), ab = ZR.von ? E.tagDecke(ZR.von) - 1 : E.tagDecke(ts.reduce((a, t) => t.datum < a ? t.datum : a, '9999'));
+  const i0 = Math.max(0, Math.min(ab, ende));
+  return { i0, n: ende - i0 + 1 };
+}
+const tageVon = (D, { i0, n }) => D.tage.slice(i0, i0 + n);
+
+// Gewinn, bezahltes Geld und ihr Verhältnis je Tag aus den Ergebnissen rs des ganzen Zeitraums; index: dasselbe Geld im Index (nur Käufe mit
+// r.idx). soll {gewinn, einsatz}: Summe des Rechenkerns; am letzten Tag ersetzt sie den Rundungsrest, eine echte Abweichung bliebe stehen.
+// Zu- und Abgänge liegen je Papier auf den Tagen und werden aufsummiert: Aufwand Papiere mal Tage, nicht Käufe mal Tage.
+//   Was nach dem letzten Tag der Achse gebucht ist, zählt an diesem Tag, wie im Rechenkern.
+//   Übertrag zwischen eigenen Depots: Der Kauf kommt am Eingangstag mit allem, was vorher war; sind beide Seiten dabei, zählt sein Geld ab da einmal.
+function jeTag(E, D, rs, { i0, n }, von, soll, index = null) {
+  const gewinn = new Array(n).fill(null), einsatz = gewinn.slice(), rendite = gewinn.slice(), leer = { gewinn, einsatz, rendite, letzter: -1 };
+  if (!rs.length || n < 1) return leer;
+  const geld = new Float64Array(n), bezahlt = new Float64Array(n), reihen = new Map(), hinaus = new Map();
+  const stelle = d => Math.max(0, Math.min(E.tagDecke(d) - i0, n - 1));
+  for (const r of rs) for (const a of r.abgIn) if (a.uebertrag) hinaus.set(a.uebertrag + '|' + (r.t.seit || r.t.datum), stelle(a.datum));
+  let erster = n, letzter = 0;
+  for (const r of rs) {
+    const { t, abgIn, ertIn, startStk } = r, fl = index ? r.idx.fl : r.fl, ab = von && t.datum < von ? 0 : stelle(t.datum), k = index || t.isin;
+    if (!reihen.has(k)) reihen.set(k, { kurse: (index ? D.index : D.kurse)[k] || [], stk: new Float64Array(n), kost: new Float64Array(n) });
+    const p = reihen.get(k), anteil = !startStk ? 0 : index ? r.einsatz / indexBeginn(E, D, index, r) / startStk : 1, kost = startStk ? r.einsatz / startStk : 0;
+    const lege = (i, stueck) => { p.stk[i] += stueck * anteil; p.kost[i] += stueck * kost; };
+    let rest = startStk, zuletzt = ab;
+    geld[ab] += fl[0][1]; bezahlt[ab] += r.einsatz; lege(ab, startStk);
+    abgIn.forEach((a, j) => { const i = Math.max(ab, stelle(a.datum)); geld[i] += fl[j + 1][1]; lege(i, -a.stueck); rest -= a.stueck; zuletzt = Math.max(zuletzt, i); });
+    lege(zuletzt, r.endStk - rest);                      // Rundungsrest der Stückzahl, den der Rechenkern weglässt
+    ertIn.forEach((e, j) => { const i = Math.max(ab, stelle(e.datum)); if (!index) geld[i] += fl[abgIn.length + 1 + j][1]; zuletzt = Math.max(zuletzt, i); });
+    if (t.uebertrag && hinaus.has(t.uebertrag + '|' + t.seit)) bezahlt[Math.max(ab, hinaus.get(t.uebertrag + '|' + t.seit))] -= r.einsatz;
+    erster = Math.min(erster, ab); letzter = Math.max(letzter, r.endStk > 0 ? n - 1 : zuletzt);
+  }
+  const wert = new Float64Array(n);
+  for (const { kurse, stk, kost } of reihen.values()) {
+    let s = 0, k = 0;
+    for (let i = 0; i <= letzter; i++) { s += stk[i]; k += kost[i]; if (s > 1e-9) { const x = kurse[i0 + i]; wert[i] += x != null ? s * x : k; } }
+  }
+  let g = 0, b = 0;
+  for (let i = 0; i <= letzter; i++) {
+    g += geld[i]; b += bezahlt[i];
+    if (i < erster) continue;
+    const x = g + wert[i], genau = i === letzter && Math.abs(x - soll.gewinn) < 1e-6 && Math.abs(b - soll.einsatz) < 1e-6;
+    gewinn[i] = genau ? soll.gewinn : Math.abs(x) < 1e-7 ? 0 : x; einsatz[i] = genau ? soll.einsatz : b;
+    rendite[i] = einsatz[i] > 0 ? gewinn[i] / einsatz[i] : null;
+  }
+  return { gewinn, einsatz, rendite, letzter };
+}
+// Indexkurs, zu dem ein Kauf in den Index ging, wie im Rechenkern: am Kauftag, zu Beginn des Zeitraums am Handelstag davor
+function indexBeginn(E, D, index, r) {
+  if (r.imZeitraum) return E.idxAm(index, r.start);
+  const i = E.tagDecke(r.start) - 1;
+  return D.index[index][i >= 0 ? i : E.tagBoden(r.start)];
+}
+
+// linien: [{schluessel, ts}], ts nur Käufe mit Kaufpreis und Erlös. {tage, linien: [{schluessel, gewinn, einsatz, rendite, ende}]}: null vor dem ersten Kauf und
+// nach dem Ende; ende: Tag der Achse mit der letzten Zahlung, wenn nichts mehr im Bestand ist. Letzter Wert = gruppe(E, rs).gewinn und .rendite.
+export function reihen(E, D, linien, ZR) {
+  const a = achseVon(E, linien.flatMap(l => l.ts), ZR), opt = echtOpt(ZR);
+  return { tage: tageVon(D, a), linien: linien.map(l => {
+    const rs = rechneEcht(E, l.ts, opt), { letzter, ...r } = jeTag(E, D, rs, a, ZR.von, gruppe(E, rs));
+    return { schluessel: l.schluessel, ...r, ende: letzter < 0 || rs.some(x => x.endStk > 0) ? null : D.tage[a.i0 + letzter] };
+  }) };
+}
+// Dasselbe Geld an denselben Tagen im Index, geteilt durch dasselbe Bezahlte. tage: die Achse aus reihen(), sonst beginnt die Reihe mit dem
+// ersten Kauf aus ts. fehlt > 0: So vielen Käufen fehlt der Indexkurs, die Reihe gilt nur für die übrigen; der Vergleich zeichnet sie dann nicht.
+export function indexReihe(E, D, ts, ZR, index, tage) {
+  const a = achseVon(E, ts, ZR, tage), rs = rechneEcht(E, ts, echtOpt(ZR, index)), mit = rs.filter(r => r.idx), g = gruppe(E, mit);
+  const { gewinn, rendite } = jeTag(E, D, mit, a, ZR.von, { gewinn: g.idx ? g.idx.gewinn : 0, einsatz: g.einsatz }, index);
+  return { tage: tageVon(D, a), gewinn, rendite, fehlt: ohneIndex(rs) };
+}
+// Der längste der Zeiträume wahl (Schlüssel für E.zeitraum, bei gleicher Länge der frühere in der Liste), in dem jeder Kauf aus ts mit Bestand einen
+// Indexkurs hat; null, wenn es keinen gibt
+export function zeitraumMitIndex(E, D, ts, index, wahl) {
+  const laenge = ({ von, bis }) => E.ord(bis) - E.ord(von);
+  const treffer = wahl.map(zr => [zr, E.zeitraum(zr)]).sort((a, b) => laenge(b[1]) - laenge(a[1])).find(([, ZR]) => {
+    const rs = rechneEcht(E, ts, echtOpt(ZR, index));
+    return rs.some(r => r.startStk > 0) && !ohneIndex(rs);
+  });
+  return treffer ? treffer[0] : null;
+}
+// „Gewinn gegen den Index“ in Euro: beide Reihen nur über Käufe mit Indexkurs, Ende = ggIndex().gewinn und .index. fehlt: so viele Käufe
+// zählen auf keiner Seite. Ohne Index oder ohne einen vergleichbaren Kauf ist index null und gewinn der über alle Käufe.
+export function gegenIndexReihe(E, D, ts, ZR, index) {
+  const a = achseVon(E, ts, ZR), rs = rechneEcht(E, ts, echtOpt(ZR, index)), v = ggIndex({ rs }), g = gruppe(E, v ? v.mit : rs);
+  return { tage: tageVon(D, a), gewinn: jeTag(E, D, g.rs, a, ZR.von, g).gewinn, index: v && jeTag(E, D, g.rs, a, ZR.von, { gewinn: v.index, einsatz: g.einsatz }, index).gewinn, fehlt: v ? v.fehlt : rs.length };
+}
+
+// Jahresrechnung, nur Wertpapiere, ältestes Jahr zuerst: anfang + netto + kurse + ertraege + kosten + weiteres = ende, und ende ist der
+// Anfang des nächsten Jahres. offene: Käufe ohne Kaufpreis oder Erlös; ihr Wert am Jahresende steht für sich in ohnePreis. depots wie bei
+// ohnePapier (null: alle). Beginnt mit dem ersten Jahr der Kurse; Jahre ohne jeden Vorgang und Bestand fehlen.
+export function jahresRechnung(E, D, ts, offene, ZR, depots = null) {
+  const alles = ohnePapier(D, ZR, depots), erst = [...ts, ...offene, ...alles].reduce((a, x) => x.datum < a ? x.datum : a, '9999');
+  const ab = [ZR.von || '', erst, (D.tage[0] || '9999').slice(0, 4) + '-01-01'].reduce((a, b) => a > b ? a : b), aus = [];
+  for (let y = +ab.slice(0, 4); y <= +ZR.bis.slice(0, 4); y++) {
+    const a = y + '-01-01', b = y + '-12-31', zr = { von: ZR.von > a ? ZR.von : a, bis: ZR.bis < b ? ZR.bis : b };
+    const ohne = ohnePapier(D, zr, depots), z = kopfzahlen(E, ts, zr, null, ohne), os = offeneRechnen(E, offene, echtOpt(zr)), t = z.teile;
+    if (!z.rs.length && !ohne.length && !os.length) continue;
+    aus.push({ jahr: y, von: ab > zr.von ? ab : zr.von, bis: zr.bis, anfang: z.anfang, netto: z.netto, kurse: t.kurs + t.verkauf, ertraege: t.ertraege, kosten: t.kosten + (t.ohne || 0),
+      weiteres: (t.sach || 0) + (t.rueck || 0), ende: z.wert, ohnePreis: offenerWert(os) });
+  }
+  return aus;
 }
 
 // Erträge je Kalenderjahr mit derselben Abgrenzung wie die Übersicht (kopfzahlen): [[jahr, {b, n, st, sp, extra, rueck, sach, z}]]
@@ -350,6 +493,19 @@ export function ertragJahre(gef) {
   return [...j].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([y, { ids, ...a }]) => [y, { ...a, z: ids.size }]);
 }
 
+// Eine Zeile je Tag, Papier und Art, die jüngste zuerst (eine Zahlung verteilt sich auf mehrere Käufe); fehlt: Buchungen darin, deren Beleg fehlt
+export function zahlungen(gef) {
+  const je = new Map();
+  for (const r of gef) for (const e of r.ertIn) {
+    const k = e.datum + r.t.isin + e.typ;
+    if (!je.has(k)) je.set(k, { tag: e.datum, isin: r.t.isin, typ: e.typ, aus: e.aus, b: 0, n: 0, ohne: false, fehlt: new Set(), belege: new Set(), zahlung: istZahlung(e), ids: new Set() });
+    const a = je.get(k);
+    a.ids.add(e.buchung_id); if (e.selbst_gebucht) a.selbst_gebucht = e.selbst_gebucht; a.b += e.brutto; a.n += e.netto; if (e.ohne_beleg) a[kommtNicht(e) ? 'keiner' : 'ohne'] = true;
+    if (belegOffen(e)) a.fehlt.add(e.buchung_id);
+    if (/^dok\/\d+$/.test(e.beleg || '')) a.belege.add(e.beleg);
+  }
+  return [...je.values()].sort((a, b) => a.tag < b.tag ? 1 : a.tag > b.tag ? -1 : 0);
+}
 // Ausgezahlt nach Steuern aus Käufen ohne Kaufpreis oder Erlös (offeneRechnen), getrennt wie in kopfzahlen: Der Gewinn enthält das nicht,
 // die Seite Dividenden & Zinsen schon. Die Übersicht nennt es daneben.
 export function offeneErtraege(os) {
@@ -361,7 +517,7 @@ export function offeneErtraege(os) {
 // Dimensionen für Filter und Zusammenlegen: [schluessel, wert(r, P)]; Beschriftungen in texte.js (T.dim).
 export const DIMS = [
   ['land', (r, P) => P(r.t.isin).land || '–'], ['art', (r, P) => P(r.t.isin).art || '–'], ['anlageklasse', (r, P) => P(r.t.isin).anlageklasse || '–'],
-  ['branche', (r, P) => P(r.t.isin).branche || '–'], ['waehrung', (r, P) => P(r.t.isin).waehrung || '–'], ['herkunft', r => r.t.herkunft],
+  ['branche', (r, P) => P(r.t.isin).branche || '–'], ['region', (r, P) => P(r.t.isin).region || '–'], ['papier', r => r.t.isin], ['waehrung', (r, P) => P(r.t.isin).waehrung || '–'], ['herkunft', r => r.t.herkunft],
   ['jahr', r => kauftag(r.t).slice(0, 4)], ['status', r => r.status], ['beleg', r => ohneBeleg(r.t) ? 'ohne' : 'mit'],
   ['kurs', r => r.endStk > 0 && r.kursEnde == null ? 'ohne' : 'mit'], ['depot', r => r.t.depot],
   ['einstand', r => !gezaehlt(r.t) ? 'offen' : geschaetzt(r.t) ? 'geschaetzt' : 'belegt']];   // „offen“ gibt es nur als Link (Ergebnisse aus offeneRechnen)
@@ -396,6 +552,9 @@ export function filtere(rs, f, q, P) {
 const eigene = x => (x.korrigiert || []).length > 0 || x.einstand_quelle === 'eigen';
 export const kommtNicht = x => (x.korrigiert || []).includes('beleg_erwartet');           // „Es gibt keinen Beleg“: nichts mehr zu tun
 const teileVon = t => [t, ...(t.abgaenge || []), ...(t.ertraege || [])];
+export const belegOffen = x => !!x.ohne_beleg && !kommtNicht(x);
+// Bei wie vielen Buchungen der Beleg fehlt: Eine Zahlung oder ein Verkauf aus mehreren Käufen zählt einmal, wie in strich()
+export const belegeOhne = l => new Set(l.filter(belegOffen).map(x => x.buchung_id)).size;
 // Beleg zu Kauf, jedem Abgang und jedem Ertrag; ohneBeleg() oben prüft Erträge nicht und bleibt für den Filter
 export const allesBelegt = t => teileVon(t).every(x => x.ohne_beleg === false);
 

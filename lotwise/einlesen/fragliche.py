@@ -8,7 +8,7 @@ from decimal import Decimal as D
 from lotwise.einlesen import annahme, buchen_aus_extrakt as bx, konto, papiervorschlag, pruefliste, sammelweg, selbst, vorschlaege, zuordnung
 from lotwise.kern import buchen, verknuepfen
 from lotwise.kern.ableitung import FESTGESCHRIEBEN, KEIN_KORRIGIERT, NEUPRUEFUNG
-from lotwise.kern.buchen import Konflikt, Regelverstoss
+from lotwise.kern.buchen import Konflikt, Regelverstoss, zitat
 from lotwise.kurse.stammdaten import BANKNAME_RECHT
 
 MUSTER = ("kauf_doppelt", "kaufpreis_als_steuer", "anrecht_fremdes_papier", "fremdwaehrung_als_euro", "gutschrift_ohne_art")
@@ -166,7 +166,7 @@ def anlegen(c):
         text = TEXT.get(f["muster"])
         if text is None:
             papier = c.execute("SELECT name FROM papier WHERE id = ?", (f["papier"],)).fetchone()[0]
-            text = f"Das Anrecht „{f['name']}“ ist dem Papier „{papier}“ zugeordnet; der Name stimmt nur im ersten Wort überein. Stimmt die Zuordnung?"
+            text = f"Das Anrecht {zitat(f['name'])} ist dem Papier {zitat(papier)} zugeordnet; der Name stimmt nur im ersten Wort überein. Stimmt die Zuordnung?"
         pruefliste.anlegen(c, "kapitalmassnahme", f["schluessel"], text, unterart=FRAGEN[f["muster"]], papier_id=f["papier"],
                            buchung_id=f["buchungen"][0] if len(f["buchungen"]) == 1 else None,
                            daten={k: f[k] for k in ("buchungen", "zeilen", "kennung", "name", "stueck")})

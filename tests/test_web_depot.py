@@ -63,7 +63,7 @@ def test_gzip_etag_und_kopfzeilen(c, con):
     assert r.headers["content-encoding"] == "gzip"
     assert r.headers["etag"] == depot_json.etag(db.datenstand(con), "test", "muster")
     assert r.headers["etag"].startswith(f'"{db.datenstand(con)}-test-')
-    assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["cache-control"] == "no-store"
     assert int(r.headers["content-length"]) < len(r.content) / 3
 
 

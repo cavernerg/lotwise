@@ -5,8 +5,15 @@
   Konto und falsches Passwort: dieselbe Arbeit und dieselbe Antwort. Passwörter nach NFKC, leicht zu ratende abgelehnt.
 - Bremse ohne Aussperren: eng je Name und Adresse zusammen (IPv6 je /64), dazu je Adresse über alle Namen; je Name allein nur
   ein großer Vorrat, der nachwächst (BREMSE_NAME, BREMSE_NAME_JE): eine einzelne Adresse kann ihn nicht aufbrauchen, also den
-  Inhaber an einer anderen nicht aussperren. Ein Browser mit früherer erfolgreicher Anmeldung (Gerät) zählt nur für sich. Jeder Versuch zählt schon beim Start, Erfolg nimmt ihn zurück. Wartezeit wächst, endet aber
-  immer (BREMSE_MAX). Ändern (Passwort, SSO) hat eine eigene Bremse je Konto.
+  Inhaber an einer anderen nicht aussperren. Ein Browser mit früherer erfolgreicher Anmeldung (Gerät) zählt nur für sich. Jeder
+  Versuch zählt schon beim Start, Erfolg nimmt ihn zurück. Wartezeit wächst, endet aber immer (BREMSE_MAX) und klingt danach ab.
+  Ändern (Passwort, SSO) hat eine eigene Bremse je Konto.
+- Geteilte Adresse (Büro, Mobilfunk, Proxy): Ist sie gebremst, hat jeder Name dort noch VORTRITT Versuche am Tag, je Adresse einen
+  alle VORTRITT_PAUSE Sekunden (begrenzt die Rechenzeit). Fremde Fehlversuche mit anderen Namen halten so nur Sekunden auf. Damit mit
+  immer neuen Namen niemand den ganzen Tag weiterrät, ist auch das ein Vorrat je Adresse: nach VORTRITT_ADRESSE Fehlversuchen nur noch
+  einer alle VORTRITT_JE Sekunden. Länger wartet dort auch dann niemand, der an dieser Adresse noch nichts falsch gemacht hat.
+- Springt die Uhr zurück, gilt ein Zeitpunkt in der Zukunft als jetzt (_uhr_gestellt): nie mehr als die gewöhnliche Wartezeit.
+- SSO-Start und Einladung haben keine Bremse: dort gibt es nichts zu raten (256 Bit), und auf dem Server bleibt nichts liegen.
 - Neuer oder ersetzter Anmeldeweg (Passwort, SSO-Verknüpfung) nur mit dem bisherigen Passwort, ohne Passwort nur mit frischer
   SSO-Anmeldung (FRISCH); danach enden alle anderen Sitzungen des Kontos.
 - Anmeldung und Sitzung entstehen in einer Transaktion gegen denselben Hash: ein Passwortwechsel dazwischen gewinnt.
@@ -55,11 +62,17 @@ BREMSE_ADRESSE = 20       # je Adresse über alle Namen
 BREMSE_NAME = 100         # Vorrat an Versuchen je Name über alle Adressen …
 BREMSE_NAME_JE = 120      # … und alle so viele Sekunden einer dazu (30 je Stunde; eine gebremste Adresse schafft höchstens 4)
 BREMSE_MAX = 900          # längste Wartezeit in Sekunden
-BREMSE_VERGESSEN = 86400  # Fehlversuche älter als ein Tag zählen nicht mehr
+BREMSE_STUFEN = 10        # nach so vielen Verdopplungen ist BREMSE_MAX erreicht; höher steigt die Stufe nicht
+BREMSE_ABKLINGEN = 1800   # Sekunden Ruhe nach der Wartezeit, in denen die Stufe um eins sinkt (nie kürzer als BREMSE_MAX)
+BREMSE_VERGESSEN = 86400  # Einträge der Bremse, die älter sind, zählen nicht mehr und werden gelöscht …
+RAEUMEN = 3600            # … höchstens so oft
+VORTRITT = 3              # Versuche je Name an einer gebremsten Adresse, bis einen Tag lang keiner mehr kam
+VORTRITT_PAUSE = 10       # Sekunden zwischen solchen Versuchen, je Adresse
+VORTRITT_ADRESSE = 300    # Vorrat solcher Versuche je Adresse über alle Namen (knapp eine Stunde lang ohne Pause) …
+VORTRITT_JE = 300         # … und alle so viele Sekunden Ruhe einer dazu
 FRISCH = 600              # Konto ohne Passwort: Zugang ändern nur mit SSO-Anmeldung, die höchstens so alt ist
 TAG = 86400
 CODE_ZEICHEN = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-OIDC_FREI = 30            # SSO-Starts je Adresse ohne Wartezeit (ein Erfolg setzt zurück)
 VERLAUF_MAX = 50          # Einträge im Verlauf je Konto und Art
 WARTENDE_MAX = 8          # Anmeldungen, die auf eine freie Rechnung warten; mehr bekommen sofort 429
 _RECHNER = None
@@ -305,6 +318,7 @@ class Konten:
         self.wurzel, self.einst = Path(wurzel), einst
         self.datei = self.wurzel / "konten.sqlite"
         self.code = None
+        self._geraeumt = 0.0          # wann zuletzt alte Einträge der Bremse gelöscht wurden
         self.sso_aktiv = True         # einrichten(app) setzt False, wenn kein Anbieter eingestellt ist
         self.sso_issuer = None        # eingestellter Anbieter; Verknüpfungen mit anderem Issuer zählen nicht als Zugang
 
@@ -367,23 +381,61 @@ class Konten:
 
     # --- Bremse ---
 
-    def _gebremst(self, con, schluessel):
-        jetzt = uhr()
+    @staticmethod
+    def _zeile(con, s):
+        return con.execute("SELECT fehler, zuletzt FROM bremse WHERE schluessel = ?", (s,)).fetchone()
+
+    def _stufe(self, con, s, jetzt):
+        """(Stufe, Wartezeit). Die Wartezeit verdoppelt sich je Fehlversuch bis BREMSE_MAX. Ist sie um, sinkt die Stufe je
+        BREMSE_ABKLINGEN Sekunden ohne Versuch um eins: Pausen bringen so nie mehr Versuche als sofort weiterzumachen."""
+        r = self._zeile(con, s)
+        if not r:
+            return 0, 0
+        frei = BREMSE_ADRESSE if s.startswith(("a:", "k:")) else BREMSE_FREI
+        stufe = min(r["fehler"], frei + BREMSE_STUFEN)
+        ruhe = jetzt - r["zuletzt"] - (min(2 ** (stufe - frei), BREMSE_MAX) if stufe >= frei else 0)
+        return (stufe, math.ceil(-ruhe)) if ruhe < 0 else (max(0, stufe - int(ruhe // BREMSE_ABKLINGEN)), 0)
+
+    def _vortritt(self, con, na, a, jetzt):
+        """Wartezeit an einer gebremsten Adresse für einen Namen, der dort in letzter Zeit höchstens VORTRITT Versuche brauchte;
+        None: kein Vortritt mehr. Zählt für jeden Namen gleich, ob es das Konto gibt oder nicht."""
+        r = self._zeile(con, "v:" + na[3:])
+        if r and r["fehler"] >= VORTRITT and r["zuletzt"] >= jetzt - BREMSE_VERGESSEN:
+            return None
+        vt = self._zeile(con, "vt:" + a[2:])
+        zuletzt = max(z["zuletzt"] for z in (self._zeile(con, a), vt) if z)
+        frei = vt["zuletzt"] + VORTRITT_JE - jetzt if self._vorrat(vt, jetzt) >= VORTRITT_ADRESSE else 0
+        return max(0, math.ceil(zuletzt + VORTRITT_PAUSE - jetzt), math.ceil(frei))
+
+    @staticmethod
+    def _vorrat(vt, jetzt):
+        """Wie viele Versuche mit Vortritt diese Adresse verbraucht hat; je VORTRITT_JE Sekunden Ruhe einer weniger."""
+        return max(0, vt["fehler"] - int((jetzt - vt["zuletzt"]) // VORTRITT_JE)) if vt else 0
+
+    @staticmethod
+    def _uhr_gestellt(con, schluessel, jetzt):
+        """Die Uhr ging vor und ist gestellt: Einträge aus der Zukunft auf jetzt setzen (den Vorrat je Name, der nie
+        weiter voraus liegen kann, auf voll). Gespeichert, sonst begänne die Wartezeit bei jedem Versuch neu."""
+        alle = [*schluessel, *("v:" + s[3:] for s in schluessel if s.startswith("na:")), *("vt:" + s[2:] for s in schluessel if s.startswith("a:"))]
+        for s in alle:
+            spaetestens = jetzt + BREMSE_NAME * BREMSE_NAME_JE if s.startswith("n:") else jetzt
+            con.execute("UPDATE bremse SET zuletzt = ? WHERE schluessel = ? AND zuletzt > ?", (jetzt, s, spaetestens))
+
+    def _pruefen(self, con, schluessel, jetzt):
+        """(Wartezeit, Schlüssel, die dieser Versuch zählt)"""
+        zaehlen = []
         for s in schluessel:
-            r = con.execute("SELECT fehler, zuletzt FROM bremse WHERE schluessel = ?", (s,)).fetchone()
-            if not r or r["zuletzt"] < jetzt - BREMSE_VERGESSEN:
-                continue
             if s.startswith("n:"):               # zuletzt: Zeitpunkt, zu dem der Vorrat wieder voll ist
-                warten = r["zuletzt"] - jetzt - (BREMSE_NAME - 1) * BREMSE_NAME_JE
-                if warten > 0:
-                    return math.ceil(warten)
-                continue
-            frei = BREMSE_ADRESSE if s.startswith(("a:", "k:")) else OIDC_FREI if s.startswith("o:") else BREMSE_FREI
-            if r["fehler"] >= frei:
-                warten = min(2 ** min(r["fehler"] - frei, 20), BREMSE_MAX) - (jetzt - r["zuletzt"])
-                if warten > 0:
-                    return math.ceil(warten)
-        return 0
+                r = self._zeile(con, s)
+                warten, dazu = r["zuletzt"] - jetzt - (BREMSE_NAME - 1) * BREMSE_NAME_JE if r else 0, [s]
+            else:
+                warten, dazu = self._stufe(con, s, jetzt)[1], [s]
+                if warten and s.startswith("a:") and (kurz := self._vortritt(con, schluessel[0], s, jetzt)) is not None:
+                    warten, dazu = min(warten, kurz), ["v:" + schluessel[0][3:], "vt:" + s[2:]]
+            if warten > 0:
+                return math.ceil(warten), []
+            zaehlen += dazu
+        return 0, zaehlen
 
     @staticmethod
     def _bremse(schluessel, adresse):
@@ -392,28 +444,46 @@ class Konten:
         return [f"na:{name}:{adresse or '-'}", "n:" + name] + (["a:" + adresse] if adresse else [])
 
     def _versuch(self, schluessel, konto_id=None):
-        """Prüft die Bremse und zählt den Versuch sofort (eine Transaktion): parallele Versuche umgehen sie nicht."""
-        jetzt = uhr()
+        """Prüft die Bremse und zählt den Versuch sofort (eine Transaktion): parallele Versuche umgehen sie nicht. Gibt für
+        _erfolg {Schlüssel: (Stand davor oder None, Stand danach)}."""
+        gezaehlt = {}
         with self._tx() as con:
-            warten = self._gebremst(con, schluessel)
-            if not warten:
-                for s in schluessel:
-                    if s.startswith("n:"):
-                        con.execute("""INSERT INTO bremse VALUES (?, 1, ?) ON CONFLICT(schluessel) DO UPDATE SET
-                                       zuletzt = max(zuletzt, ?) + ?""", (s, jetzt + BREMSE_NAME_JE, jetzt, BREMSE_NAME_JE))
-                        continue
-                    con.execute("""INSERT INTO bremse VALUES (?, 1, ?) ON CONFLICT(schluessel) DO UPDATE SET
-                                   fehler = CASE WHEN zuletzt < ? THEN 1 ELSE fehler + 1 END, zuletzt = excluded.zuletzt""",
-                                (s, jetzt, jetzt - BREMSE_VERGESSEN))
+            jetzt = uhr()                        # erst mit der Sperre: sonst läge ein gleichzeitiger Versuch, der vorher schreibt, in der Zukunft
+            self._uhr_gestellt(con, schluessel, jetzt)
+            if not 0 <= jetzt - self._geraeumt < RAEUMEN:
+                con.execute("DELETE FROM bremse WHERE zuletzt < ?", (jetzt - BREMSE_VERGESSEN,))
+                self._geraeumt = jetzt
+            warten, zaehlen = self._pruefen(con, schluessel, jetzt)
+            for s in zaehlen:
+                r = self._zeile(con, s)
+                if s.startswith("n:"):
+                    neu = 1, max(r["zuletzt"] if r else jetzt, jetzt) + BREMSE_NAME_JE
+                elif s.startswith("v:"):         # klingt nicht ab: VORTRITT Versuche, bis einen Tag lang keiner mehr kam
+                    neu = r["fehler"] + 1 if r and r["zuletzt"] >= jetzt - BREMSE_VERGESSEN else 1, jetzt
+                elif s.startswith("vt:"):
+                    neu = self._vorrat(r, jetzt) + 1, jetzt
+                else:
+                    neu = self._stufe(con, s, jetzt)[0] + 1, jetzt
+                con.execute("INSERT OR REPLACE INTO bremse VALUES (?, ?, ?)", (s, *neu))
+                gezaehlt[s] = tuple(r) if r else None, neu
         if warten:
             log.warning("bremse konto=%s warten=%d", konto_id or "-", warten)
             raise Gebremst("Zu viele Fehlversuche. Bitte warte kurz.", warten=warten)
+        return gezaehlt
 
-    def _erfolg(self, con, schluessel):
-        """Erfolg: Name, Gerät, Konto zurücksetzen; die Adresse nur um diesen Versuch."""
-        for s in schluessel:
-            if s.startswith("a:"):
+    def _erfolg(self, con, gezaehlt):
+        """Erfolg: Name, Gerät, Konto zurücksetzen. Was für die ganze Adresse zählt, steht danach wie vor diesem Versuch, auch der
+        Beginn der Wartezeit; kam inzwischen ein anderer Versuch dazu, geht nur dieser eine ab."""
+        for s in gezaehlt:
+            if not s.startswith(("a:", "v:", "vt:")):
+                con.execute("DELETE FROM bremse WHERE schluessel = ?", (s,))
+                continue
+            davor, danach = gezaehlt[s]
+            r = self._zeile(con, s)
+            if r and tuple(r) != danach:
                 con.execute("UPDATE bremse SET fehler = max(fehler - 1, 0) WHERE schluessel = ?", (s,))
+            elif davor:
+                con.execute("UPDATE bremse SET fehler = ?, zuletzt = ? WHERE schluessel = ?", (*davor, s))
             else:
                 con.execute("DELETE FROM bremse WHERE schluessel = ?", (s,))
 
@@ -602,7 +672,7 @@ class Konten:
                 "SELECT 1 FROM geraet WHERE hash = ? AND konto_id = ?", (_h(geraet), r["id"])).fetchone())
         konto_id = r["id"] if r else None
         bremse = ["g:" + _h(geraet).hex()] if vertraut else self._bremse(s, adresse)
-        self._versuch(bremse, konto_id)
+        gezaehlt = self._versuch(bremse, konto_id)
         gespeichert = r["hash"] if r and r["hash"] else None
         ok = pruefe_passwort(passwort, gespeichert or _attrappe())
         token = None
@@ -611,7 +681,7 @@ class Konten:
             with self._tx() as con:
                 if con.execute("UPDATE konto SET hash = ?, zuletzt = ? WHERE id = ? AND hash = ? AND gesperrt = 0",
                                (neu, uhr(), konto_id, gespeichert)).rowcount == 1:
-                    self._erfolg(con, bremse)
+                    self._erfolg(con, gezaehlt)
                     if sitzung is not None:
                         token = self._sitzung(con, konto_id, "passwort", sitzung.get("geraet", ""), sitzung.get("alt"))
                 else:
@@ -621,14 +691,6 @@ class Konten:
             raise _abgewiesen()
         log.info("anmeldung ok konto=%d art=passwort", konto_id)
         return (konto_id, token) if sitzung is not None else konto_id
-
-    def oidc_versuch(self, adresse):
-        """Bremse für SSO-Starts je Adresse (ohne Adresse gemeinsam); ein erfolgreicher Rücksprung setzt zurück."""
-        self._versuch(["o:" + (adresse or "-")])
-
-    def oidc_erfolg(self, adresse):
-        with self._tx() as con:
-            self._erfolg(con, ["o:" + (adresse or "-")])
 
     def geraet_anlegen(self, konto_id, vorhanden=None):
         """Kennung des bekannten Browsers. Ein gültiges Gerät dieses Kontos gilt weiter (nur sein Datum wird erneuert), damit
@@ -694,7 +756,7 @@ class Konten:
             self._ki_widerrufen(con, konto_id, durch)
             name = hashlib.sha256(r["schluessel"].encode()).hexdigest()
             self._erfolg(con, ["n:" + name, f"p:{int(konto_id)}"])
-            con.execute("DELETE FROM bremse WHERE schluessel LIKE ?", (f"na:{name}:%",))
+            con.execute("DELETE FROM bremse WHERE schluessel LIKE ? OR schluessel LIKE ?", (f"na:{name}:%", f"v:{name}:%"))
         log.info("passwort gesetzt konto=%d", konto_id)
 
     # --- Sitzungen ---

@@ -27,6 +27,8 @@ def test_ohne_angabe_und_angaben_ergaenzen_getrennt(seite, breite):
         route.fulfill(json=j)
     s.page.route(re.compile(r".*/api/depot$"), ohne)
     p = s.oeffne("#/uebersicht?auf=land")
+    if breite == 390:
+        s.aufklappen("#h-auf .k-knopf")
     name = p.locator("#cAuf .name", has_text="Ohne Angabe")
     oben, unten = name.locator("a").first.bounding_box(), name.get_by_role("link", name="Angaben ergänzen").bounding_box()
     assert unten["y"] >= oben["y"] + oben["height"] - 2
@@ -37,8 +39,8 @@ def test_ohne_angabe_und_angaben_ergaenzen_getrennt(seite, breite):
 @pytest.mark.parametrize("breite", [1440, 390])
 @pytest.mark.parametrize("adresse", ["#/uebersicht", "#/ertraege", "#/belege", "#/belege?t=bank", "#/papier/ZZ00POLA0004"])
 def test_benachrichtigen_buendig(seite, breite, adresse):
-    if breite < 760 and "papier" in adresse:
-        pytest.skip("steht dort unter den Zahlen (test_seiten_klar.py)")
+    if breite < 760 and ("papier" in adresse or "uebersicht" in adresse):
+        pytest.skip("steht dort unter den Zahlen (test_seiten_klar.py, test_uebersicht_gewinn_oben.py)")
     s = seite(breite)
     p = s.oeffne(adresse)
     k = p.locator("#meldenBei").first

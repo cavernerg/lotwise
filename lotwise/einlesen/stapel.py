@@ -26,15 +26,17 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 import time
+import zlib
 from dataclasses import dataclass
 from fractions import Fraction
 
-from lotwise import db
+from lotwise import db, plaetze
 from lotwise.einlesen import bewegungen, datei_gemeinsam as g, datei_lotwise, datei_pp, datei_wealthfolio, kontobuchungen
 from lotwise.kern import ableitung, buchen, kandidaten
 from lotwise.kern.ableitung import ABGANG, ERTRAG, KONTO
-from lotwise.kern.buchen import Konflikt, Regelverstoss, Ungueltig
+from lotwise.kern.buchen import Konflikt, Regelverstoss, Ungueltig, genannt, zitat
 from lotwise.kern.regeln import FELDER, TEXT_LAENGE, zu_lang
 from lotwise.kurse import stammdaten
 from lotwise.zahlen import e6, euro, rund_e6, stueck
@@ -45,6 +47,7 @@ WAEHLBAR = ("neu", "schon_gebucht", "doppelt_verdacht", "papier_unbekannt")
 OPTIONEN = {"dezimal": ("komma", "punkt"), "datum": ("tag_monat", "monat_tag"), "einheit": ("prozent", "stueck"),
             "waehrung": ("papier", "eur"), "betrag_kurs": ("betrag", "errechnet"), "umtausch": ("damalig", "datei")}
 MAX_BYTES = 10 * 2**20
+GROSS_AB = 128 * 2**10        # Bytes: Eine größere Datei braucht beim Einordnen bis zu 140 MiB und dafür einen großen Platz (lotwise/plaetze.py)
 NEUE_DEPOTS = 50              # so viele Depots legt eine Datei höchstens an
 VORSCHLAG_FRIST = 15          # Sekunden Stammdaten-Suche je Vorschau; danach gilt der Name aus der Datei
 PAPIERFELDER = ("isin", "name", "wkn", "waehrung", "art", "land", "branche", "anlageklasse", "kursquelle", "symbol", "boerse")
@@ -65,7 +68,9 @@ VERLOREN = {"lotwise": ["Belege und Verlauf", "Stornos (Storno und Original fehl
                         "bei Buchungen mit bestätigter Abweichung das Brutto (wird aus dem Netto gerechnet)"],
             **datei_pp.VERLOREN, "wealthfolio": datei_wealthfolio.VERLOREN}
 ZEILENFEHLER = (ValueError, ArithmeticError)   # kaputte Werte einer Zeile werden nicht_lesbar, nie 500
-_VORSCHAUEN = collections.OrderedDict()        # (Datenbank, sha256, Antworten) -> (datenstand, Zeilen)
+_VORSCHAUEN = collections.OrderedDict()        # (Datenbank, sha256, Antworten) -> (datenstand, Zeilen gepackt: _packen)
+_merken_sperre = threading.Lock()              # alle Konten teilen sich _VORSCHAUEN, die Schreibsperre gilt nur je Konto
+VORSCHAUEN_BYTES = 8 * 2**20                   # alle zusammen; eine Datei mit 20.000 Zeilen braucht rund 1 MiB
 
 
 @dataclass
@@ -144,7 +149,7 @@ def _depot(c, name, hin, angelegt):
         r = c.execute("SELECT id FROM depot WHERE lower(name) = lower(?) OR id = ?", (name, name)).fetchone()
         if r:
             return r[0]
-        hin.append(f"Depot „{name}“ wird angelegt")
+        hin.append(f"Depot {zitat(name)} wird angelegt")
         return _neues_depot(c, name, angelegt)
     ids = [r[0] for r in c.execute("SELECT id FROM depot")]
     if len(ids) > 1:
@@ -160,7 +165,7 @@ def _papier(c, k, spalte, platzhalter):
     damit auch spätere Zeilen desselben Papiers als neu gelten."""
     if k.get("isin"):
         if not ISIN.fullmatch(k["isin"]):
-            raise g.Unlesbar(f"„{k['isin'][:20]}“ ist keine ISIN", spalte=spalte)
+            raise g.Unlesbar(f"{zitat(k['isin'][:20])} ist keine ISIN", spalte=spalte)
         pid = buchen.papier_id(c, k["isin"])
         if pid is not None and k["isin"] in platzhalter:
             return pid, k["isin"], True
@@ -179,7 +184,7 @@ def _papier(c, k, spalte, platzhalter):
             c.execute("""SELECT k.papier_id FROM papier_kennung k JOIN papier p ON p.id = k.papier_id
                          WHERE k.typ = ? AND k.kennung = ? AND p.ist_index = 0""", (typ, k[typ])).fetchone()
         if r is None:
-            raise g.Unlesbar(f"{typ.upper() if typ == 'wkn' else 'Symbol'} „{k[typ][:20]}“ unbekannt: Papier unter Einstellungen "
+            raise g.Unlesbar(f"{typ.upper() if typ == 'wkn' else 'Symbol'} {zitat(k[typ][:20])} unbekannt: Papier unter Einstellungen "
                              "anlegen oder ISIN angeben", spalte="WKN" if typ == "wkn" else "Symbol")
         pid = r[0]
     else:
@@ -420,7 +425,7 @@ def _konto(ctx, z, hin) -> dict:
             i = kontobuchungen.konto_anlegen(c, name, w, depot, ctx.lauf)
         except Regelverstoss as e:                # eine Grenze lehnt die ganze Datei ab, nicht nur die Zeile
             raise Regelverstoss(f"Zeile {z.nr}: {e.text}", {"datei": "; ".join(e.felder.values())}) from None
-        hin.append(f"Bankkonto „{name}“ wird angelegt")
+        hin.append(f"Bankkonto {zitat(name)} wird angelegt")
     notiz = k["notiz"]
     if notiz and len(notiz) > kontobuchungen.NOTIZ_MAX:
         notiz = notiz[:kontobuchungen.NOTIZ_MAX - 1] + "…"
@@ -579,12 +584,32 @@ def _schluessel(con, datei):
     return (con.execute("PRAGMA database_list").fetchone()[2], datei.format, datei.sha256, json.dumps(datei.optionen, sort_keys=True))
 
 
+def einheiten(groesse) -> int:
+    """Plätze (lotwise/plaetze.py), die eine CSV-Datei dieser Größe beim Lesen und Einordnen braucht."""
+    return plaetze.GROSS if groesse is None or groesse > GROSS_AB else 0
+
+
+def _packen(zeilen) -> bytes:
+    """Was die Übernahme von einer Vorschau braucht, gepackt: Als Objekte belegten 20.000 Zeilen rund 100 MiB, und das, bis vier andere
+    Vorschauen kamen. Die Zeilen der Datei selbst liest die Übernahme ohnehin noch einmal."""
+    felder = ("nr", "ergebnis", "treffer", "stapel_treffer", "uebernommen")
+    return zlib.compress(json.dumps([[*(e.get(f) for f in felder), sorted(e.get("neue_papiere") or ()),
+                                      {k: v for k, v in (e.get("buchung") or {}).items() if k in ("isin", "stueck")}] for e in zeilen]).encode(), 1)
+
+
+def _auspacken(gepackt, datei) -> list:
+    aus_datei = {z.nr: z for z in datei.zeilen}
+    return [{"nr": nr, "ergebnis": ergebnis, "treffer": treffer or [], "stapel_treffer": sid, "uebernommen": uebernommen, "neue_papiere": set(neue),
+             "buchung": buchung, "zeile": aus_datei[nr]} for nr, ergebnis, treffer, sid, uebernommen, neue, buchung in json.loads(zlib.decompress(gepackt))]
+
+
 def _merken(con, datei, stand, zeilen):
-    k = _schluessel(con, datei)
-    _VORSCHAUEN[k] = (stand, zeilen)
-    _VORSCHAUEN.move_to_end(k)
-    while len(_VORSCHAUEN) > 4:
-        _VORSCHAUEN.popitem(last=False)
+    k, gepackt = _schluessel(con, datei), _packen(zeilen)
+    with _merken_sperre:
+        _VORSCHAUEN[k] = (stand, gepackt)
+        _VORSCHAUEN.move_to_end(k)
+        while len(_VORSCHAUEN) > 4 or sum(len(z) for _, z in _VORSCHAUEN.values()) > VORSCHAUEN_BYTES:
+            _VORSCHAUEN.popitem(last=False)
 
 
 def vorschau(con, datei: Datei, vorschlaege_=None) -> dict:
@@ -620,10 +645,10 @@ def _papiere_pruefen(papiere) -> dict:
         f = {k: v[k] for k in PAPIERFELDER if v.get(k) not in (None, "")}
         isin = f["isin"].upper()
         if any(not _text_ok(x) for x in f.values()) or not ISIN.fullmatch(isin):
-            raise Regelverstoss("Papier unvollständig oder falsch.", {"papiere": f"{isin[:20]}: nur Text, gültige ISIN"})
+            raise Regelverstoss("Papier unvollständig oder falsch.", {"papiere": f"{genannt(isin[:20])}: nur Text, gültige ISIN"})
         if fehler := zu_lang(f):
             raise Regelverstoss("Papier unvollständig oder falsch.", {"papiere": f"{isin}: " + "; ".join(f"{k} {v}" for k, v in fehler.items())})
-        if fehler := stammdaten.pruefe({k: f[k] for k in ("art", "anlageklasse", "waehrung") if k in f}):
+        if fehler := stammdaten.pruefe({k: f[k] for k in ("art", "anlageklasse", "waehrung", "symbol") if k in f}):
             raise Regelverstoss("Papier unvollständig oder falsch.", {"papiere": f"{isin}: " + _fehlertext(fehler)})
         f["isin"] = isin
         f.setdefault("name", isin)
@@ -698,7 +723,7 @@ def uebernehmen(con, datei: Datei, *, auswahl, datenstand, papiere, kurs_eur=Non
         sid, stand = _vorhanden(c, datei.sha256), db.datenstand(c)
         gemerkt = _VORSCHAUEN.get(_schluessel(c, datei))
         if gemerkt and gemerkt[0] == stand:
-            zeilen = gemerkt[1]
+            zeilen = _auspacken(gemerkt[1], datei)
         else:
             c.execute("SAVEPOINT einordnen")
             try:
@@ -716,6 +741,7 @@ def uebernehmen(con, datei: Datei, *, auswahl, datenstand, papiere, kurs_eur=Non
             raise Regelverstoss("Keine Zeile ausgewählt (oder keine neue in der Datei).", {"auswahl": "mindestens eine Zeile"})
         if falsch := [n for n in wahl if nach_nr.get(n, {}).get("ergebnis") not in WAEHLBAR or nach_nr[n].get("uebernommen")]:
             raise Regelverstoss("Diese Zeilen lassen sich nicht übernehmen.", {"auswahl": "Zeile " + ", ".join(map(str, falsch[:20]))})
+        g.nicht_zu_viele(c.execute("SELECT count(*) FROM buchung").fetchone()[0] + sum(not nach_nr[n]["zeile"].konto for n in wahl))
         if pruefen:
             pruefen([nach_nr[n] for n in wahl])
         noetig = {i for n in wahl for i in nach_nr[n]["neue_papiere"]}

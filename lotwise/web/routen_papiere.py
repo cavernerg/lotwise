@@ -4,14 +4,15 @@ import sqlite3
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
-from lotwise import db
+from lotwise import db, lesestand
 from lotwise.einlesen import papier_selbst
+from lotwise.einlesen.bewegungen import suchform
 from lotwise.kern import buchen
 from lotwise.kern.ableitung import ableiten
 from lotwise.kern.buchen import Konflikt, NichtGefunden, Regelverstoss, Ungueltig
 from lotwise.kern.regeln import TEXT_LAENGE, zu_lang
 from lotwise.kurse import splits, stammdaten
-from lotwise.web import routen_kurse
+from lotwise.web import routen_kurse, suche
 from lotwise.web.app import lesend, schreibend
 
 router = APIRouter()
@@ -55,15 +56,13 @@ def _pid(con, isin):
 
 @router.get("/api/papiere")
 def liste(q: str | None = None, con=Depends(lesend)):
-    sql, args = f"SELECT id, isin FROM papier p WHERE isin NOT LIKE 'IDX-%' AND NOT {buchen.AUFGEGANGEN}", []     # Vergleichsindizes: GET /api/indizes
-    if q:
-        m = f"%{q.lower()}%"
-        sql += """ AND (lower(isin) LIKE ? OR lower(coalesce(wkn,'')) LIKE ? OR lower(name) LIKE ?
-                   OR EXISTS (SELECT 1 FROM papier_kennung k WHERE k.papier_id = p.id AND lower(k.kennung) LIKE ?))"""
-        args = [m] * 4
-    bestand, neu = _bestaende(con), papier_selbst.ungeprueft(con)
-    papiere = [{**papier_api(con, pid), "bestand": bestand.get(isin, 0), "kursstand": _kursstand(con, pid), "ungeprueft": pid in neu}
-               for pid, isin in con.execute(sql + " ORDER BY isin", args).fetchall()]
+    with lesestand.abschnitt(con):
+        zeilen = con.execute(f"SELECT id, isin FROM papier p WHERE isin NOT LIKE 'IDX-%' AND NOT {buchen.AUFGEGANGEN} ORDER BY isin").fetchall()     # Vergleichsindizes: GET /api/indizes
+        if form := suchform(q):
+            namen = suche.kennungen(con, KENNUNG_TYPEN)
+            zeilen = [z for z in zeilen if any(form in suchform(x) for x in namen[z[0]])]
+        bestand, neu = _bestaende(con), papier_selbst.ungeprueft(con)
+        papiere = [{**papier_api(con, pid), "bestand": bestand.get(isin, 0), "kursstand": _kursstand(con, pid), "ungeprueft": pid in neu} for pid, isin in zeilen]
     return {"papiere": papiere, "anzahl": len(papiere)}
 
 
@@ -149,7 +148,7 @@ def anlegen(daten: dict = Body(...), con=Depends(schreibend)):
     elif "isin" not in fehler:
         fehler.update(stammdaten.kennung_fehler(p["isin"]))
     fehler.update(zu_lang({k: v for k, v in p.items() if k not in fehler}))
-    fehler.update(stammdaten.pruefe({k: v for k, v in p.items() if k not in fehler and k in (*FESTE_LISTEN, "waehrung")}))
+    fehler.update(stammdaten.pruefe({k: v for k, v in p.items() if k not in fehler and k in (*FESTE_LISTEN, "waehrung", "symbol")}))
     if fehler:
         raise Regelverstoss("Papier unvollständig oder falsch.", fehler)
     werte = {"name": p["isin"], "kursquelle": "yahoo" if p.get("symbol") else "hand", **{k: v for k, v in p.items() if v is not None}}

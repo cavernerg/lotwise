@@ -19,6 +19,8 @@ export function belegWeg(beleg, { spalte = false, papier = '', tag = '', von = [
   return href ? el('a', { href, target: '_blank', rel: 'noopener', 'aria-label': von ? `${text}, ${von}` : null, ...props }, text) : null;
 }
 export const belegAnhaengen = (art = '') => knopf(T.beleg.anhaengen, { 'data-schreibt': '', onclick: () => waehlen() }, art);
+// Das Gelbe an einer zugeklappten Kachel, in der n Belege fehlen (rechnen.js belegeOhne), mit seinem Weg; ohne einen: null
+export const belegeFehlen = n => n ? [el('mark', null, T.beleg.fehlen(n)), ' ', belegAnhaengen('leise mini')] : null;
 // ohne Beleg: gelb, solange er fehlt; hat der Nutzer vermerkt, dass keiner kommt, nur das Wort
 export const belegWort = x => kommtNicht(x) ? T.beleg.keiner : el('mark', null, T.beleg.fehlt);
 // Von selbst aus dem Kontoauszug eingetragen, ohne Abrechnung: Der Verweis führt zu ihrer erledigten Frage, dort nimmt man sie zurück

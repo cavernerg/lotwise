@@ -18,6 +18,8 @@ export function zeilenMenue(name, schluessel, eintraege, { text = T.meldungen.me
     document.addEventListener('pointerdown', daneben);
     beimOeffnen();
   } });
+  // Auch ein fertiger Knopf im Menü: erst „Mehr“ den Fokus, dorthin kehrt er nach seinem Fenster zurück
+  feld.addEventListener('click', e => { if (e.target.closest('button')) auf.focus(); }, true);
   const huelle = el('span', { class: 'bn-mehr', onkeydown: e => {
     if (feld.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zu(true); }

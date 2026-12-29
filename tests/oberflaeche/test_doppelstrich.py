@@ -130,6 +130,9 @@ def _neu(s):
 def _wert(p, art, betrag, satz):
     """Die große Zahl und die Summe der Rechnung tragen denselben Strich. Was fehlt, steht daneben; was der Doppelstrich heißt, erklärt
     nur die Blase an der Zahl (Maus, Fokus, Finger, Vorleseprogramm)."""
+    klappe = p.locator("#h-rechnung .k-knopf")                                        # am Handy ist die Rechnung anfangs zu
+    if klappe.count() and klappe.get_attribute("aria-expanded") == "false":
+        klappe.click()
     gross = p.locator("#depotwert .r").first
     expect(gross).to_contain_text(betrag)
     for x in (gross, p.locator("#rechnung tr.su .r").first):

@@ -321,7 +321,7 @@ def test_pruefliste_schneller_als_alter_weg(c, monkeypatch):
 def test_pruefliste_etag_und_304(c):
     r = c.get("/api/pruefliste")
     e = r.headers["etag"]
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     leer = c.get("/api/pruefliste", headers={"If-None-Match": e})
     assert leer.status_code == 304 and leer.content == b"" and leer.headers["etag"] == e
     s = c.get("/api/pruefliste/sicher")

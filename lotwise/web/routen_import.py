@@ -11,17 +11,21 @@ Antworten auf Fragen der Vorschau (Zahlen- und Datumsformat, Einheit, Währung, 
 import json
 import logging
 import re
+import tempfile
 from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import APIRouter, Body, Depends, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from lotwise import plaetze
 from lotwise.ausgabe import export_gesamt, vorlage_lotwise
 from lotwise.einlesen import datei_gemeinsam, datei_gesamt, stapel
 from lotwise.kern.buchen import NichtGefunden, Regelverstoss, Ungueltig
 from lotwise.kurse import quellen, reihen
 from lotwise.meldungen import melder
+from lotwise.web.abbruch import abbrechbar
 from lotwise.web.app import belege, lesend, nutzer, oeffne, schreibend
 from lotwise.web.eingaben import Nummer
 
@@ -29,6 +33,7 @@ router = APIRouter()
 log = logging.getLogger("lotwise.import")
 FORMATE = (*stapel.CSV_FORMATE, "gesamt", "belege")
 CSV = "text/csv; charset=utf-8"
+GROSSE_ANTWORT = 2**20
 
 
 def _json(text, name, standard=None):
@@ -65,8 +70,36 @@ def _art(datei, format):
 
 def _antwort(status, fn, *args):
     """Ergebnis von fn als fertige Antwort, im selben Faden: Die Vorschau großer Dateien hat viele MiB, FastAPI würde sie in dem Faden
-    umformen, der alle Anfragen bedient."""
-    return JSONResponse(fn(*args), status_code=status)
+    umformen, der alle Anfragen bedient. Eine große Antwort entsteht stückweise in der Zwischenablage: Als ein Text brauchte sie bis zu 70 MiB,
+    und wer sie langsam abholt, hielte sie so lange im Speicher."""
+    ablage = tempfile.SpooledTemporaryFile(max_size=GROSSE_ANTWORT)
+    for teil in _als_json(fn(*args)):
+        ablage.write(teil)
+    laenge = ablage.tell()
+    ablage.seek(0)
+    return StreamingResponse(_stuecke(ablage), status, {"Content-Length": str(laenge)}, "application/json")
+
+
+def _als_json(x):
+    """Bytes wie von JSONResponse, lange Listen in Abschnitten."""
+    dumps = lambda w: json.dumps(w, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()       # noqa: E731
+    yield b"{"
+    for i, (k, w) in enumerate(x.items()):
+        yield (b"," if i else b"") + dumps(k) + b":"
+        if isinstance(w, list):
+            yield b"["
+            for ab in range(0, len(w), 500):
+                yield (b"," if ab else b"") + dumps(w[ab:ab + 500])[1:-1]
+            yield b"]"
+        else:
+            yield dumps(w)
+    yield b"}"
+
+
+def _stuecke(datei):
+    with datei:
+        while teil := datei.read(2**16):
+            yield teil
 
 
 def _vorschlaege(app, n, datei, netz):
@@ -83,6 +116,22 @@ def _ohne_sperre(app, n, schritt, *args):
         return schritt(con, *args)
     finally:
         con.close()
+
+
+@asynccontextmanager
+async def _import_platz(request, n, einheiten):
+    """Platz für einen großen Import (lotwise/plaetze.py), vor der Schreibsperre genommen und erst danach frei. Gewartet wird in
+    einem Thread des Kontos; die Freigabe läuft in den gemeinsamen; von denen bleiben immer welche frei. 0 Einheiten: kein Platz nötig."""
+    if not einheiten:
+        yield
+        return
+    weg = plaetze.platz(einheiten, aufraeumen=True)
+    await abbrechbar(request, n.id, weg.__enter__)
+    try:
+        yield
+    finally:
+        with anyio.CancelScope(shield=True):
+            await run_in_threadpool(weg.__exit__, None, None, None)
 
 
 def _meldungen_neu(app, n):
@@ -106,33 +155,38 @@ async def importieren(request: Request, vorschau: Nummer = 0):
         app = request.app
         art = await run_in_threadpool(_art, teil.file, f["format"] or None)
         if art == "csv":
-            roh = await teil.read(stapel.MAX_BYTES + 1)
-            datei = await run_in_threadpool(stapel.lesen, roh, f["format"] or None, _json(f["optionen"], "optionen"),
-                                            app.state.konfig.zeitzone)
-            if vorschau:
-                v = await run_in_threadpool(_vorschlaege, app, n, datei, getattr(app.state, "netz", quellen.holen))
-                async with asynccontextmanager(schreibend)(request) as con:
-                    return await run_in_threadpool(_antwort, 200, stapel.vorschau, con, datei, v)
-            if not re.fullmatch(r"[0-9]{1,15}", f["datenstand"] or ""):
-                raise Ungueltig("datenstand aus der Vorschau fehlt")
-            auswahl, papiere = _json(f["auswahl"], "auswahl"), _json(f["papiere"], "papiere", {})
-            async with asynccontextmanager(schreibend)(request) as con:
-                con.upload = True
-                return await run_in_threadpool(_antwort, 201, lambda: stapel.uebernehmen(
-                    con, datei, auswahl=auswahl, datenstand=int(f["datenstand"]), papiere=papiere, kurs_eur=reihen.kurs_eur(con)))
+            async with _import_platz(request, n, stapel.einheiten(teil.size)):
+                return await _csv(request, n, teil, f, vorschau)
         if art == "belege":
             if vorschau:
                 return await run_in_threadpool(_ohne_sperre, app, n, datei_gesamt.belege_vorschau, teil.file, belege(n))
-            vorlagen = await run_in_threadpool(_ohne_sperre, app, n, datei_gesamt.belege_lesen, teil.file, getattr(app.state, "lesen", None))
+            vorlagen = await abbrechbar(request, n.id, _ohne_sperre, app, n, datei_gesamt.belege_lesen, teil.file, belege(n), getattr(app.state, "lesen", None))
             async with asynccontextmanager(schreibend)(request) as con:
                 return await run_in_threadpool(_antwort, 201, datei_gesamt.belege_uebernehmen, con, vorlagen, belege(n))
-        async with asynccontextmanager(schreibend)(request) as con:
+        async with _import_platz(request, n, 0 if vorschau else plaetze.GROSS), asynccontextmanager(schreibend)(request) as con:
             r = await run_in_threadpool(datei_gesamt.vorschau if vorschau else datei_gesamt.einspielen, con, teil.file)
         if not vorschau:                                  # erst nach dem Schreiben: Meldungen beginnen mit neuem Grundstand
             await run_in_threadpool(_meldungen_neu, app, n)
         return r if vorschau else JSONResponse(r, status_code=201)
     finally:
         await form.close()
+
+
+async def _csv(request, n, teil, f, vorschau):
+    app = request.app
+    roh = await teil.read(stapel.MAX_BYTES + 1)
+    datei = await run_in_threadpool(stapel.lesen, roh, f["format"] or None, _json(f["optionen"], "optionen"), app.state.konfig.zeitzone)
+    if vorschau:
+        v = await run_in_threadpool(_vorschlaege, app, n, datei, getattr(app.state, "netz", quellen.holen))
+        async with asynccontextmanager(schreibend)(request) as con:
+            return await run_in_threadpool(_antwort, 200, stapel.vorschau, con, datei, v)
+    if not re.fullmatch(r"[0-9]{1,15}", f["datenstand"] or ""):
+        raise Ungueltig("datenstand aus der Vorschau fehlt")
+    auswahl, papiere = _json(f["auswahl"], "auswahl"), _json(f["papiere"], "papiere", {})
+    async with asynccontextmanager(schreibend)(request) as con:
+        con.upload = True
+        return await run_in_threadpool(_antwort, 201, lambda: stapel.uebernehmen(
+            con, datei, auswahl=auswahl, datenstand=int(f["datenstand"]), papiere=papiere, kurs_eur=reihen.kurs_eur(con)))
 
 
 @router.get("/api/import/stapel")

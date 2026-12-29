@@ -87,7 +87,7 @@ def test_luecke_bleibt_bei_der_schaetzung(neu):
     expect(p.locator("#seite")).not_to_contain_text("auf den Bankkonten")
     expect(p.locator("#rechnung tr")).to_have_count(3)                                   # Kapital, Kursgewinn und die Summe
     p.locator("#kontoHinweis a").click()
-    expect(p.locator("#seite h1")).to_have_text("Bankkonto")
+    expect(p.locator("#seite h1")).to_have_text("Konten")
     s.sauber()
 
 

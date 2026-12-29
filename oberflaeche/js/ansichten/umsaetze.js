@@ -1,4 +1,4 @@
-// Bankkonto: zuerst die Monate (GET /api/bewegungen/monate), dann jede Kontobewegung, dazu Bankkonten und Regeln (uf: a=…). Alles Filtern im Server (GET /api/bewegungen), die Filter stehen in der Adresse
+// Seite „Konten“: zuerst die Monate (GET /api/bewegungen/monate), dann jede Kontobewegung, dazu Bankkonten und Regeln (uf: a=…). Alles Filtern im Server (GET /api/bewegungen), die Filter stehen in der Adresse
 // (uf=…); je Änderung eine Anfrage, Eingaben entprellt. Kontowahl in zwei Gruppen: Bankkonten der Depots und weitere Bankkonten
 // (die Depotwahl der App wählt nur vor). „Beträge verbergen“: Beträge, Salden, Summen und Betragsfilter als Platzhalter,
 // Verwendungszweck und Gegenpartei privater Zeilen als „Text verborgen“.
@@ -10,10 +10,11 @@ import { S, adresse, filterLesen, gehe } from '../zustand.js';
 import { T } from '../texte.js';
 import { erklAn } from '../ui/erklaerung.js';
 import { ladeFehler } from '../ui/felder.js';
-import { abschnitt, haken, hinweis, knopf, laedtBaender, laedtText, leereAnsicht, mehrKnopf, reiter, segment } from '../ui/bausteine.js';
+import { abschnitt, aufklapper, haken, hinweis, kachel, knopf, laedtBaender, laedtText, leereAnsicht, mehrKnopf, reiter, segment } from '../ui/bausteine.js';
 import { wahlKnopf } from '../ui/ablage.js';
 import { schmal } from '../ui/breite.js';
 import { belegWeg } from '../ui/beleg.js';
+import { zeilenMenue } from '../ui/menue.js';
 import { filterChip, filterKnopf, leiste, schildchen, suchChip, suchFeld } from '../ui/leiste.js';
 import { kauftag } from '../rechnen.js';
 import { mit } from '../laden.js';
@@ -33,9 +34,9 @@ export function umsFilter() {
   for (const k of SCHLUESSEL) if (p.get(k)) f[k] = p.get(k);
   return f;
 }
-// Ansicht: ohne Angabe die Monate; wer mit einem Filter kommt (auch von einer Adresse von früher), will die Zeilen sehen
+// Ansicht: ohne Angabe die Monate; wer mit einem Filter kommt (auch von einer Adresse von früher) oder sucht, will die Zeilen sehen
 const ANSICHTEN = ['monate', 'liste', 'konten'];
-const ansichtVon = f => ANSICHTEN.includes(f.a) ? f.a : Object.keys(f).some(k => k !== 'a' && k !== 'bk') ? 'liste' : 'monate';
+const ansichtVon = f => ANSICHTEN.includes(f.a) && !(f.a === 'monate' && f.q) ? f.a : Object.keys(f).some(k => k !== 'a' && k !== 'bk') ? 'liste' : 'monate';
 const setze = (neu, ersetzen = false) => {     // jede Änderung ein Eintrag im Verlauf: „Zurück“ stellt die Filter wieder her
   const f = { ...umsFilter(), ...neu }, p = new URLSearchParams();
   for (const k of SCHLUESSEL) if (f[k]) p.set(k, f[k]);
@@ -120,13 +121,16 @@ function betragFeld(id, schl, f, label) {
   return [inp, fehler];
 }
 
-// Kontowahl und Leiste neu bauen, ohne den Fokus zu verlieren: Suchtext (auch der gerade getippte) und Cursor bleiben
+// Kontowahl und Leiste neu bauen, ohne den Fokus zu verlieren: Suchtext (auch der gerade getippte) und Cursor bleiben. Steht im Feld nur, was
+// schon gesucht war, gilt die Adresse: „Zurück“ leert es auch mit dem Fokus darin
+let gesucht = '';
 function leisteErsetzen(f, konten, a) {
   const alt = document.activeElement, id = alt && ['umsWahl', 'umsFilter'].some(b => $(b).contains(alt)) ? alt.id : '';
-  const suche = id === 'umsSuche' ? [alt.value, alt.selectionStart, alt.selectionEnd] : null;
+  const q = f.q || '', suche = id === 'umsSuche' && (alt.value.trim() === q || alt.value.trim() !== gesucht) ? [alt.value, alt.selectionStart, alt.selectionEnd] : null;
+  gesucht = q;
   ersetze($('umsWahl'), konten.length ? [a !== 'konten' ? kontoWahl(f, konten) : null, vonHand(kontenWahl(f), 'leise')] : null);
-  ersetze($('umsFilter'), a === 'liste' && konten.length ? filterLeiste(f, konten) : null);
-  const neu = id && (suche || !VERBORGEN.an) ? $(id) : null;       // ein Betragsfeld zeigte mit Fokus den Betrag
+  ersetze($('umsFilter'), !konten.length || a === 'konten' ? null : a === 'liste' ? filterLeiste(f, konten) : leiste({ suche: sucheFeld(f, a) }, 'ums-werkzeug'));
+  const neu = id && (id === 'umsSuche' || !VERBORGEN.an) ? $(id) : null;       // ein Betragsfeld zeigte mit Fokus den Betrag
   if (!neu) return;
   neu.focus({ preventScroll: true });
   if (suche) { neu.value = suche[0]; neu.setSelectionRange(suche[1], suche[2]); }
@@ -171,8 +175,13 @@ function csvLink(f, konten) {
   q.delete('folge');
   return erklAn(el('a', { class: 'knopf leise', href: '/api/bewegungen.csv?' + q, download: '' }, T.filterleiste.csv), T.umsaetze.csvHinweis);
 }
+// Aus den Monaten führt die Suche zur Liste der Treffer; das ist ein Schritt im Verlauf, „Zurück“ zeigt wieder die Monate. In der Liste ersetzt sie nur
+function sucheFeld(f, a) {
+  return erklAn(suchFeld({ id: 'umsSuche', wert: f.q || '', platz: schmal() ? T.umsaetze.sucheKurz : T.umsaetze.suche, name: T.umsaetze.sucheAria, warte: 300,
+    suchen: q => { if (a === 'liste' || q.trim()) setze({ a: 'liste', q: q.trim() }, a === 'liste'); } }), T.umsaetze.sucheHilfe);
+}
 function filterLeiste(f, konten) {
-  const suche = suchFeld({ id: 'umsSuche', wert: f.q || '', platz: schmal() ? T.umsaetze.sucheKurz : T.umsaetze.suche, name: T.umsaetze.sucheAria, warte: 300, suchen: q => setze({ a: 'liste', q: q.trim() }, true) });
+  const suche = sucheFeld(f, 'liste');
   const jahr = heute().slice(0, 4), vor12 = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
   const zr = { alle: [null, null], jahr: [jahr + '-01-01', null], zwoelf: [vor12, null] };
   const zrAkt = Object.keys(zr).find(k => (f.von || null) === zr[k][0] && (f.bis || null) === zr[k][1]);
@@ -240,12 +249,11 @@ function abdeckung(gew, fehlt) {
   const nt = STATUS && STATUS.kontobewegungen, fragen = frageMonate(gew, fehlt).alle.size, monate = fehlListe(gew, fehlt).size - fragen, n = monate || fragen || gew.filter(k => !k.abdeckung.von).length + fehlt.length;
   return [nt && nt.laeuft ? hinweis('', 'ca', T.meldung.hinweis, (nt.schritt === 'nachlesen' ? T.umsaetze.nachlesen : T.umsaetze.nachtragen)(nt.fertig || 0, nt.gesamt || 0), null, { role: 'status', id: 'umsNachtragen' }) : null,
     nt && !nt.laeuft && nt.fehler ? hinweis('', 'fe', T.meldung.fehler, (nt.schritt === 'nachlesen' ? T.umsaetze.nachlesenFehler : T.umsaetze.nachtragenFehler)(nt.fehler), null, { role: 'status' }) : null,
-    zeilen.length || fehlt.length ? el('details', { class: 'auf ums-luecken-auf bk-luecken', open: lueckenAuf ? true : null, ontoggle: e => { lueckenAuf = e.currentTarget.open; } },
-      n ? el('summary', null, el('mark', null, monate ? T.umsaetze.fehlenMonate(n) : fragen ? T.umsaetze.fragenMonate(n) : T.umsaetze.fehlen(n)), ' ', monate && fragen ? T.umsaetze.fragenMonate(fragen) + ' ' : null, fragen ? T.umsaetze.fragenZahlen : monate ? T.umsaetze.fehlenZahlen : T.umsaetze.fehlenFolge, ' ', el('span', { class: 'bk-mehr' }, monate || !fragen ? T.umsaetze.welcheFehlen(n + (monate ? fragen : 0)) : T.umsaetze.welcheFragen(n)))
-        : el('summary', null, haken('ok', T.umsaetze.lueckenlos), ' ', T.umsaetze.lueckenlos),
-      zeilen.length ? el('ul', { class: 'ums-abdeckung' }, zeilen) : null, fehlende(fehlt)) : null];
+    zeilen.length || fehlt.length ? aufklapper('luecken',
+      n ? [el('mark', null, monate ? T.umsaetze.fehlenMonate(n) : fragen ? T.umsaetze.fragenMonate(n) : T.umsaetze.fehlen(n)), ' ', monate && fragen ? T.umsaetze.fragenMonate(fragen) + ' ' : null, fragen ? T.umsaetze.fragenZahlen : monate ? T.umsaetze.fehlenZahlen : T.umsaetze.fehlenFolge, ' ', el('span', { class: 'bk-mehr' }, monate || !fragen ? T.umsaetze.welcheFehlen(n + (monate ? fragen : 0)) : T.umsaetze.welcheFragen(n))]
+        : [haken('ok', T.umsaetze.lueckenlos), ' ', T.umsaetze.lueckenlos],
+      [zeilen.length ? el('ul', { class: 'ums-abdeckung' }, zeilen) : null, fehlende(fehlt)], { kachel: true, class: 'ums-luecken-auf bk-luecken' }) : null];
 }
-let lueckenAuf = false;
 
 // Buchung zur Zeile im geladenen Depot: Zugang (Tranche) oder Abgang/Ertrag einer Tranche
 export function trancheVon(bid) {
@@ -271,30 +279,51 @@ const notizEl = b => b.notiz ? el('span', { class: 'sub ums-notiz' }, VERBORGEN.
 // Text der Bank mit Schrägstrichen („ZINSEN/DIVIDENDEN“): Hinter jedem darf die Zeile umbrechen, sonst bricht am Handy ein Wort mittendrin
 export const mitUmbruch = t => String(t).split(/(?<=\/)/).flatMap((x, i) => i ? [el('wbr'), x] : [x]);
 // Langer Text: der Anfang, aufklappbar und wieder zuklappbar
-export const langText = t => t.length > 80 ? el('details', { class: 'auf ums-text' }, el('summary', null, el('span', { class: 'ums-anfang' }, mitUmbruch(t.slice(0, 78) + '…')), el('span', { class: 'ums-weniger' }, T.zeigen.weniger)), el('span', null, mitUmbruch(t)))
+export const langText = (t, schluessel) => t.length > 80 ? aufklapper('text/' + schluessel, [el('span', { class: 'ums-anfang' }, mitUmbruch(t.slice(0, 78) + '…')), el('span', { class: 'ums-weniger' }, T.zeigen.weniger)], el('span', null, mitUmbruch(t)), { class: 'ums-text' })
   : el('span', { class: 'sub' }, mitUmbruch(t));
 function textZelle(b) {
   const teile = [el('b', { class: 'ums-vorgang' }, mitUmbruch(vorgangText(b)))];
   if (!textSichtbar(b)) { if (b.text || b.gegenpartei) teile.push(el('span', { class: 'sub ums-verborgen' }, T.umsaetze.textVerborgen)); return teile; }
   if (b.gegenpartei && !mitPartei(b)) teile.push(el('span', { class: 'sub' }, T.umsaetze.gegenpartei(b.gegenpartei)));
   if (b.text && b.text !== b.vorgang) {
-    teile.push(langText(b.text));
+    teile.push(langText(b.text, b.id));
   }
   return teile;
 }
+// Wege einer Zeile: Kauf, Abrechnung, Stelle im Auszug, Buchung von Hand. Höchstens zwei Handlungen sind zu sehen, „Stimmt“ und „Ändern“ zählen mit;
+// der Rest liegt im Menü
+function zeilenWege(b, t) {
+  const U = T.umsaetze, tag = datum(b.buchungstag), beleg = (b.buchungen || []).map(x => x.beleg).find(Boolean);
+  const stelle = b.fundstelle ? knopf(U.beleg, { class: 'knopf leise klein ums-beleg', 'aria-label': U.belegAria(tag), onclick: () => belegZeigen(b) }) : null;
+  const wege = [t ? el('a', { href: kaufLink(t.id, t.isin) }, U.kaufVom(datum(kauftag(t)))) : null, belegWeg(beleg, { papier: vorgangText(b), tag: b.buchungstag, class: 'ums-abrechnung' }), stelle,
+    b.kontobuchung && !b.von_hand ? kontobuchungKnopf(b, U.auchVonHand) : null].filter(Boolean);
+  const platz = b.art_quelle === 'vorschlag' ? 0 : b.von_hand ? 1 : 2, rest = wege.slice(platz);
+  for (const w of rest) w.classList.remove('knopf', 'leise', 'klein');        // im Menü sehen alle Einträge gleich aus
+  return [wege.slice(0, platz), rest.length ? zeilenMenue(U.zeileVom(tag), 'ums-' + b.id, rest) : null];
+}
 // Eine Zeile: Tag (Bankkonto, Wertstellung), Text samt Art, Kauf und Beleg, Betrag, Kontostand danach; am Handy der Text unter Tag und Betrag
-const zeilenBauer = konten => b => {
-  const t = (b.buchungen || []).map(x => trancheVon(x.id)).find(Boolean), k = konten.length > 1 && konten.find(x => x.id === b.bankkonto), U = T.umsaetze;
+const OHNE_KAUF = new Map();   // Zeilen mit Buchung, gebaut ohne das Depot zum Datenstand (noch keines oder ein altes) → so entsteht ihre neue Fassung
+const kaufZu = b => (b.buchungen || []).map(x => trancheVon(x.id)).find(Boolean);
+const kaufStand = b => { const t = kaufZu(b); return t ? t.id + ' ' + kauftag(t) : ''; };     // was die Zeile vom Depot zeigt
+const depotAlt = () => !D || D.datenstand < datenstand();
+function kaeufeNachtragen() {
+  for (const [alt, [b, baue, stand]] of [...OHNE_KAUF]) {
+    if (alt.isConnected && kaufStand(b) === stand && depotAlt()) continue;     // es kommt noch eines
+    OHNE_KAUF.delete(alt);
+    if (alt.isConnected && kaufStand(b) !== stand) alt.replaceWith(baue(b));
+  }
+}
+const zeilenBauer = konten => { const baue = b => { const z = bewegungsZeile(konten, b); if (depotAlt() && (b.buchungen || []).length) OHNE_KAUF.set(z, [b, baue, kaufStand(b)]); return z; }; return baue; };
+function bewegungsZeile(konten, b) {
+  const t = kaufZu(b), k = konten.length > 1 && konten.find(x => x.id === b.bankkonto), U = T.umsaetze;
   return el('tr', { 'data-id': String(b.id) },
     el('th', { scope: 'row', class: 'bk-tag' }, datum(b.buchungstag), k ? el('span', { class: 'sub' }, U.kontoKurz(k.nummer, k.waehrung)) : null, b.valuta && b.valuta !== b.buchungstag ? el('span', { class: 'sub' }, U.valuta(datum(b.valuta))) : null),
     el('td', { class: 'ums-textzelle bk-text' }, textZelle(b), notizEl(b),
-      el('div', { class: 'bk-zusatz' }, artKnopf(b), t ? el('a', { href: kaufLink(t.id, t.isin) }, U.kaufVom(datum(kauftag(t)))) : b.zustand ? el('span', null, U.zustand[b.zustand]) : null,
-        b.fundstelle ? knopf(U.beleg, { class: 'knopf leise klein ums-beleg', 'aria-label': U.belegAria(datum(b.buchungstag)), onclick: () => belegZeigen(b) }) : null,
-        b.fundstellen > 1 ? el('span', null, U.fundstellen(b.fundstellen)) : null,
-        b.von_hand ? el('span', null, U.vonHand) : b.kontobuchung ? kontobuchungKnopf(b, U.auchVonHand) : null)),
+      el('div', { class: 'bk-zusatz' }, artKnopf(b), !t && b.zustand ? el('span', null, U.zustand[b.zustand]) : null, zeilenWege(b, t),
+        b.fundstellen > 1 ? el('span', null, U.fundstellen(b.fundstellen)) : null, b.von_hand ? el('span', null, U.vonHand) : null)),
     el('td', { class: 'n bk-betrag', 'data-wort': U.sp.betrag }, geldEl(b.betrag, b.waehrung), b.saldo == null ? null : el('span', { class: 'sub nur-schmal' }, U.danach(geld(b.saldo, b.waehrung)))),
     el('td', { class: 'n nb' }, b.saldo == null ? el('span', { class: 'nur-vorlesen' }, U.keine) : geldEl(b.saldo, b.waehrung, false)));
-};
+}
 
 function fuss(d) {
   return el('div', { class: 'ums-fuss', id: 'umsFuss' }, el('span', null, T.umsaetze.zeilen(d.anzahl)),
@@ -304,6 +333,7 @@ function fuss(d) {
 
 // Wie viele Zeilen zuletzt geladen waren: nach dem Bestätigen weiter unten baut die Seite die Liste ebenso lang wieder auf
 let geladenBis = { q: '', n: 0 };
+let zurueckgeklappt = false;     // „Weniger zeigen“: Die neue Liste gibt dem Knopf den Fokus wieder
 // luecken: Monate ohne Auszug (fehlListe), als Zeile an ihrer Stelle; auf: älteste zuerst. csv: am Handy steht die Ausgabe unter der Liste
 function liste_(d, q, konten, luecken, auf, csv, fragen = new Map()) {
   const offen = [...luecken.keys()].sort((a, b) => (a < b ? -1 : 1) * (auf ? 1 : -1)), einzeln = zeilenBauer(konten);
@@ -327,10 +357,14 @@ function liste_(d, q, konten, luecken, auf, csv, fragen = new Map()) {
     return { danach: () => { beschriften(); const ziel = neu.map(z => z.querySelector('.ums-art')).find(Boolean); if (mitFokus && ziel) ziel.focus({ preventScroll: true }); } };
   }); };
   const platz = el('span'), mehr = el('div', { class: 'fuss-z', hidden: !weiter && geladen <= 80 }, zaehler, ' ', platz);
-  const beschriften = () => ersetze(platz, mehrKnopf(!weiter, T.zeigen.weitere(Math.min(80, d.anzahl - geladen)), laden, () => { geladenBis = { q: '', n: 0 }; gehe({}, true); }, { id: 'umsWeiter' }));
+  const beschriften = () => ersetze(platz, mehrKnopf(!weiter, T.zeigen.weitere(Math.min(80, d.anzahl - geladen)), laden, () => {
+    geladenBis = { q: '', n: 0 }; zurueckgeklappt = true;
+    delete $('seite').dataset.ums;                     // Adresse und Datenstand sind gleich: ohne das bliebe die lange Liste stehen
+    gehe({}, true);
+  }, { id: 'umsWeiter' }));
   beschriften();
-  return [fuss(d), el('table', { class: 't schmal bk-tab ums-t' }, el('caption', { class: 'vh' }, T.umsaetze.ansichten.liste),
-    el('thead', null, el('tr', null, Object.entries(T.umsaetze.sp).map(([k, t]) => el('th', { scope: 'col', class: ['betrag', 'saldo'].includes(k) ? 'n' : '' }, t)))), koerper), mehr, csv ? el('div', { class: 'knopfreihe' }, csv) : null];
+  return [kachel('h-liste', T.umsaetze.ansichten.liste, null, null, [fuss(d), el('table', { class: 't schmal bk-tab ums-t' }, el('caption', { class: 'vh' }, T.umsaetze.ansichten.liste),
+    el('thead', null, el('tr', null, Object.entries(T.umsaetze.sp).map(([k, t]) => el('th', { scope: 'col', class: ['betrag', 'saldo'].includes(k) ? 'n' : '' }, t)))), koerper), mehr], { stumm: true }), csv ? el('div', { class: 'knopfreihe' }, csv) : null];
 }
 
 // Monate, für die ein Kontoauszug fehlt, je Währung. Eine Lücke im Kontostand liegt zwischen zwei Auszügen: ihre Randtage sind belegt.
@@ -427,14 +461,21 @@ function fehler_(box, inhalt, e) {
 
 export function umsaetze(box) {
   const f = umsFilter(), a = ansichtVon(f);
-  // Schon gezeichnet mit derselben Ansicht und demselben Datenstand: nicht neu bauen (das Depot kommt später, die Liste bleibt)
-  const ansicht = [S.uf, (filterLesen().depot || []).join(','), VERBORGEN.an, datenstand(), S.k].join('|');
-  if (box.dataset.ums === ansicht && box.querySelector('#umsInhalt')) return;
-  box.dataset.ums = ansicht;
-  // Steht die Seite schon, bleibt der Rahmen samt Filterleiste stehen (sonst verschwände das Suchfeld mitten im Tippen)
-  if (!box.querySelector(`#umsInhalt[data-a="${a}"]`)) ersetze(box, kopf(T.seiten.umsaetze, el('span', { id: 'umsUnter', role: 'status' }), el('div', { id: 'umsWahl' })),
-    el('div', { id: 'umsAbdeckung' }), reiter(T.seiten.umsaetze, ANSICHTEN.map(x => ({ k: x, text: (schmal() ? T.umsaetze.ansichtenKurz : T.umsaetze.ansichten)[x], href: adresse('umsaetze', '', { k: '', uf: new URLSearchParams({ ...(x === 'monate' ? {} : { a: x }), ...(f.bk ? { bk: f.bk } : {}) }).toString() }) })), a),
+  // Schon gezeichnet mit derselben Ansicht und demselben Datenstand: nicht neu bauen. Kommt das (neue) Depot später als die Liste, trägt es nur „Kauf vom …“ nach; das Drehen am Handy baut neu
+  const ansicht = [S.uf, (filterLesen().depot || []).join(','), VERBORGEN.an, datenstand(), S.k, schmal()].join('|');
+  if (box.dataset.ums === ansicht && box.querySelector('#umsInhalt')) { kaeufeNachtragen(); return; }
+  box.dataset.ums = ansicht; OHNE_KAUF.clear();
+  // Steht die Seite schon, bleibt der Rahmen samt Filterleiste stehen (sonst verschwände das Suchfeld mitten im Tippen), auch beim Wechsel der Ansicht
+  const reiterNeu = () => reiter(T.seiten.umsaetze, ANSICHTEN.map(x => ({ k: x, text: (schmal() ? T.umsaetze.ansichtenKurz : T.umsaetze.ansichten)[x], href: adresse('umsaetze', '', { k: '', uf: new URLSearchParams({ ...(x === 'monate' ? {} : { a: x }), ...(f.bk ? { bk: f.bk } : {}) }).toString() }) })), a);
+  const steht = box.querySelector('#umsInhalt');
+  if (!steht) ersetze(box, kopf(T.seiten.umsaetze, el('span', { id: 'umsUnter', role: 'status' }), el('div', { id: 'umsWahl' })), el('div', { id: 'umsAbdeckung' }), reiterNeu(),
     el('div', { id: 'umsFilter' }), el('div', { id: 'umsWerkzeuge' }), el('div', { id: 'umsInhalt', 'data-a': a }));
+  else {                                               // die Reiter tragen das gewählte Bankkonto weiter
+    const alt = box.querySelector('nav.reiter'), neu = reiterNeu(), mitFokus = alt.contains(document.activeElement);
+    neu.hidden = alt.hidden; alt.replaceWith(neu);
+    if (steht.dataset.a !== a) { steht.dataset.a = a; ersetze($('umsWerkzeuge')); }
+    if (mitFokus) neu.querySelector('[aria-current]').focus({ preventScroll: true });
+  }
   const inhalt = box.querySelector('#umsInhalt');
   ersetze(inhalt, laedtBaender());
   liste('/api/bankkonten').then(async ({ bankkonten, fehlende_auszuege: fehlt }) => {
@@ -478,6 +519,8 @@ export function umsaetze(box) {
       : gesetzt.join() === 'q' ? leereAnsicht('treffer', { satz: T.umsaetze.nichtsPasst, nurSuche: true, zurueck: () => setze({ q: '' }) })
         : leereAnsicht('treffer', { satz: verdreht || T.umsaetze.nichtsPasst, zurueck: ohneFilter }));
     fokusWieder(inhalt);
+    if (zurueckgeklappt && $('umsWeiter')) $('umsWeiter').focus();
+    zurueckgeklappt = false;
     performance.mark('lotwise:umsaetze');           // je Ansicht und Datenstand einmal gebaut (Tests zählen das)
   }).catch(e => { if (box.dataset.ums === ansicht) ersetze(inhalt, fehler_(box, inhalt, e)); });
 }

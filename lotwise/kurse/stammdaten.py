@@ -3,6 +3,7 @@ Nach außen geht nur die ISIN (Suche) und danach Symbole (Kurse der Kandidaten);
 import re
 import time
 
+from lotwise.kern.regeln import symbol_fehler
 from lotwise.kurse import quellen
 from lotwise.waehrung import TEXT as WAEHRUNG_TEXT, notierung
 
@@ -12,7 +13,7 @@ BRANCHEN_AKTIE = ("Technologie", "Kommunikation", "Zyklischer Konsum", "Basiskon
                   "Energie", "Grundstoffe", "Immobilien", "Versorger")
 BRANCHEN_FONDS = ("Breit gestreut", "Infrastruktur", "Rohstoffe", "Staatsanleihen", "Unternehmensanleihen", "Inflationsanleihen",
                   "Hochzinsanleihen", "Gemischte Anleihen")
-REGIONEN = ("Welt", "Europa", "Asien", "Schwellenländer", "Lateinamerika")
+REGIONEN = ("Welt", "Europa", "Asien", "Schwellenländer", "Lateinamerika", "Nordamerika", "Afrika", "Ozeanien")
 # Alle Ländercodes nach ISO 3166-1 (die ersten zwei Zeichen der ISIN). Sammelkennungen wie XS stehen für kein Land.
 ISIN_LAND = {
     "AD": "Andorra", "AE": "Vereinigte Arabische Emirate", "AF": "Afghanistan", "AG": "Antigua und Barbuda", "AI": "Anguilla",
@@ -59,6 +60,21 @@ ISIN_LAND = {
     "VI": "Amerikanische Jungferninseln", "VN": "Vietnam", "VU": "Vanuatu", "WF": "Wallis und Futuna", "WS": "Samoa",
     "YE": "Jemen", "YT": "Mayotte", "ZA": "Südafrika", "ZM": "Sambia", "ZW": "Simbabwe",
 }
+# Region je Land, nach der Geografie (nicht nach dem Sitz auf dem Papier). „Welt“ und „Schwellenländer“ gibt es nur für Fonds.
+REGION_CODES = {
+    "Europa": "AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT "
+              "NL NO PL PT RO RS RU SE SI SJ SK SM TR UA VA",
+    "Nordamerika": "BM CA GL PM US",
+    "Lateinamerika": "AG AI AR AW BB BL BO BQ BR BS BZ CL CO CR CU CW DM DO EC FK GD GF GP GT GY HN HT JM KN KY LC MF MQ MS MX "
+                     "NI PA PE PR PY SR SV SX TC TT UY VC VE VG VI",
+    "Asien": "AE AF AM AZ BD BH BN BT CN GE HK ID IL IN IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY NP OM PH PK PS QA "
+             "SA SG SY TH TJ TL TM TW UZ VN YE",
+    "Afrika": "AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML MR MU MW MZ NA NE NG "
+              "RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW",
+    "Ozeanien": "AS AU CC CK CX FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV UM VU WF WS",
+}
+OHNE_REGION = "AQ BV GS HM IO TF"
+_REGION = {ISIN_LAND[c]: r for r, codes in REGION_CODES.items() for c in codes.split()} | {r: r for r in REGIONEN}
 LAENDER = tuple(sorted(ISIN_LAND.values(), key=lambda n: n.translate(str.maketrans("ÄÅÖ", "AAO")))) + REGIONEN
 SEKTOR = {"Technology": "Technologie", "Communication Services": "Kommunikation", "Consumer Cyclical": "Zyklischer Konsum",
           "Consumer Defensive": "Basiskonsum", "Healthcare": "Gesundheit", "Financial Services": "Finanzen", "Industrials": "Industrie",
@@ -87,6 +103,11 @@ BANKNAME_FONDS = re.compile(r"\bINH\.-ANT\.|\bINHABER-ANTEILE\b|\bANTEILE\b|\bAN
                             r"\bINVESTMENTFONDS\b|\bACTIONS NOM\.", re.I)
 BANKNAME_AKTIE = re.compile(r"\bREG(?:ISTERED)?\.? SH(?:ARE)?S\b|\bNAM\.?-AKT\b|\bNAMENS-?AKTIEN\b|\bINHABER-AKTIEN\b|"
                             r"\bINH\.?-AKT\b|\bVZ\.?-AKT\b|\bSTAMMAKT\b|\bACTIONS PORT\.|\bAANDELEN\b", re.I)
+
+
+def region(land):
+    """Region zum Feld Land eines Papiers; None (in der Oberfläche „Ohne Angabe“) ohne Land, bei freiem Text und bei OHNE_REGION."""
+    return _REGION.get(land)
 
 
 def art_aus_bankname(bankname):
@@ -118,11 +139,11 @@ def kennung_fehler(isin) -> dict:
 
 
 def pruefe(felder) -> dict:
-    """Fehler je Feld für Werte außerhalb der Auswahllisten und für eine falsche Währung. Leere Werte und freie Felder sind erlaubt."""
+    """Fehler je Feld für Werte außerhalb der Auswahllisten und für eine falsche Währung oder ein falsches Kurssymbol. Leere Werte und freie Felder sind erlaubt."""
     fehler = {k: "nicht in der Auswahlliste" for k, v in felder.items() if k in LISTEN and v is not None and v not in LISTEN[k]}
     if felder.get("waehrung") is not None and not notierung(felder["waehrung"]):
         fehler["waehrung"] = WAEHRUNG_TEXT
-    return fehler
+    return fehler | symbol_fehler(felder.get("symbol"))
 
 
 def _erstes(name, tabelle):
