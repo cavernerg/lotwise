@@ -107,7 +107,7 @@ again. The most important ones:
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Address you type into the browser, e.g. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port on your computer; change `LOTWISE_BASIS_URL` with it, or signing in fails |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Time zone for the nightly jobs |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.3.0` pins a version |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image to run; `ghcr.io/cavernerg/lotwise:0.3.1` pins a version |
 | `LOTWISE_KI` | `an` | `aus` removes the access for AI programs from this server |
 | `LOTWISE_VERSIONSPRUEFUNG` | `an` | `aus`: Lotwise never looks for new versions (see [Privacy](#privacy-what-leaves-your-server)) |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Address of the source code you run; only change it if you modify Lotwise (see [Licence](#licence)) |
@@ -136,9 +136,11 @@ added; both work at the same time. How to set up a reverse proxy, OIDC and the a
 [docs/anmeldung.md](docs/anmeldung.md) (German). An example for a proxy network and SSO:
 [`compose.override.example.yml`](compose.override.example.yml).
 
-**Tell Lotwise about your proxy:** set `LOTWISE_PROXY` in `.env` to its address or network, for example `172.18.0.0/16`. Otherwise all
-visitors count as one, and somebody guessing passwords makes the others wait as well. If the setting is missing, an administrator
-sees a notice under „Nutzer verwalten“ ([what to do](docs/anmeldung.md#alle-müssen-bei-der-anmeldung-warten), German).
+**Tell Lotwise about your proxy:** set `LOTWISE_PROXY` in `.env` to the Docker network it shares with Lotwise, for example `172.18.0.0/16`, or
+to its address if it runs on another machine. Never enter a network that visitors come from as well, and list two proxies in a row one by
+one ([how to](docs/anmeldung.md#lotwise_proxy-richtig-eintragen), German). Without the setting all visitors count as one, and somebody
+guessing passwords makes the others wait as well; an administrator then sees a notice under „Nutzer verwalten“
+([what to do](docs/anmeldung.md#alle-müssen-bei-der-anmeldung-warten), German).
 
 ## Access for AI programs (MCP)
 

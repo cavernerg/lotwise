@@ -3,6 +3,19 @@
 All notable changes to Lotwise. Versions follow [Semantic Versioning](https://semver.org/); the version lives in
 `pyproject.toml`.
 
+## 0.3.1 – 2026-12-29
+
+Sign-in is more robust. If a reverse proxy is in front of Lotwise, read the entry on `LOTWISE_PROXY` before you update; nobody else has to do anything.
+
+- **Each entry in `LOTWISE_PROXY` now stands for one proxy.** The usual setup, one proxy entered with its address or its Docker network, stays as it
+  is. You only have to act if two proxies in a row are covered by the same network entry: give them fixed addresses and enter both, separated by a
+  comma. Otherwise all visitors count as one at sign-in. Also check that the setting contains no network that visitors come from. `docs/anmeldung.md`
+  has a new section on entering it correctly.
+- Lotwise now also recognises the visitor when the proxy writes the address with a port or an IPv4 address in IPv6 notation (`::ffff:192.0.2.1`).
+  Before, all visitors of such a proxy could count as one at sign-in.
+- Lotwise reads its cookies more strictly. Everybody stays signed in.
+- The guide now says correctly how long you may have to wait at sign-in while somebody at the same address keeps guessing passwords, and what helps.
+
 ## 0.3.0 – 2026-12-29
 
 All pages have a new look, the new page „Charts“ compares your securities with each other and with an index, and „Bankkonto“ has become „Konten“ with

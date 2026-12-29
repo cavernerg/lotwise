@@ -347,3 +347,37 @@ def test_ohne_entwicklung_am_echten_server_geschlossen(tmp_path):
         assert r.status_code == 401
         assert "server" not in r.headers
         assert httpx.get(url + "/api/einstellungen", headers=ms.kopfzeilen(env, False)).status_code == 200
+
+
+# --- Cookies ---
+
+@pytest.mark.parametrize("kopf, gelesen", [
+    ([b"a=1; lotwise=gut"], {"a": "1", "lotwise": "gut"}),
+    ([b"lotwise=gut;a=1"], {"a": "1", "lotwise": "gut"}),
+    ([b"lotwise=gut", b"a=1"], {"a": "1", "lotwise": "gut"}),                    # zwei Kopfzeilen wie eine
+    ([b'lotwise="gut"'], {"lotwise": "gut"}),
+    ([b"lotwise=a=b"], {"lotwise": "a=b"}),
+    ([b"lotwise=alt; lotwise=neu"], {"lotwise": "neu"}),
+    ([b"Lotwise=x"], {"Lotwise": "x"}),
+    *(([b"lotwise=gut; " + vor + b"lotwise" + nach + b"=x"], {"lotwise": "gut"}) for vor, nach in
+      ((b"\xa0", b""), (b"\x85", b""), (b"\x1f", b""), (b"\t", b""), (b"", b"\xa0"), (b"", b"\x85"), (b"", b" "), (b"", b"\t"), (b'"', b'"'), (b"=", b""))),
+    ([b"\xa0lotwise=x"], {}), ([b"lotwise"], {}), ([b""], {}), ([b"lotwise=gut", b"\xa0lotwise=x"], {"lotwise": "gut"}),
+])
+def test_cookies_nur_mit_genauem_namen(app, kopf, gelesen):
+    """Was der Schutz an Anmeldung und Routen weitergibt: nur Cookies, deren Name genau so in der Anfrage steht."""
+    import asyncio
+    from starlette.requests import Request
+    gesehen = []
+
+    async def dahinter(scope, receive, send):
+        gesehen.append(Request(scope).cookies)
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def nichts(*_):
+        return {"type": "http.request", "body": b"", "more_body": False}
+    for pfad in ("/anmeldung/", "/api/anmeldung/zustand", "/app.css", "/healthz"):
+        scope = {"type": "http", "method": "GET", "path": pfad, "raw_path": pfad.encode(), "query_string": b"", "client": ("10.0.0.9", 1),
+                 "server": ("10.0.0.3", 8000), "headers": [(b"host", b"depot.muster.test"), *((b"cookie", w) for w in kopf)]}
+        asyncio.run(app.state.schutz(scope, nichts, nichts, dahinter))
+    assert gesehen == [gelesen] * 4

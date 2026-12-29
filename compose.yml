@@ -6,7 +6,7 @@
 #
 # All settings go into a file `.env` next to this file (one NAME=value per line; needs Docker Compose 2.24 or newer), then
 # `docker compose up -d` again. The most common ones, all with a default:
-#   LOTWISE_IMAGE        image to run (default below); ghcr.io/cavernerg/lotwise:0.3.0 pins a version
+#   LOTWISE_IMAGE        image to run (default below); ghcr.io/cavernerg/lotwise:0.3.1 pins a version
 #   LOTWISE_BASIS_URL    address you open in the browser (default http://localhost:8000). Behind a reverse proxy with https
 #                        the public address, for example https://lotwise.example.org
 #   LOTWISE_ZEITZONE     time zone for the nightly jobs (default Europe/Berlin)
@@ -55,7 +55,8 @@ services:
     # Sessions and the address of a reverse proxy (docs/anmeldung.md):
     # LOTWISE_SITZUNG_UNTAETIG_TAGE=7
     # LOTWISE_SITZUNG_MAX_TAGE=30
-    # LOTWISE_PROXY=172.18.0.0/16                 # example, no default
+    # LOTWISE_PROXY=172.18.0.0/16                 # example, no default: the Docker network of the proxy, or its address if it runs on
+    #                                             # another machine; never a network visitors come from; two proxies: one entry each
     # LOTWISE_HSTS=aus                            # with https, browsers are told to use only https for this host name (all its ports);
     #                                             # "aus" switches that off, "unterdomains" includes subdomains
     #

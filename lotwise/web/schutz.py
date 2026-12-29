@@ -22,7 +22,8 @@ Reihenfolge, fail-closed:
    nirgends sonst. Host gleich LOTWISE_BASIS_URL (421), ein mitgeschickter Origin auch (403); fehlen darf er, denn die Programme
    sind keine Browser. Ohne gültigen Schlüssel 401 ohne Inhalt für jede Methode; LOTWISE_KI=aus: 404. Nie im Log: der Schlüssel.
    KI_DATEI/<Einmal-Adresse> nimmt statt des Schlüssels eine kurz gültige, einmalige Adresse an.
-0. Vor allem anderen: Pfade mit `..`, Rückstrich, NUL oder kodierten Formen davon (%2e, %2f, %5c, %00) 400; ebenso ein
+0. Vor allem anderen: Cookies gelten nur mit genau ihrem Namen (_nur_genaue_cookies), für den Schutz und alles dahinter.
+   Pfade mit `..`, Rückstrich, NUL oder kodierten Formen davon (%2e, %2f, %5c, %00) 400; ebenso ein
    Doppelpunkt (Laufwerk unter Windows), außer in Kennungen der API hinter der Anmeldung (/api/einlesen/zuordnungen/depot:…).
 Jede Ablehnung schreibt eine Logzeile mit Status und Grund (ohne Pfad, der kann eine ISIN enthalten).
 Der Nutzer steht danach in scope["depot_nutzer"] (Abhängigkeit app.nutzer). Jede Antwort bekommt die Kopfzeilen aus KOPF
@@ -73,6 +74,7 @@ FREMDE_SEITE = {"cross-site", "same-site"}
 OFFEN = ("/anmeldung/", "/api/anmeldung/")
 ANMELDESEITE = b"/anmeldung/"
 KI_PFAD, KI_DATEI = "/mcp", "/mcp/datei"
+COOKIE_NAME = re.compile(rb" *[!#$%&'*+.^_`|~0-9A-Za-z-]+")      # Zeichen eines Namens nach RFC 6265, davor nur das Leerzeichen hinter dem ;
 BEARER = re.compile(r"[Bb]earer +([A-Za-z0-9_-]{1,200}) *")
 NICHT_LESBAR = ("Lotwise kann deine Anmeldung gerade nicht prüfen; vielleicht ist der Speicher des Servers voll. "
                 "Abgemeldet bist du dadurch nicht: Versuch es gleich noch einmal. Bleibt es so, sag dem Betreiber des Servers Bescheid.")
@@ -110,6 +112,13 @@ def _kopf(scope):
     for n, v in scope.get("headers", []):
         aus.setdefault(n.decode("latin-1").lower(), []).append(v.decode("latin-1"))
     return aus
+
+
+def _nur_genaue_cookies(headers):
+    """Kopfzeilen nur mit Cookies, deren Name aus erlaubten Zeichen besteht; alles andere fällt weg, ohne die Anfrage abzuweisen.
+    Steht ein Name mehrfach da, gilt der letzte."""
+    return [(n, b";".join(t for t in w.split(b";") if b"=" in t and COOKIE_NAME.fullmatch(t.partition(b"=")[0]))
+             if n.lower() == b"cookie" else w) for n, w in headers]
 
 
 def _einer(kopf, name):
@@ -185,6 +194,7 @@ class Schutz:
             return await app(scope, receive, send)
         if scope["type"] != "http":
             return await send({"type": "websocket.close", "code": 1008})
+        scope["headers"] = _nur_genaue_cookies(scope.get("headers", []))      # vor allem, was Cookies liest
         ki = scope["path"] in (KI_PFAD, KI_DATEI) or scope["path"].startswith(KI_DATEI + "/")
         api = scope["path"].startswith("/api/")
 

@@ -105,7 +105,7 @@ Einstellungen gehören in eine Datei `.env` neben `compose.yml` (je Zeile `NAME=
 | `LOTWISE_BASIS_URL` | `http://localhost:8000` | Adresse, die du im Browser eintippst, z. B. `https://lotwise.example.org` |
 | `LOTWISE_PORT_AUSSEN` | `8000` | Port auf deinem Rechner; `LOTWISE_BASIS_URL` mit ändern, sonst scheitert die Anmeldung |
 | `LOTWISE_ZEITZONE` | `Europe/Berlin` | Zeitzone für die nächtlichen Arbeiten |
-| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.3.0` legt eine Version fest |
+| `LOTWISE_IMAGE` | `ghcr.io/cavernerg/lotwise:latest` | Image, das läuft; `ghcr.io/cavernerg/lotwise:0.3.1` legt eine Version fest |
 | `LOTWISE_KI` | `an` | `aus` schaltet den Zugang für KI-Programme auf diesem Server ganz ab |
 | `LOTWISE_VERSIONSPRUEFUNG` | `an` | `aus`: Lotwise sieht nie nach neuen Versionen (siehe [Datenschutz](#datenschutz-was-deinen-server-verlässt)) |
 | `LOTWISE_QUELLCODE_URL` | `https://github.com/cavernerg/lotwise` | Adresse des Quellcodes, den du betreibst; nur ändern, wenn du Lotwise veränderst (siehe [Lizenz](#lizenz)) |
@@ -134,8 +134,10 @@ Lotwise hat eigene Konten mit Passwort. Anmelden über einen OIDC-Anbieter (Auth
 zuschalten; beides geht gleichzeitig. Reverse Proxy, OIDC und die Befehle für Konten: [docs/anmeldung.md](docs/anmeldung.md).
 Ein Beispiel für Proxy-Netz und SSO: [`compose.override.example.yml`](compose.override.example.yml).
 
-**Nenne Lotwise deinen Proxy:** Setze `LOTWISE_PROXY` in `.env` auf seine Adresse oder sein Netz, zum Beispiel `172.18.0.0/16`. Sonst
-zählen alle Besucher als einer, und wer Passwörter rät, lässt auch die anderen warten. Fehlt die Angabe, sieht ein Verwalter unter
+**Nenne Lotwise deinen Proxy:** Setze `LOTWISE_PROXY` in `.env` auf das Docker-Netz, das er mit Lotwise teilt, zum Beispiel `172.18.0.0/16`,
+oder auf seine Adresse, wenn er auf einem anderen Rechner läuft. Trage nie ein Netz ein, aus dem auch Besucher kommen, und zwei Proxys
+hintereinander einzeln ([so geht es](docs/anmeldung.md#lotwise_proxy-richtig-eintragen)). Ohne die Angabe zählen alle Besucher als einer,
+und wer Passwörter rät, lässt auch die anderen warten; ein Verwalter sieht dann unter
 „Nutzer verwalten“ einen Hinweis ([Abhilfe](docs/anmeldung.md#alle-müssen-bei-der-anmeldung-warten)).
 
 ## Zugang für KI-Programme (MCP)

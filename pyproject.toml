@@ -1,6 +1,6 @@
 [project]
 name = "lotwise"
-version = "0.3.0"
+version = "0.3.1"
 description = "Rendite je Wertpapierkauf: selbst gehostete Depot-Verwaltung, die Bankbelege einliest"
 readme = "README.de.md"
 license = "AGPL-3.0-only"

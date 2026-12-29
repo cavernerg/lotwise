@@ -9,9 +9,10 @@
   Versuch zählt schon beim Start, Erfolg nimmt ihn zurück. Wartezeit wächst, endet aber immer (BREMSE_MAX) und klingt danach ab.
   Ändern (Passwort, SSO) hat eine eigene Bremse je Konto.
 - Geteilte Adresse (Büro, Mobilfunk, Proxy): Ist sie gebremst, hat jeder Name dort noch VORTRITT Versuche am Tag, je Adresse einen
-  alle VORTRITT_PAUSE Sekunden (begrenzt die Rechenzeit). Fremde Fehlversuche mit anderen Namen halten so nur Sekunden auf. Damit mit
+  alle VORTRITT_PAUSE Sekunden (begrenzt die Rechenzeit). Fremde Fehlversuche mit anderen Namen halten so meist nur Sekunden auf. Damit mit
   immer neuen Namen niemand den ganzen Tag weiterrät, ist auch das ein Vorrat je Adresse: nach VORTRITT_ADRESSE Fehlversuchen nur noch
-  einer alle VORTRITT_JE Sekunden. Länger wartet dort auch dann niemand, der an dieser Adresse noch nichts falsch gemacht hat.
+  einer alle VORTRITT_JE Sekunden. Hört das Raten auf, wartet niemand länger, der an dieser Adresse noch nichts falsch gemacht hat;
+  rät jemand pausenlos weiter, kann er jeden dieser Versuche zuerst nehmen (Ausweg: bekannter Browser, SSO, andere Adresse).
 - Springt die Uhr zurück, gilt ein Zeitpunkt in der Zukunft als jetzt (_uhr_gestellt): nie mehr als die gewöhnliche Wartezeit.
 - SSO-Start und Einladung haben keine Bremse: dort gibt es nichts zu raten (256 Bit), und auf dem Server bleibt nichts liegen.
 - Neuer oder ersetzter Anmeldeweg (Passwort, SSO-Verknüpfung) nur mit dem bisherigen Passwort, ohne Passwort nur mit frischer
@@ -246,14 +247,32 @@ def _token_ok(token):
 def netze(text, name="LOTWISE_PROXY"):
     """LOTWISE_PROXY: Adressen oder Netze, mit Komma getrennt. Falsches bricht den Start ab (Meldung nur mit Namen)."""
     try:
-        return tuple(ipaddress.ip_network(t.strip(), strict=False) for t in (text or "").split(",") if t.strip())
+        return tuple(_ipv4(ipaddress.ip_network(t.strip(), strict=False)) for t in (text or "").split(",") if t.strip())
     except ValueError:
         raise ValueError(name) from None
 
 
+_ALS_IPV6 = ipaddress.ip_network("::ffff:0:0/96")
+
+
+def _ipv4(netz):
+    """Ein Netz in der Schreibweise ::ffff:a.b.c.d ist das IPv4-Netz (wie _ip)."""
+    if netz.version == 6 and netz.subnet_of(_ALS_IPV6):
+        return ipaddress.ip_network((int(netz.network_address) & 0xFFFFFFFF, netz.prefixlen - 96))
+    return netz
+
+
+_MIT_PORT = re.compile(r"\[([^\[\]]+)\](?::[0-9]{1,5})?|([0-9.]+):[0-9]{1,5}")
+
+
 def _ip(text):
+    """Adresse ohne Port (a.b.c.d:port, [v6]:port); ::ffff:a.b.c.d ist die IPv4-Adresse. None: unlesbar."""
     try:
-        return ipaddress.ip_address(text.strip())
+        text = text.strip()
+        if m := _MIT_PORT.fullmatch(text):
+            text = m[1] or m[2]
+        ip = ipaddress.ip_address(text)
+        return ip.version == 6 and ip.ipv4_mapped or ip
     except (ValueError, AttributeError):
         return None
 
@@ -264,20 +283,18 @@ def _bremsadresse(ip):
 
 def adresse(client, xff, proxy):
     """Adresse des Browsers für die Bremse (IPv6 je /64). X-Forwarded-For zählt nur, wenn der Absender ein genannter Proxy
-    ist; dann der letzte Eintrag, der kein genannter Proxy ist. Unklares ergibt None (dann bremst nur der Name)."""
+    ist; dann der letzte Eintrag, der kein genannter Proxy ist. Jeder Eintrag von LOTWISE_PROXY gilt für einen Sprung: Wer aus
+    demselben Netz kommt wie der Proxy davor, ist selbst der Aufrufer.
+    Unklares ergibt None (dann bremst nur der Name); weiter links wird nie gesucht."""
     ip = _ip(client) if client else None
     if ip is None:
         return None
-    if not any(ip in n for n in proxy):
-        return _bremsadresse(ip)
-    if not xff:
-        return None
-    for eintrag in reversed(",".join(xff).split(",")):      # mehrere Kopfzeilen wie eine zusammengesetzte
-        e = _ip(eintrag)
-        if e is None:
-            return None
-        if not any(e in n for n in proxy):
-            return _bremsadresse(e)
+    eintraege = ",".join(xff or ()).split(",")              # mehrere Kopfzeilen wie eine zusammengesetzte
+    while ip is not None:
+        offen = [n for n in proxy if ip not in n]
+        if len(offen) == len(proxy):
+            return _bremsadresse(ip)
+        ip, proxy = _ip(eintraege.pop()) if eintraege else None, offen
     return None
 
 

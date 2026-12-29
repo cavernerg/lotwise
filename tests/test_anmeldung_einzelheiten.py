@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from fastapi.testclient import TestClient
 
 from lotwise import konten
 from lotwise.konten import Einstellungen, Konten
@@ -213,6 +214,32 @@ def test_untergeschobenes_cookie_einer_subdomain_zaehlt_nicht(monkeypatch, env, 
         for name in ("__Secure-lotwise-oidc", "lotwise-oidc"):
             opfer.cookies.set(name, keks, domain="lotwise.muster.test", path="/api/anmeldung/oidc/rueckruf")
         assert fehler(opfer.get(pfad, follow_redirects=False)) == "state"
+
+
+@pytest.mark.parametrize("zeichen", [b"\xa0", b"\x85"])
+def test_cookies_mit_fast_gleichem_namen_zaehlen_nicht(monkeypatch, env, anbieter, zeichen):
+    """Sitzung und SSO-Vorgang gelten nur mit genau ihrem Namen."""
+    app = mit_sso(monkeypatch, env, anbieter)
+    sitzung = "__Host-lotwise"
+    with client(app) as erika, client(app) as max_:
+        anmelden(erika)
+        anmelden(max_, "max", PW2)
+        r = max_.post("/api/anmeldung/oidc/start", json={"verknuepfen": True, "passwort": PW2})
+        pfad = beim_anbieter(anbieter, r.json()["weiter"])
+        eigen = f"{sitzung}={erika.cookies.get(sitzung)}".encode()
+        fremd = [zeichen + f"{n}={max_.cookies.get(n)}".encode() for n in (sitzung, KEKS)]
+
+    def holen(ort, *kekse):                       # der Testclient kodierte die Bytes sonst um
+        async def mit_keksen(scope, receive, send):
+            await app({**scope, "headers": [*scope["headers"], (b"cookie", b"; ".join(kekse))]}, receive, send)
+        return TestClient(mit_keksen, base_url=BASIS).get(ort, follow_redirects=False)
+    assert holen("/api/konto", *fremd).status_code == 401
+    assert holen("/api/anmeldung/zustand", *fremd).json()["angemeldet"] is False
+    for kekse in ([eigen, *fremd], [*fremd, eigen]):
+        assert holen("/api/konto", *kekse).json()["konto"]["name"] == "erika"
+    assert fehler(holen(pfad, *fremd)) == "state"
+    assert fehler(holen(pfad, eigen, *fremd)) == "state"
+    assert not app.state.konten.verknuepfungen(1) and not app.state.konten.verknuepfungen(2)
 
 
 def test_sso_ohne_https_nur_auf_localhost(monkeypatch, tmp_path, anbieter):

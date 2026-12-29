@@ -365,7 +365,8 @@ def test_gueltiger_schluessel_geht_immer(tmp_path, monkeypatch, uhr):
 # --- Proxy davor, aber nicht genannt ---
 
 @pytest.mark.parametrize("proxy, xff, fehlt", [("", "203.0.113.5", True), ("10.9.9.9", "203.0.113.5", True),
-                                               ("10.0.0.2", "203.0.113.5", False), ("", None, False)])
+                                               ("10.0.0.2", "203.0.113.5", False), ("", None, False),
+                                               ("10.0.0.0/24", "203.0.113.5", False), ("10.0.0.0/24", "10.0.0.1", False)])
 def test_verwalter_erfaehrt_vom_nicht_genannten_proxy(monkeypatch, env, app, proxy, xff, fehlt):
     from fastapi.testclient import TestClient
     monkeypatch.setenv("LOTWISE_PROXY", proxy)
@@ -374,3 +375,19 @@ def test_verwalter_erfaehrt_vom_nicht_genannten_proxy(monkeypatch, env, app, pro
     with TestClient(app, base_url=BASIS, headers=kopf, client=("10.0.0.2", 5000)) as c:
         anmelden(c)
         assert c.get("/api/konten").json()["proxy_fehlt"] is fehlt
+    with TestClient(app, base_url=BASIS, headers=kopf, client=("::ffff:10.0.0.2", 5000)) as c:
+        anmelden(c)
+        assert c.get("/api/konten").json()["proxy_fehlt"] is fehlt
+
+
+def test_wechselnde_angaben_im_netz_des_proxys_zaehlen_als_eine_adresse(monkeypatch, env, app):
+    """Der Proxy ist als Netz eingetragen, der Aufrufer kommt aus demselben Netz."""
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("LOTWISE_PROXY", "10.0.0.0/24")
+    app = neue_app(env)
+    with TestClient(app, base_url=BASIS, headers={"Origin": BASIS}, client=("10.0.0.2", 5000)) as c:
+        status = [c.post("/api/anmeldung/lokal", json={"name": "erika", "passwort": FALSCH},
+                         headers={"X-Forwarded-For": f"203.0.113.{i}, 10.0.0.1"}).status_code for i in range(12)]
+        assert 401 in status and 429 in status
+        c.cookies.clear()
+        assert c.post("/api/anmeldung/lokal", json={"name": "erika", "passwort": PW}, headers={"X-Forwarded-For": "203.0.113.99"}).status_code == 200

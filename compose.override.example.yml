@@ -9,7 +9,8 @@
 #     networks: [proxy]
 #     environment:
 #       LOTWISE_BASIS_URL: https://lotwise.example.org     # public address, with https
-#       # Behind a proxy: its address, so that the brake against password guessing sees the caller's real address
+#       # The Docker network of the proxy (docker network inspect proxy, line Subnet), so that the brake against password
+#       # guessing sees the caller's real address. Two proxies in a row: one entry each, separated by a comma
 #       LOTWISE_PROXY: 172.18.0.0/16
 #       # Sign-in through SSO (OIDC), if you have a provider (docs/anmeldung.md):
 #       LOTWISE_OIDC_ANBIETER: https://sso.example.org
